@@ -35,8 +35,8 @@ A PM can load an existing roadmap, see every item underwritten with explicit ass
 
 ## Milestones
 
-1. **Skeleton** — data model, connector interface, CLI, seeded demo data
-2. **Ingest + underwrite** — extract bets and assumptions from documents; generate cited cases
+1. ✅ **Skeleton** — data model, connector interface, CLI, seeded demo data
+2. ✅ **Ingest + underwrite** — extract bets and assumptions from documents; generate cited cases
 3. **Connectors** — Jira, GitHub, Tavily via MCP
 4. **Monitor + flag** — scheduled re-testing and explained confidence changes
 5. **Web UI** — The Book and bet detail views

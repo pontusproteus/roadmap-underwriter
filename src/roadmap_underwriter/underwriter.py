@@ -1,0 +1,185 @@
+"""Underwriting: extract bets and their assumptions, verify citations, score.
+
+The model does the reading (what are the bets, what do they silently assume,
+which passages bear on each assumption). Everything after that is
+deterministic: citations are checked against the source text, and confidence
+and risk ratings come from explicit rules, so every score can be explained.
+"""
+
+from __future__ import annotations
+
+import re
+from statistics import mean
+
+from roadmap_underwriter.llm import LLM
+from roadmap_underwriter.models import (
+    Assumption,
+    AssumptionType,
+    Bet,
+    Book,
+    Horizon,
+    Signal,
+    SignalLink,
+    Stance,
+)
+
+SYSTEM = """You are a product underwriter. You read a company's roadmap and product \
+documents and treat each roadmap item as a bet of team capacity, the way a credit \
+underwriter treats a loan application.
+
+For each bet you identify the assumptions its case depends on. The most valuable \
+assumptions are the ones the documents take for granted without saying so. Each \
+assumption must be explicit, testable and falsifiable by future evidence.
+
+You never invent evidence. Every piece of evidence quotes the source text verbatim."""
+
+PROMPT = """Below are sections of the documents, each with an id.
+
+{sources}
+
+Identify every roadmap item (bet). For each bet:
+- title, and horizon (now / next / later; use "later" if unclear)
+- case: 2-4 sentences making the argument for the bet as the documents make it, \
+citing section ids in square brackets, e.g. [doc:roadmap.md#2]
+- assumptions: typically 2-5. Types: demand (customers want or will pay for it), \
+competitive (market position, competitor moves), effort (cost and time to deliver), \
+strategic (fit with goals). Include at least one assumption the documents rely on \
+but do not state.
+- for each assumption, confidence 0-1 for how well the documents support it. \
+Asserted with no supporting data: at most 0.35.
+- for each assumption, evidence: passages that support or contradict it. "quote" \
+must be copied character-for-character from the section with that id, at most 30 \
+words. If nothing in the documents bears on it, give an empty list."""
+
+_LINK = {
+    "type": "object",
+    "properties": {
+        "signal_id": {"type": "string"},
+        "quote": {"type": "string"},
+        "stance": {"type": "string", "enum": [s.value for s in Stance]},
+        "rationale": {"type": "string"},
+    },
+    "required": ["signal_id", "quote", "stance", "rationale"],
+}
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "bets": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "horizon": {"type": "string", "enum": [h.value for h in Horizon]},
+                    "case": {"type": "string"},
+                    "assumptions": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "statement": {"type": "string"},
+                                "type": {"type": "string", "enum": [t.value for t in AssumptionType]},
+                                "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+                                "evidence": {"type": "array", "items": _LINK},
+                            },
+                            "required": ["statement", "type", "confidence", "evidence"],
+                        },
+                    },
+                },
+                "required": ["title", "horizon", "case", "assumptions"],
+            },
+        }
+    },
+    "required": ["bets"],
+}
+
+# Scoring rules (see docs/decision-log.md, 005)
+UNSUPPORTED_CAP = 0.35   # no verified supporting evidence
+CONTRADICTION_PENALTY = 0.2
+HOLDING_THRESHOLD = 0.4
+RATINGS = [(0.8, "A"), (0.65, "B"), (0.5, "C"), (0.35, "D")]
+
+
+def _norm(text: str) -> str:
+    text = text.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def verify_quote(quote: str, signal: Signal | None) -> bool:
+    return bool(signal) and bool(quote.strip()) and _norm(quote) in _norm(signal.excerpt)
+
+
+def score_assumption(a: Assumption) -> None:
+    verified = [link for link in a.links if link.verified]
+    conf = a.confidence
+    if not any(link.stance == Stance.SUPPORTS for link in verified):
+        conf = min(conf, UNSUPPORTED_CAP)
+    if any(link.stance == Stance.CONTRADICTS for link in verified):
+        conf = max(0.05, conf - CONTRADICTION_PENALTY)
+    a.confidence = round(conf, 2)
+    a.holding = a.confidence >= HOLDING_THRESHOLD
+
+
+def score_bet(bet: Bet) -> None:
+    """A bet is only as strong as its weakest assumption, tempered by the rest."""
+    if not bet.assumptions:
+        bet.confidence, bet.risk_rating = 0.0, "E"
+        bet.confidence_note = "No assumptions identified, so the bet cannot be underwritten."
+        return
+    for a in bet.assumptions:
+        score_assumption(a)
+    weakest = min(bet.assumptions, key=lambda a: a.confidence)
+    bet.confidence = round(0.5 * weakest.confidence + 0.5 * mean(a.confidence for a in bet.assumptions), 2)
+    bet.risk_rating = next((r for t, r in RATINGS if bet.confidence >= t), "E")
+    bet.confidence_note = (
+        f"Weakest assumption ({weakest.confidence:.0%}): {weakest.statement}"
+    )
+
+
+def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project") -> Book:
+    by_id = {s.id: s for s in signals}
+    sources = "\n\n".join(f'<source id="{s.id}" title="{s.title}">\n{s.excerpt}\n</source>' for s in signals)
+    result = llm.complete_json(SYSTEM, PROMPT.format(sources=sources), SCHEMA)
+
+    bets: list[Bet] = []
+    for i, raw in enumerate(result.get("bets", []), start=1):
+        bet_id = f"bet-{i}"
+        assumptions = []
+        for j, ra in enumerate(raw.get("assumptions", []), start=1):
+            links = [
+                SignalLink(
+                    signal_id=e["signal_id"],
+                    quote=e["quote"],
+                    stance=Stance(e["stance"]),
+                    rationale=e["rationale"],
+                    verified=verify_quote(e["quote"], by_id.get(e["signal_id"])),
+                )
+                for e in ra.get("evidence", [])
+            ]
+            assumptions.append(
+                Assumption(
+                    id=f"{bet_id}-a{j}",
+                    statement=ra["statement"],
+                    type=AssumptionType(ra["type"]),
+                    confidence=max(0.0, min(1.0, float(ra["confidence"]))),
+                    links=links,
+                )
+            )
+        bet = Bet(
+            id=bet_id,
+            title=raw["title"],
+            horizon=Horizon(raw.get("horizon", "later")),
+            case=raw.get("case", ""),
+            assumptions=assumptions,
+        )
+        score_bet(bet)
+        bets.append(bet)
+
+    return Book(project=project, bets=bets, signals=signals)
+
+
+def citation_report(book: Book) -> tuple[int, int]:
+    """(verified, total) evidence links across the book."""
+    links = [link for b in book.bets for a in b.assumptions for link in a.links]
+    return sum(link.verified for link in links), len(links)

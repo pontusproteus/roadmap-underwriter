@@ -44,6 +44,8 @@ class SignalLink(BaseModel):
     signal_id: str
     stance: Stance
     rationale: str
+    quote: str = ""              # verbatim text from the signal backing this link
+    verified: bool = False       # True only if the quote was found in the signal
 
 
 class Assumption(BaseModel):
@@ -65,6 +67,7 @@ class Bet(BaseModel):
     assumptions: list[Assumption] = []
     risk_rating: str | None = None   # e.g. "A".."E"
     confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    confidence_note: str = ""        # plain-English explanation of the score
 
 
 class Flag(BaseModel):

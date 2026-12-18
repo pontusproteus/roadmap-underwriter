@@ -1,29 +1,85 @@
 """Command-line entry point."""
 
+from __future__ import annotations
+
 import argparse
 import json
+import os
 from pathlib import Path
 
 from roadmap_underwriter.models import Book
 
-DEMO = Path(__file__).parent / "demo" / "book.json"
+DEMO_DIR = Path(__file__).parent / "demo"
+DEMO_BOOK = DEMO_DIR / "book.json"
+DEMO_DOCS = DEMO_DIR / "docs"
+
+
+def _load_dotenv(path: Path = Path(".env")) -> None:
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            key, value = line.split("=", 1)
+            if value.strip():
+                os.environ.setdefault(key.strip(), value.strip())
+
+
+def print_book(book: Book) -> None:
+    print(f"Project: {book.project}\n")
+    for bet in book.bets:
+        rating = f" · rating {bet.risk_rating}" if bet.risk_rating else ""
+        print(f"[{bet.horizon.value.upper():5}] {bet.title}  (confidence {bet.confidence:.0%}{rating})")
+        if bet.confidence_note:
+            print(f"        {bet.confidence_note}")
+        for a in bet.assumptions:
+            mark = "✓" if a.holding else "✗"
+            cites = sum(link.verified for link in a.links)
+            print(f"    {mark} {a.type.value:11} {a.confidence:.0%}  {a.statement}  [{cites} cited]")
+        print()
 
 
 def main() -> None:
+    _load_dotenv()
     parser = argparse.ArgumentParser(prog="roadmap-underwriter")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("demo", help="Load the seeded demo product and print the book")
+
+    sub.add_parser("demo", help="Print the seeded demo book (no API key needed)")
+
+    uw = sub.add_parser("underwrite", help="Underwrite roadmap/PRD documents")
+    uw.add_argument("paths", nargs="*", help="Files or folders (.md, .txt, .pdf). Default: demo docs")
+    uw.add_argument("--project", default=None)
+    uw.add_argument("--out", type=Path, default=Path("book.json"))
+
+    show = sub.add_parser("show", help="Print a saved book")
+    show.add_argument("file", type=Path)
+
     args = parser.parse_args()
 
     if args.command == "demo":
-        book = Book.model_validate(json.loads(DEMO.read_text()))
-        print(f"Project: {book.project}\n")
-        for bet in book.bets:
-            print(f"[{bet.horizon.value.upper():5}] {bet.title}  (confidence {bet.confidence:.0%})")
-            for a in bet.assumptions:
-                mark = "✓" if a.holding else "✗"
-                print(f"    {mark} {a.type.value:11} {a.statement}")
-        print()
+        print_book(Book.model_validate(json.loads(DEMO_BOOK.read_text())))
+
+    elif args.command == "show":
+        print_book(Book.model_validate_json(args.file.read_text()))
+
+    elif args.command == "underwrite":
+        from roadmap_underwriter.ingest import ingest
+        from roadmap_underwriter.llm import AnthropicLLM
+        from roadmap_underwriter.underwriter import citation_report, underwrite
+
+        paths = args.paths or [DEMO_DOCS]
+        project = args.project or ("Ledgerly (demo)" if not args.paths else Path(paths[0]).stem)
+        try:
+            llm = AnthropicLLM()
+            signals = ingest(paths)
+        except (RuntimeError, ValueError) as exc:
+            raise SystemExit(f"error: {exc}") from None
+        print(f"Ingested {len(signals)} sections. Underwriting…\n")
+        book = underwrite(signals, llm, project=project)
+        args.out.write_text(book.model_dump_json(indent=2))
+        print_book(book)
+        ok, total = citation_report(book)
+        print(f"Citations verified against source text: {ok}/{total}")
+        print(f"Saved to {args.out}")
 
 
 if __name__ == "__main__":

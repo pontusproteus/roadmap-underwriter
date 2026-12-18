@@ -1,0 +1,171 @@
+from pathlib import Path
+
+from roadmap_underwriter.ingest import ingest, split_sections
+from roadmap_underwriter.models import Assumption, AssumptionType, Bet, Horizon, SignalLink, Stance
+from roadmap_underwriter.underwriter import citation_report, score_bet, underwrite, verify_quote
+
+DOCS = Path(__file__).parents[1] / "src" / "roadmap_underwriter" / "demo" / "docs"
+
+
+class FakeLLM:
+    """Returns a canned extraction, including one fabricated and one mis-attributed quote."""
+
+    def __init__(self, result):
+        self.result = result
+        self.calls = []
+
+    def complete_json(self, system, prompt, schema):
+        self.calls.append(prompt)
+        return self.result
+
+
+CANNED = {
+    "bets": [
+        {
+            "title": "Open-banking payment links on invoices",
+            "horizon": "now",
+            "case": "Card fees hurt margins [doc:prd-pay-by-bank.md#1] and customers prefer bank transfer [doc:roadmap.md#2].",
+            "assumptions": [
+                {
+                    "statement": "SMB customers prefer to be paid by bank transfer",
+                    "type": "demand",
+                    "confidence": 0.75,
+                    "evidence": [
+                        {
+                            "signal_id": "doc:roadmap.md#2",
+                            "quote": "41% of respondents said they would prefer to be paid by bank transfer",
+                            "stance": "supports",
+                            "rationale": "Survey data",
+                        }
+                    ],
+                },
+                {
+                    "statement": "Payers will trust and complete an open-banking payment flow",
+                    "type": "demand",
+                    "confidence": 0.5,
+                    "evidence": [
+                        {
+                            "signal_id": "doc:prd-pay-by-bank.md#5",
+                            "quote": "Payers may not trust an unfamiliar payment screen.",
+                            "stance": "contradicts",
+                            "rationale": "The PRD itself flags this risk",
+                        }
+                    ],
+                },
+                {
+                    "statement": "Delivery takes about six weeks",
+                    "type": "effort",
+                    "confidence": 0.6,
+                    "evidence": [
+                        {
+                            "signal_id": "doc:prd-pay-by-bank.md#3",
+                            "quote": "Estimate: six weeks including provider onboarding and compliance review.",
+                            "stance": "supports",
+                            "rationale": "Team estimate",
+                        }
+                    ],
+                },
+                {
+                    "statement": "No competitor offers pay-by-bank links",
+                    "type": "competitive",
+                    "confidence": 0.7,
+                    "evidence": [
+                        {  # fabricated: not in the source
+                            "signal_id": "doc:roadmap.md#2",
+                            "quote": "competitor research confirms we are first to market",
+                            "stance": "supports",
+                            "rationale": "Made up",
+                        }
+                    ],
+                },
+            ],
+        },
+        {
+            "title": "Multi-currency invoicing",
+            "horizon": "later",
+            "case": "Customers have asked for it [doc:roadmap.md#4].",
+            "assumptions": [
+                {
+                    "statement": "A growing share of customers invoice overseas clients",
+                    "type": "strategic",
+                    "confidence": 0.3,
+                    "evidence": [
+                        {  # real text, wrong section id
+                            "signal_id": "doc:roadmap.md#2",
+                            "quote": "Several customers have asked to invoice overseas clients",
+                            "stance": "supports",
+                            "rationale": "Customer requests",
+                        }
+                    ],
+                }
+            ],
+        },
+    ]
+}
+
+
+def test_split_sections_skips_empty_headings():
+    sections = split_sections("# Title\nintro\n## Empty\n## Real\nbody")
+    assert [h for h, _ in sections] == ["Title", "Real"]
+
+
+def test_ingest_demo_docs_gives_stable_ids():
+    ids = [s.id for s in ingest([DOCS])]
+    assert "doc:roadmap.md#2" in ids and "doc:prd-pay-by-bank.md#5" in ids
+    assert len(ids) == len(set(ids))
+
+
+def test_verify_quote_ignores_whitespace_and_smart_quotes():
+    signal = ingest([DOCS / "roadmap.md"])[1]
+    assert verify_quote("41%  of respondents\nsaid", signal)
+    assert not verify_quote("first to market", signal)
+    assert not verify_quote("anything", None)
+    assert not verify_quote("   ", signal)
+
+
+def test_underwrite_verifies_citations_and_scores():
+    signals = ingest([DOCS])
+    llm = FakeLLM(CANNED)
+    book = underwrite(signals, llm, project="Ledgerly")
+
+    # every section was sent to the model with its id
+    assert all(f'id="{s.id}"' in llm.calls[0] for s in signals)
+
+    links = {a.statement: a.links[0] for b in book.bets for a in b.assumptions}
+    assert links["SMB customers prefer to be paid by bank transfer"].verified
+    assert not links["No competitor offers pay-by-bank links"].verified          # fabricated
+    assert not links["A growing share of customers invoice overseas clients"].verified  # wrong id
+    assert citation_report(book) == (3, 5)
+
+    bet = book.bets[0]
+    a = {x.statement: x for x in bet.assumptions}
+    # supported and verified: keeps model confidence
+    assert a["SMB customers prefer to be paid by bank transfer"].confidence == 0.75
+    # only a fabricated citation: capped as unsupported, so no longer holding
+    assert a["No competitor offers pay-by-bank links"].confidence == 0.35
+    assert not a["No competitor offers pay-by-bank links"].holding
+    # verified contradiction and no support: capped then penalised
+    assert a["Payers will trust and complete an open-banking payment flow"].confidence == 0.15
+    assert "Payers will trust" in bet.confidence_note
+    assert bet.risk_rating in {"D", "E"}
+
+
+def test_score_bet_without_assumptions():
+    bet = Bet(id="b", title="t", horizon=Horizon.NOW)
+    score_bet(bet)
+    assert bet.risk_rating == "E" and bet.confidence == 0.0
+
+
+def test_strong_bet_rates_well():
+    link = SignalLink(signal_id="s", stance=Stance.SUPPORTS, rationale="r", quote="q", verified=True)
+    bet = Bet(
+        id="b",
+        title="t",
+        horizon=Horizon.NOW,
+        assumptions=[
+            Assumption(id="1", statement="x", type=AssumptionType.DEMAND, confidence=0.9, links=[link]),
+            Assumption(id="2", statement="y", type=AssumptionType.EFFORT, confidence=0.85, links=[link]),
+        ],
+    )
+    score_bet(bet)
+    assert bet.risk_rating == "A" and all(a.holding for a in bet.assumptions)
