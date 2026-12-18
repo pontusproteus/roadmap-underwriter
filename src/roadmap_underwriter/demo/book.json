@@ -1,0 +1,35 @@
+{
+  "project": "Ledgerly (fictional SMB invoicing app)",
+  "bets": [
+    {
+      "id": "bet-1",
+      "title": "Open-banking payment links on invoices",
+      "horizon": "now",
+      "confidence": 0.72,
+      "assumptions": [
+        {"id": "a1", "statement": "SMB customers want to be paid by bank transfer rather than card", "type": "demand", "confidence": 0.8},
+        {"id": "a2", "statement": "No direct competitor offers open-banking payment links", "type": "competitive", "confidence": 0.6},
+        {"id": "a3", "statement": "Delivery takes about 6 weeks with one squad", "type": "effort", "confidence": 0.7}
+      ]
+    },
+    {
+      "id": "bet-2",
+      "title": "AI-drafted payment chasers",
+      "horizon": "next",
+      "confidence": 0.55,
+      "assumptions": [
+        {"id": "a4", "statement": "Late payment is a top-3 pain point for users", "type": "demand", "confidence": 0.75},
+        {"id": "a5", "statement": "Users trust AI to write to their customers", "type": "demand", "confidence": 0.4}
+      ]
+    },
+    {
+      "id": "bet-3",
+      "title": "Multi-currency invoicing",
+      "horizon": "later",
+      "confidence": 0.4,
+      "assumptions": [
+        {"id": "a6", "statement": "A growing share of SMB users invoice overseas clients", "type": "strategic", "confidence": 0.4}
+      ]
+    }
+  ]
+}
