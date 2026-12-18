@@ -1,0 +1,178 @@
+{
+  "bets": [
+    {
+      "title": "Open-banking payment links on invoices",
+      "horizon": "now",
+      "case": "Card fees cost customers up to 2.9% per transaction [doc:prd-pay-by-bank.md#1], and survey data suggests many would rather be paid by bank transfer [doc:roadmap.md#2]. A pay-by-bank link removes fees and makes reconciliation automatic [doc:prd-pay-by-bank.md#2], and the team expects to ship in six weeks [doc:prd-pay-by-bank.md#3].",
+      "assumptions": [
+        {
+          "statement": "Small businesses prefer to be paid by bank transfer over card",
+          "type": "demand",
+          "confidence": 0.75,
+          "evidence": [
+            {
+              "signal_id": "doc:roadmap.md#2",
+              "quote": "41% of respondents said they would prefer to be paid by bank transfer",
+              "stance": "supports",
+              "rationale": "Direct survey evidence, though 41% is a minority of respondents."
+            },
+            {
+              "signal_id": "doc:prd-pay-by-bank.md#1",
+              "quote": "Card payments cost our customers 1.5–2.9% per transaction.",
+              "stance": "supports",
+              "rationale": "Gives a clear economic reason to switch."
+            }
+          ]
+        },
+        {
+          "statement": "Payers will trust and complete an unfamiliar open-banking payment flow",
+          "type": "demand",
+          "confidence": 0.45,
+          "evidence": [
+            {
+              "signal_id": "doc:prd-pay-by-bank.md#5",
+              "quote": "Payers may not trust an unfamiliar payment screen.",
+              "stance": "contradicts",
+              "rationale": "The PRD names this as a risk but the plan does nothing to test it."
+            },
+            {
+              "signal_id": "doc:prd-pay-by-bank.md#5",
+              "quote": "Some business banks have poor open-banking app support.",
+              "stance": "contradicts",
+              "rationale": "Business payers are the people paying these invoices."
+            }
+          ]
+        },
+        {
+          "statement": "One provider integration ships in about six weeks, including compliance review",
+          "type": "effort",
+          "confidence": 0.55,
+          "evidence": [
+            {
+              "signal_id": "doc:prd-pay-by-bank.md#3",
+              "quote": "Estimate: six weeks including provider onboarding and compliance review.",
+              "stance": "supports",
+              "rationale": "Team estimate."
+            },
+            {
+              "signal_id": "doc:prd-pay-by-bank.md#3",
+              "quote": "The provider's sandbox is well documented, so we expect integration to be straightforward.",
+              "stance": "neutral",
+              "rationale": "Sandbox quality says little about onboarding and compliance time, which usually dominate."
+            }
+          ]
+        },
+        {
+          "statement": "No competitor will launch pay-by-bank links before Ledgerly ships",
+          "type": "competitive",
+          "confidence": 0.4,
+          "evidence": [
+            {
+              "signal_id": "doc:roadmap.md#2",
+              "quote": "None of the invoicing tools our customers mention offer this today",
+              "stance": "supports",
+              "rationale": "True today, but the differentiator depends on it staying true through launch."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "AI-drafted payment chasers",
+      "horizon": "next",
+      "case": "Late payment is the most common problem in support tickets [doc:roadmap.md#3]. Drafted reminder emails should reduce days-sales-outstanding without users writing awkward emails themselves [doc:roadmap.md#3].",
+      "assumptions": [
+        {
+          "statement": "Late payment is the most pressing problem for users",
+          "type": "demand",
+          "confidence": 0.85,
+          "evidence": [
+            {
+              "signal_id": "doc:roadmap.md#3",
+              "quote": "Late payment is the problem customers raise most often in support tickets.",
+              "stance": "supports",
+              "rationale": "Support volume is a reasonable proxy for pain."
+            },
+            {
+              "signal_id": "doc:roadmap.md#1",
+              "quote": "Our north-star metric is the share of invoices paid within terms.",
+              "stance": "supports",
+              "rationale": "Directly tied to the company's main goal."
+            }
+          ]
+        },
+        {
+          "statement": "Users will send AI-drafted emails to their own customers",
+          "type": "demand",
+          "confidence": 0.65,
+          "evidence": [
+            {
+              "signal_id": "doc:roadmap.md#3",
+              "quote": "In beta testing, 8 of 12 users sent an AI-drafted reminder after a quick edit.",
+              "stance": "supports",
+              "rationale": "Encouraging, but a small beta sample."
+            }
+          ]
+        },
+        {
+          "statement": "Invoices go unchased because writing reminders is awkward, not because users forget",
+          "type": "strategic",
+          "confidence": 0.7,
+          "evidence": [
+            {
+              "signal_id": "doc:roadmap.md#3",
+              "quote": "most owners said they put off chasing because the emails feel awkward, not because they forget",
+              "stance": "supports",
+              "rationale": "If this were wrong, simple automatic reminders would do the job without AI."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Multi-currency invoicing",
+      "horizon": "later",
+      "case": "Some customers want to invoice overseas clients in euros and dollars [doc:roadmap.md#4], and the team expects this to grow, though it has not been sized [doc:roadmap.md#4].",
+      "assumptions": [
+        {
+          "statement": "Enough customers invoice overseas clients to justify the build",
+          "type": "demand",
+          "confidence": 0.35,
+          "evidence": [
+            {
+              "signal_id": "doc:roadmap.md#4",
+              "quote": "Several customers have asked to invoice overseas clients in euros and dollars.",
+              "stance": "supports",
+              "rationale": "Requests exist, but 'several' is anecdotal."
+            },
+            {
+              "signal_id": "doc:roadmap.md#4",
+              "quote": "a third of customers already invoice in euros",
+              "stance": "supports",
+              "rationale": "Suggests meaningful existing demand."
+            },
+            {
+              "signal_id": "doc:roadmap.md#4",
+              "quote": "we have not sized this yet",
+              "stance": "contradicts",
+              "rationale": "No sizing means no evidence of scale."
+            }
+          ]
+        },
+        {
+          "statement": "International invoicing becomes more important as customers grow",
+          "type": "strategic",
+          "confidence": 0.4,
+          "evidence": [
+            {
+              "signal_id": "doc:roadmap.md#4",
+              "quote": "We think international invoicing will become more important as our customers grow",
+              "stance": "neutral",
+              "rationale": "A belief, stated without data."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

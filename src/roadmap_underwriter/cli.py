@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 from pathlib import Path
 
 from roadmap_underwriter.models import Book
 
 DEMO_DIR = Path(__file__).parent / "demo"
-DEMO_BOOK = DEMO_DIR / "book.json"
 DEMO_DOCS = DEMO_DIR / "docs"
 
 
@@ -43,7 +41,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="roadmap-underwriter")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("demo", help="Print the seeded demo book (no API key needed)")
+    sub.add_parser("demo", help="Print the demo book (no API key needed)")
 
     uw = sub.add_parser("underwrite", help="Underwrite roadmap/PRD documents")
     uw.add_argument("paths", nargs="*", help="Files or folders (.md, .txt, .pdf). Default: demo docs")
@@ -53,10 +51,25 @@ def main() -> None:
     show = sub.add_parser("show", help="Print a saved book")
     show.add_argument("file", type=Path)
 
+    serve = sub.add_parser("serve", help="Open the web app")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
+
     args = parser.parse_args()
 
+    if args.command == "serve":
+        try:
+            import uvicorn
+        except ImportError:
+            raise SystemExit("error: install the web app with: pip install -e '.[web]'") from None
+        print(f"Roadmap Underwriter running at http://{args.host}:{args.port}")
+        uvicorn.run("roadmap_underwriter.web.app:app", host=args.host, port=args.port)
+        return
+
     if args.command == "demo":
-        print_book(Book.model_validate(json.loads(DEMO_BOOK.read_text())))
+        from roadmap_underwriter.demo import build_demo_book
+
+        print_book(build_demo_book())
 
     elif args.command == "show":
         print_book(Book.model_validate_json(args.file.read_text()))

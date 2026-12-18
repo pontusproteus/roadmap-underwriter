@@ -39,5 +39,5 @@ A PM can load an existing roadmap, see every item underwritten with explicit ass
 2. ✅ **Ingest + underwrite** — extract bets and assumptions from documents; generate cited cases
 3. **Connectors** — Jira, GitHub, Tavily via MCP
 4. **Monitor + flag** — scheduled re-testing and explained confidence changes
-5. **Web UI** — The Book and bet detail views
+5. ✅ **Web UI** — The Book and bet detail views (brought forward: a clickable demo matters more than connectors for early feedback)
 6. **Evals + public demo** — eval suite, hosted demo, walkthrough video

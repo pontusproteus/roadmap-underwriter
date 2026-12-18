@@ -14,6 +14,8 @@ Add a "Pay by bank" button to every invoice so customers can pay instantly by ba
 
 Late payment is the problem customers raise most often in support tickets. Ledgerly will draft polite, escalating reminder emails for overdue invoices, which the user reviews and sends. This should cut days-sales-outstanding without users having to write awkward emails themselves.
 
+In customer interviews, most owners said they put off chasing because the emails feel awkward, not because they forget. In beta testing, 8 of 12 users sent an AI-drafted reminder after a quick edit.
+
 ## Later
 
 ### Multi-currency invoicing

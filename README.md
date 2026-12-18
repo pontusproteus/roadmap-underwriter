@@ -88,28 +88,29 @@ An underwriter that hallucinates evidence is worse than none. The repo includes 
 ```bash
 git clone https://github.com/pontusproteus/roadmap-underwriter
 cd roadmap-underwriter
-pip install -e ".[llm,pdf,dev]"
-cp .env.example .env               # add your Anthropic API key
+pip install -e ".[web,llm,pdf]"
+roadmap-underwriter serve          # open http://127.0.0.1:8000
+```
 
-roadmap-underwriter underwrite                     # underwrite the demo product's roadmap + PRD
+The demo book works straight away, with no API key. To underwrite your own roadmap and PRDs, copy `.env.example` to `.env`, add an Anthropic API key, and use **Underwrite documents**.
+
+![A bet file: rating, case, assumptions and cited evidence](docs/img/bet-file.png)
+
+In the demo, the *Now* bet rates **E**: the PRD's own risks section contradicts a demand assumption it depends on. The *Next* bet rates **B**. The evidence says they're in the wrong order.
+
+Every citation can be opened in its source document, with the quoted passage highlighted. Quotes that can't be found in the source are marked and don't count as evidence.
+
+![A cited passage highlighted in its source](docs/img/source.png)
+
+Every number comes from a rule in [`underwriter.py`](src/roadmap_underwriter/underwriter.py). See the [decision log](docs/decision-log.md).
+
+### Command line
+
+```bash
+roadmap-underwriter demo                                   # print the demo book
 roadmap-underwriter underwrite ./my-docs --project "My product"
-roadmap-underwriter show book.json                 # print a saved book
+roadmap-underwriter show book.json
 ```
-
-Example output:
-
-```
-[NOW  ] Open-banking payment links on invoices  (confidence 31% · rating E)
-        Weakest assumption (15%): Payers will trust and complete an open-banking payment flow
-    ✓ demand      75%  SMB customers prefer to be paid by bank transfer  [1 cited]
-    ✗ demand      15%  Payers will trust and complete an open-banking payment flow  [1 cited]
-    ✓ effort      60%  Delivery takes about six weeks  [1 cited]
-    ✗ competitive 35%  No competitor offers pay-by-bank links  [0 cited]
-```
-
-The roadmap says *Now*, but the PRD's own risks section contradicts a demand assumption, and the "no competitor" claim has no evidence behind it. That's the point of underwriting.
-
-Every number above comes from a rule in [`underwriter.py`](src/roadmap_underwriter/underwriter.py), and every citation is checked against the source text. See the [decision log](docs/decision-log.md).
 
 ## Licence
 

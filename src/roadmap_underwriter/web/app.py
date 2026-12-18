@@ -1,0 +1,105 @@
+"""Web app: browse underwritten books, and underwrite new documents."""
+
+from __future__ import annotations
+
+import os
+import re
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+
+from roadmap_underwriter.demo import build_demo_book
+from roadmap_underwriter.ingest import SUPPORTED, ingest
+from roadmap_underwriter.models import Book
+from roadmap_underwriter.underwriter import underwrite
+
+STATIC = Path(__file__).parent / "static"
+DATA = Path(os.environ.get("ROADMAP_UNDERWRITER_DATA", "books"))
+_ID = re.compile(r"^[a-z0-9-]{1,80}$")
+
+app = FastAPI(title="Roadmap Underwriter")
+_demo: Book | None = None
+
+
+def demo_book() -> Book:
+    global _demo
+    if _demo is None:
+        _demo = build_demo_book()
+    return _demo
+
+
+def live_enabled() -> bool:
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return False
+    try:
+        import anthropic  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:50] or "book"
+
+
+@app.get("/")
+def index() -> FileResponse:
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/api/status")
+def status() -> dict:
+    return {"live": live_enabled()}
+
+
+@app.get("/api/books")
+def list_books() -> list[dict]:
+    books = [{"id": "demo", "project": demo_book().project}]
+    if DATA.exists():
+        for f in sorted(DATA.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+            try:
+                books.append({"id": f.stem, "project": Book.model_validate_json(f.read_text()).project})
+            except ValueError:
+                continue
+    return books
+
+
+@app.get("/api/books/{book_id}")
+def get_book(book_id: str) -> Book:
+    if book_id == "demo":
+        return demo_book()
+    path = DATA / f"{book_id}.json"
+    if not _ID.match(book_id) or not path.exists():
+        raise HTTPException(404, "No book with that id")
+    return Book.model_validate_json(path.read_text())
+
+
+@app.post("/api/underwrite")
+def underwrite_documents(project: str = Form(...), files: list[UploadFile] = File(...)) -> dict:
+    if not live_enabled():
+        raise HTTPException(400, "Live underwriting needs ANTHROPIC_API_KEY in .env and the [llm] extra installed.")
+    from roadmap_underwriter.llm import AnthropicLLM
+
+    with tempfile.TemporaryDirectory() as tmp:
+        saved = []
+        for upload in files:
+            name = Path(upload.filename or "").name
+            if Path(name).suffix.lower() not in SUPPORTED:
+                raise HTTPException(400, f"{name or 'File'}: use Markdown, text or PDF.")
+            dest = Path(tmp) / name
+            dest.write_bytes(upload.file.read())
+            saved.append(dest)
+        signals = ingest(saved)
+        if not signals:
+            raise HTTPException(400, "Those files contain no readable text.")
+        book = underwrite(signals, AnthropicLLM(), project=project.strip() or "Untitled project")
+
+    for s in book.signals:  # don't leak temp paths
+        s.url = None
+    book_id = f"{_slug(book.project)}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2))
+    return {"id": book_id}

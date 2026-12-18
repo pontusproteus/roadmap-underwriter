@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roadmap Underwriter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Spectral:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #eef1ec;
+    --sheet: #f8faf7;
+    --ink: #1c2a26;
+    --ink-soft: #52605b;
+    --rule: #c3ccc5;
+    --good: #1f6b4a;
+    --watch: #9a6512;
+    --bad: #8e2b2b;
+    --marker: #f1df6c;
+    --serif: "Spectral", Georgia, serif;
+    --sans: "Public Sans", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); color: var(--ink); }
+  body { margin: 0; font: 15px/1.5 var(--sans); }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  header {
+    display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;
+    padding: 0.9rem 1.5rem; border-bottom: 1px solid var(--rule);
+  }
+  header h1 { font: 600 1.15rem/1 var(--serif); margin: 0 auto 0 0; letter-spacing: 0.01em; }
+  header label { color: var(--ink-soft); font-size: 0.9rem; }
+  select { margin-left: 0.4rem; padding: 0.35rem 0.5rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: 3px; }
+  .btn { padding: 0.45rem 0.9rem; border: 1px solid var(--ink); background: var(--ink); color: var(--sheet); border-radius: 3px; cursor: pointer; }
+  .btn.quiet { background: transparent; color: var(--ink); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  main { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; min-height: calc(100vh - 58px); }
+
+  /* The book: a ledger of bets */
+  #book { border-right: 1px solid var(--rule); padding: 1.25rem 0; }
+  #book h2 { font: 400 0.95rem var(--sans); color: var(--ink-soft); margin: 1.1rem 1.5rem 0.4rem; }
+  #book h2:first-child { margin-top: 0; }
+  .bet-row {
+    display: grid; grid-template-columns: 2.2rem 1fr auto; align-items: baseline; gap: 0.6rem;
+    width: 100%; padding: 0.6rem 1.5rem; border: 0; background: none; text-align: left; cursor: pointer;
+    border-left: 3px solid transparent;
+  }
+  .bet-row:hover { background: var(--sheet); }
+  .bet-row[aria-current="true"] { background: var(--sheet); border-left-color: var(--ink); }
+  .bet-row .letter { font: 700 1.3rem/1 var(--serif); }
+  .bet-row .pct { color: var(--ink-soft); font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+
+  .r-A, .r-B { color: var(--good); }
+  .r-C { color: var(--watch); }
+  .r-D, .r-E { color: var(--bad); }
+
+  /* The bet file */
+  #file { padding: 2rem clamp(1.25rem, 4vw, 3.5rem) 4rem; max-width: 900px; }
+  .file-head { display: grid; grid-template-columns: auto 1fr; gap: 1.5rem; align-items: start; padding-bottom: 1.5rem; border-bottom: 1px solid var(--rule); }
+  .rating {
+    font: 700 5.5rem/0.85 var(--serif); width: 6.5rem; height: 6.5rem;
+    display: grid; place-items: center; border: 2px solid currentColor; border-radius: 4px;
+  }
+  .file-head h2 { font: 600 1.9rem/1.15 var(--serif); margin: 0.1rem 0 0.6rem; }
+  .file-head p { margin: 0.2rem 0; color: var(--ink-soft); }
+  .file-head .weakest { color: var(--ink); }
+
+  h3 { font: 600 1.2rem var(--serif); margin: 2rem 0 0.75rem; }
+  .case { font: 400 1.1rem/1.7 var(--serif); max-width: 68ch; margin: 0; }
+  .cite {
+    font: 500 0.78rem var(--sans); padding: 0.05rem 0.35rem; margin: 0 0.1rem;
+    border: 1px solid var(--rule); background: var(--sheet); border-radius: 2px; cursor: pointer; vertical-align: 0.1em;
+  }
+  .cite:hover { border-color: var(--ink); }
+
+  .assumption { border-top: 1px solid var(--rule); }
+  .assumption:last-child { border-bottom: 1px solid var(--rule); }
+  .a-head {
+    display: grid; grid-template-columns: 1.4rem 6.5rem 1fr 8rem; gap: 0.75rem; align-items: center;
+    width: 100%; padding: 0.85rem 0; border: 0; background: none; text-align: left; cursor: pointer;
+  }
+  .a-head .mark { font-weight: 600; }
+  .a-head .type { color: var(--ink-soft); font-size: 0.9rem; }
+  .a-head .statement { font-weight: 500; }
+  .meter { display: flex; align-items: center; gap: 0.5rem; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+  .meter .track { display: block; flex: 1; height: 6px; background: var(--rule); border-radius: 1px; overflow: hidden; }
+  .meter .fill { display: block; height: 100%; background: currentColor; }
+  .holding { color: var(--good); }
+  .failing { color: var(--bad); }
+
+  .evidence { display: none; padding: 0 0 1rem 2.15rem; }
+  .assumption.open .evidence { display: block; }
+  .ev { margin: 0 0 0.9rem; padding-left: 0.9rem; border-left: 3px solid var(--rule); }
+  .ev.supports { border-left-color: var(--good); }
+  .ev.contradicts { border-left-color: var(--bad); }
+  .ev blockquote { font: italic 400 1.02rem/1.55 var(--serif); margin: 0 0 0.25rem; }
+  .ev .why { color: var(--ink-soft); font-size: 0.9rem; margin: 0; }
+  .ev .meta { font-size: 0.85rem; margin: 0.3rem 0 0; display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: baseline; }
+  .unverified { color: var(--bad); font-weight: 600; }
+  .verified { color: var(--good); }
+  .link { background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; color: var(--ink); }
+  .none { color: var(--ink-soft); font-style: italic; margin: 0 0 0.9rem; }
+
+  /* Source sheet, with the cited passage marked */
+  dialog { border: 1px solid var(--rule); border-radius: 4px; padding: 0; background: var(--sheet); color: var(--ink); width: min(680px, 94vw); }
+  dialog::backdrop { background: rgb(28 42 38 / 0.35); }
+  .sheet { padding: 1.5rem 1.75rem; }
+  .sheet h2 { font: 600 1.15rem var(--serif); margin: 0 0 1rem; }
+  .sheet .text { font: 400 1.05rem/1.75 var(--serif); white-space: pre-wrap; max-height: 60vh; overflow: auto; }
+  mark { background: linear-gradient(transparent 12%, var(--marker) 12%, var(--marker) 88%, transparent 88%); color: inherit; padding: 0 0.1em; }
+  .sheet footer { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-top: 1.25rem; color: var(--ink-soft); font-size: 0.85rem; }
+
+  form.sheet label { display: block; margin: 0 0 1rem; }
+  form.sheet input[type=text], form.sheet input[type=file] { display: block; width: 100%; margin-top: 0.35rem; padding: 0.45rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+  .note { color: var(--ink-soft); font-size: 0.9rem; }
+  .error { color: var(--bad); }
+
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; }
+    #book { border-right: 0; border-bottom: 1px solid var(--rule); }
+    .a-head { grid-template-columns: 1.4rem 1fr; }
+    .a-head .type, .a-head .meter { grid-column: 2; }
+    .file-head { grid-template-columns: 1fr; }
+    .rating { width: 4.5rem; height: 4.5rem; font-size: 3.8rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Roadmap Underwriter</h1>
+  <label>Book <select id="books" aria-label="Book"></select></label>
+  <button class="btn" id="new">Underwrite documents</button>
+</header>
+
+<main>
+  <nav id="book" aria-label="Bets in this book"></nav>
+  <article id="file" aria-live="polite"></article>
+</main>
+
+<dialog id="source">
+  <div class="sheet">
+    <h2 id="source-title"></h2>
+    <div class="text" id="source-text"></div>
+    <footer><span id="source-id"></span><button class="btn quiet" id="source-close">Close</button></footer>
+  </div>
+</dialog>
+
+<dialog id="upload">
+  <form class="sheet" id="upload-form">
+    <h2>Underwrite documents</h2>
+    <p class="note" id="live-note"></p>
+    <label>Product name <input type="text" name="project" required placeholder="e.g. Ledgerly"></label>
+    <label>Roadmap, PRDs or notes (Markdown, text or PDF) <input type="file" name="files" multiple required accept=".md,.markdown,.txt,.pdf"></label>
+    <p class="error" id="upload-error" role="alert"></p>
+    <footer>
+      <button type="button" class="btn quiet" id="upload-cancel">Cancel</button>
+      <button type="submit" class="btn" id="upload-go">Underwrite</button>
+    </footer>
+  </form>
+</dialog>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = (x) => `${Math.round(x * 100)}%`;
+const HORIZONS = [["now", "Now"], ["next", "Next"], ["later", "Later"]];
+const TYPE = { demand: "Demand", competitive: "Competitive", effort: "Effort", strategic: "Strategic" };
+const STANCE = { supports: "Supports", contradicts: "Contradicts", neutral: "Neutral" };
+
+let book = null, signals = {}, current = null;
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.detail || `Request failed (${res.status})`);
+  }
+  return res.json();
+}
+
+async function loadBooks(selectId) {
+  const books = await api("/api/books");
+  $("#books").innerHTML = books.map((b) => `<option value="${esc(b.id)}">${esc(b.project)}</option>`).join("");
+  $("#books").value = selectId || books[0].id;
+  await openBook($("#books").value);
+}
+
+async function openBook(id) {
+  book = await api(`/api/books/${encodeURIComponent(id)}`);
+  signals = Object.fromEntries(book.signals.map((s) => [s.id, s]));
+  renderLedger();
+  openBet(book.bets[0]?.id);
+}
+
+function renderLedger() {
+  const nav = $("#book");
+  if (!book.bets.length) {
+    nav.innerHTML = `<h2>No bets found</h2>`;
+    return;
+  }
+  nav.innerHTML = HORIZONS.map(([key, label]) => {
+    const bets = book.bets.filter((b) => b.horizon === key);
+    if (!bets.length) return "";
+    return `<h2>${label}</h2>` + bets.map((b) => `
+      <button class="bet-row" data-bet="${esc(b.id)}">
+        <span class="letter r-${esc(b.risk_rating)}" aria-label="Rating ${esc(b.risk_rating)}">${esc(b.risk_rating)}</span>
+        <span>${esc(b.title)}</span>
+        <span class="pct">${pct(b.confidence)}</span>
+      </button>`).join("");
+  }).join("");
+  nav.querySelectorAll(".bet-row").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.bet)));
+}
+
+function renderCase(text) {
+  return esc(text).replace(/\[(doc:[^\]]+)\]/g, (_, id) =>
+    signals[id] ? `<button class="cite" data-source="${id}" aria-label="Open source ${id}">${id.replace(/^doc:/, "")}</button>` : `[${id}]`);
+}
+
+function openBet(id) {
+  const bet = book.bets.find((b) => b.id === id);
+  if (!bet) { $("#file").innerHTML = `<p class="note">Upload a roadmap to see its bets here.</p>`; return; }
+  current = bet;
+  document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.bet === id));
+  const holding = bet.assumptions.filter((a) => a.holding).length;
+
+  $("#file").innerHTML = `
+    <div class="file-head">
+      <div class="rating r-${esc(bet.risk_rating)}" aria-label="Rating ${esc(bet.risk_rating)}">${esc(bet.risk_rating)}</div>
+      <div>
+        <h2>${esc(bet.title)}</h2>
+        <p>Confidence ${pct(bet.confidence)}. ${holding} of ${bet.assumptions.length} assumptions holding.</p>
+        <p class="weakest">${esc(bet.confidence_note)}</p>
+      </div>
+    </div>
+    <h3>The case</h3>
+    <p class="case">${renderCase(bet.case) || "No case given."}</p>
+    <h3>What it depends on</h3>
+    <div>${bet.assumptions.map(renderAssumption).join("")}</div>`;
+
+  $("#file").querySelectorAll(".a-head").forEach((el) => el.addEventListener("click", () => {
+    const row = el.parentElement;
+    row.classList.toggle("open");
+    el.setAttribute("aria-expanded", row.classList.contains("open"));
+  }));
+  $("#file").querySelectorAll("[data-source]").forEach((el) =>
+    el.addEventListener("click", () => showSource(el.dataset.source, el.dataset.quote)));
+}
+
+function renderAssumption(a) {
+  const cls = a.holding ? "holding" : "failing";
+  const ev = a.links.length ? a.links.map((l) => `
+      <div class="ev ${esc(l.stance)}">
+        <blockquote>${esc(l.quote)}</blockquote>
+        <p class="why">${esc(l.rationale)}</p>
+        <p class="meta">
+          <span>${STANCE[l.stance]}</span>
+          ${l.verified
+            ? `<span class="verified">Found in source</span><button class="link" data-source="${esc(l.signal_id)}" data-quote="${esc(l.quote)}">Show in ${esc(signals[l.signal_id]?.title || l.signal_id)}</button>`
+            : `<span class="unverified">Not found in ${esc(l.signal_id)}, so it doesn't count as evidence</span>`}
+        </p>
+      </div>`).join("")
+    : `<p class="none">Nothing in the documents bears on this. It's taken on trust.</p>`;
+  return `
+    <div class="assumption">
+      <button class="a-head" aria-expanded="false">
+        <span class="mark ${cls}" aria-label="${a.holding ? "Holding" : "Not holding"}">${a.holding ? "✓" : "✗"}</span>
+        <span class="type">${TYPE[a.type]}</span>
+        <span class="statement">${esc(a.statement)}</span>
+        <span class="meter ${cls}"><span class="track"><span class="fill" style="width:${pct(a.confidence)}"></span></span>${pct(a.confidence)}</span>
+      </button>
+      <div class="evidence">${ev}</div>
+    </div>`;
+}
+
+function showSource(id, quote) {
+  const s = signals[id];
+  if (!s) return;
+  $("#source-title").textContent = s.title;
+  $("#source-id").textContent = id;
+  let html = esc(s.excerpt);
+  if (quote) {
+    const words = quote.trim().split(/\s+/).map((w) => esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const re = new RegExp(words.join("\\s+"), "i");
+    html = html.replace(re, (m) => `<mark>${m}</mark>`);
+  }
+  $("#source-text").innerHTML = html;
+  $("#source").showModal();
+  $("#source-text mark")?.scrollIntoView({ block: "center" });
+}
+
+$("#source-close").addEventListener("click", () => $("#source").close());
+$("#books").addEventListener("change", (e) => openBook(e.target.value));
+
+$("#new").addEventListener("click", async () => {
+  const { live } = await api("/api/status");
+  $("#live-note").textContent = live
+    ? "The model reads your documents and builds the book. This usually takes under a minute."
+    : "Live underwriting needs an Anthropic API key in .env. The demo book works without one.";
+  $("#upload-go").disabled = !live;
+  $("#upload-error").textContent = "";
+  $("#upload").showModal();
+});
+$("#upload-cancel").addEventListener("click", () => $("#upload").close());
+$("#upload-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const go = $("#upload-go");
+  go.disabled = true; go.textContent = "Underwriting…";
+  $("#upload-error").textContent = "";
+  try {
+    const { id } = await api("/api/underwrite", { method: "POST", body: new FormData(e.target) });
+    $("#upload").close();
+    e.target.reset();
+    await loadBooks(id);
+  } catch (err) {
+    $("#upload-error").textContent = err.message;
+  } finally {
+    go.disabled = false; go.textContent = "Underwrite";
+  }
+});
+
+loadBooks().catch((err) => { $("#file").innerHTML = `<p class="error">${esc(err.message)}</p>`; });
+</script>
+</body>
+</html>

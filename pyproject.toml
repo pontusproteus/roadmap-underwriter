@@ -10,7 +10,8 @@ dependencies = ["pydantic>=2"]
 [project.optional-dependencies]
 llm = ["anthropic>=0.40"]
 pdf = ["pypdf>=4"]
-dev = ["pytest"]
+web = ["fastapi>=0.110", "uvicorn>=0.29", "python-multipart>=0.0.9"]
+dev = ["pytest", "httpx"]
 
 [project.scripts]
 roadmap-underwriter = "roadmap_underwriter.cli:main"
@@ -23,4 +24,4 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-roadmap_underwriter = ["demo/*.json", "demo/docs/*.md"]
+roadmap_underwriter = ["demo/*.json", "demo/docs/*.md", "web/static/*"]
