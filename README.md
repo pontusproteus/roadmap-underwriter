@@ -143,9 +143,11 @@ Then go to **http://127.0.0.1:8000** in your browser. The Ledgerly demo book alw
 
 1. Copy `.env.example` to a new file called `.env` in the same folder.
 2. Paste your API key after `ANTHROPIC_API_KEY=` and save.
-3. Restart the app, select **Underwrite documents**, give your product a name and choose your files.
+3. Restart the app and select **Underwrite a roadmap**. Then either:
+   - **Write it here:** describe the product and add each roadmap item with Now, Next or Later and what you know about it: customer evidence, estimates, risks, competitors. The more you write, the more the underwriter has to cite.
+   - **Upload documents:** Markdown (`.md`), plain text (`.txt`) or PDF. A roadmap plus the PRDs or briefs behind its main items works best. Headings help, because each section becomes a citable source.
 
-It reads Markdown (`.md`), plain text (`.txt`) and PDF. You'll get the best results from a roadmap plus the PRDs or briefs behind its main items. Headings help, because each section becomes a citable source. Most runs take under a minute.
+Most runs take under a minute.
 
 Your books appear in the **Book** menu and are saved as JSON in `books/`. Delete a file there to remove it.
 

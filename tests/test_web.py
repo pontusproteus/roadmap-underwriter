@@ -35,3 +35,52 @@ def test_underwrite_refuses_without_key(monkeypatch):
     assert client.get("/api/status").json() == {"live": False}
     res = client.post("/api/underwrite", data={"project": "x"}, files={"files": ("a.md", b"# A\ntext")})
     assert res.status_code == 400
+
+
+def _live(monkeypatch, tmp_path, captured):
+    import roadmap_underwriter.llm as llm_module
+    import roadmap_underwriter.web.app as web_app
+
+    class Fake:
+        def complete_json(self, system, prompt, schema):
+            captured.append(prompt)
+            return {"bets": [{"title": "Pay by bank", "horizon": "now", "case": "", "assumptions": []}]}
+
+    monkeypatch.setattr(web_app, "live_enabled", lambda: True)
+    monkeypatch.setattr(web_app, "DATA", tmp_path)
+    monkeypatch.setattr(llm_module, "AnthropicLLM", Fake)
+
+
+def test_underwrite_from_written_roadmap(monkeypatch, tmp_path):
+    captured = []
+    _live(monkeypatch, tmp_path, captured)
+    md = "# Acme roadmap\n\nInvoicing for SMBs.\n\n## Now\n\n### Pay by bank\n\nCustomers hate card fees.\n"
+    res = client.post("/api/underwrite", data={"project": "Acme", "roadmap": md})
+    assert res.status_code == 200, res.text
+    assert 'id="doc:roadmap-entered.md#2"' in captured[0] and "card fees" in captured[0]
+    book = client.get(f"/api/books/{res.json()['id']}").json()
+    assert book["project"] == "Acme" and book["bets"][0]["title"] == "Pay by bank"
+    assert client.get("/api/books").json()[1]["project"] == "Acme"
+
+
+def test_underwrite_needs_some_input(monkeypatch, tmp_path):
+    _live(monkeypatch, tmp_path, [])
+    res = client.post("/api/underwrite", data={"project": "Acme", "roadmap": "  "})
+    assert res.status_code == 400 and "roadmap item" in res.json()["detail"]
+
+
+def test_model_errors_are_explained(monkeypatch, tmp_path):
+    import roadmap_underwriter.llm as llm_module
+
+    _live(monkeypatch, tmp_path, [])
+
+    class AuthenticationError(Exception):
+        pass
+
+    class Broken:
+        def complete_json(self, *a):
+            raise AuthenticationError("401")
+
+    monkeypatch.setattr(llm_module, "AnthropicLLM", Broken)
+    res = client.post("/api/underwrite", data={"project": "Acme", "roadmap": "# A\n\nB"})
+    assert res.status_code == 502 and "API key" in res.json()["detail"]

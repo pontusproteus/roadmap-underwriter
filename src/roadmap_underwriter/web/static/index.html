@@ -114,11 +114,29 @@
   mark { background: linear-gradient(transparent 12%, var(--marker) 12%, var(--marker) 88%, transparent 88%); color: inherit; padding: 0 0.1em; }
   .sheet footer { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-top: 1.25rem; color: var(--ink-soft); font-size: 0.85rem; }
 
+  #upload { width: min(760px, 96vw); }
+  #upload .sheet { max-height: 88vh; overflow: auto; }
   form.sheet label { display: block; margin: 0 0 1rem; }
-  form.sheet input[type=text], form.sheet input[type=file] { display: block; width: 100%; margin-top: 0.35rem; padding: 0.45rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+  form.sheet input[type=text], form.sheet input[type=file], form.sheet textarea, form.sheet select {
+    display: block; width: 100%; margin-top: 0.35rem; padding: 0.45rem 0.5rem;
+    border: 1px solid var(--rule); border-radius: 3px; background: #fff; font: inherit;
+  }
+  form.sheet textarea { resize: vertical; line-height: 1.45; }
+  .hint { display: block; color: var(--ink-soft); font-size: 0.85rem; }
+  .modes { display: flex; border: 1px solid var(--ink); border-radius: 3px; width: fit-content; margin: 0 0 1.25rem; }
+  form.sheet .modes label { margin: 0; padding: 0.4rem 0.9rem; cursor: pointer; }
+  .modes label:has(input:checked) { background: var(--ink); color: var(--sheet); }
+  .modes label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .modes input { position: absolute; opacity: 0; pointer-events: none; }
+  fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+  legend { padding: 0; margin-bottom: 0.5rem; }
+  .item { padding: 0.75rem 0 0.9rem; border-top: 1px solid var(--rule); }
+  .item-row { display: grid; grid-template-columns: 1fr 7.5rem auto; gap: 0.5rem; align-items: center; }
+  .item-row input, .item-row select { margin-top: 0 !important; }
+  .item textarea { margin-top: 0.5rem !important; }
   .note { color: var(--ink-soft); font-size: 0.9rem; }
   .note a { color: var(--ink); text-underline-offset: 2px; }
-  .static form.sheet label, .static #upload-go { display: none; }
+  .static .fields, .static #upload-go { display: none; }
   .error { color: var(--bad); }
 
   @media (max-width: 760px) {
@@ -135,7 +153,7 @@
 <header>
   <h1>Roadmap Underwriter</h1>
   <label>Book <select id="books" aria-label="Book"></select></label>
-  <button class="btn" id="new">Underwrite documents</button>
+  <button class="btn" id="new">Underwrite a roadmap</button>
 </header>
 
 <main>
@@ -153,10 +171,32 @@
 
 <dialog id="upload">
   <form class="sheet" id="upload-form">
-    <h2>Underwrite documents</h2>
+    <h2>Underwrite a roadmap</h2>
     <p class="note" id="live-note"></p>
-    <label>Product name <input type="text" name="project" required placeholder="e.g. Ledgerly"></label>
-    <label>Roadmap, PRDs or notes (Markdown, text or PDF) <input type="file" name="files" multiple required accept=".md,.markdown,.txt,.pdf"></label>
+    <div class="fields">
+      <label>Product name <input type="text" id="project" required placeholder="e.g. Ledgerly"></label>
+      <div class="modes" role="radiogroup" aria-label="How to add your roadmap">
+        <label><input type="radio" name="mode" value="write" checked> Write it here</label>
+        <label><input type="radio" name="mode" value="upload"> Upload documents</label>
+      </div>
+      <div id="mode-write">
+        <label>About the product
+          <span class="hint">Who it's for, what you're aiming for, anything you know about customers or competitors.</span>
+          <textarea id="about" rows="3"></textarea>
+        </label>
+        <fieldset>
+          <legend>Roadmap items</legend>
+          <div id="items"></div>
+          <button type="button" class="btn quiet" id="add-item">Add item</button>
+        </fieldset>
+      </div>
+      <div id="mode-upload" hidden>
+        <label>Roadmap, PRDs or notes
+          <span class="hint">Markdown, text or PDF. Headings help, because each section becomes a source the underwriter can cite.</span>
+          <input type="file" id="files" multiple accept=".md,.markdown,.txt,.pdf">
+        </label>
+      </div>
+    </div>
     <p class="error" id="upload-error" role="alert"></p>
     <footer>
       <button type="button" class="btn quiet" id="upload-cancel">Cancel</button>
@@ -315,22 +355,83 @@ $("#new").addEventListener("click", async () => {
   $("#live-note").innerHTML = STATIC
     ? `This online demo is read-only. To underwrite your own roadmap, <a href="${REPO}">run it on your computer</a>. Your documents stay with you.`
     : live
-      ? "The model reads your documents and builds the book. This usually takes under a minute."
+      ? "Write your roadmap in, or upload the documents behind it. The underwriter builds the book, usually in under a minute."
       : "Live underwriting needs an Anthropic API key in .env. The demo book works without one.";
   $("#upload-go").disabled = !live;
   $("#upload-error").textContent = "";
   $("#upload").showModal();
 });
 $("#upload-cancel").addEventListener("click", () => $("#upload").close());
+
+function addItem() {
+  const el = document.createElement("div");
+  el.className = "item";
+  el.innerHTML = `
+    <div class="item-row">
+      <input type="text" class="item-title" placeholder="What you're building" aria-label="Roadmap item">
+      <select class="item-horizon" aria-label="When"><option value="now">Now</option><option value="next">Next</option><option value="later">Later</option></select>
+      <button type="button" class="link item-remove">Remove</button>
+    </div>
+    <textarea class="item-notes" rows="3" aria-label="Notes" placeholder="Why it's on the roadmap, and what you know: customer evidence, estimates, risks, competitors"></textarea>`;
+  el.querySelector(".item-remove").addEventListener("click", () => {
+    el.remove();
+    if (!$("#items").children.length) addItem();
+  });
+  $("#items").append(el);
+  return el;
+}
+addItem();
+$("#add-item").addEventListener("click", () => addItem().querySelector(".item-title").focus());
+
+document.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListener("change", () => {
+  const write = $('input[name="mode"]:checked').value === "write";
+  $("#mode-write").hidden = !write;
+  $("#mode-upload").hidden = write;
+}));
+
+// Turn the form into a Markdown roadmap, so it's ingested and cited like any document.
+function roadmapMarkdown(project) {
+  const items = [...document.querySelectorAll(".item")]
+    .map((el) => ({
+      title: el.querySelector(".item-title").value.trim(),
+      horizon: el.querySelector(".item-horizon").value,
+      notes: el.querySelector(".item-notes").value.trim(),
+    }))
+    .filter((i) => i.title);
+  if (!items.length) return null;
+  let md = `# ${project} roadmap\n\n${$("#about").value.trim() || "No product description given."}\n`;
+  for (const [key, label] of HORIZONS) {
+    const group = items.filter((i) => i.horizon === key);
+    if (!group.length) continue;
+    md += `\n## ${label}\n`;
+    for (const i of group) md += `\n### ${i.title}\n\n${i.notes || "No notes were given for this item."}\n`;
+  }
+  return md;
+}
+
 $("#upload-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const project = $("#project").value.trim();
+  const body = new FormData();
+  body.append("project", project);
+  if ($('input[name="mode"]:checked').value === "write") {
+    const md = roadmapMarkdown(project);
+    if (!md) { $("#upload-error").textContent = "Add at least one roadmap item with a name."; return; }
+    body.append("roadmap", md);
+  } else {
+    const files = $("#files").files;
+    if (!files.length) { $("#upload-error").textContent = "Choose at least one file to upload."; return; }
+    for (const f of files) body.append("files", f);
+  }
   const go = $("#upload-go");
   go.disabled = true; go.textContent = "Underwriting…";
   $("#upload-error").textContent = "";
   try {
-    const { id } = await api("/api/underwrite", { method: "POST", body: new FormData(e.target) });
+    const { id } = await api("/api/underwrite", { method: "POST", body });
     $("#upload").close();
     e.target.reset();
+    $("#items").innerHTML = ""; addItem();
+    $("#mode-write").hidden = false; $("#mode-upload").hidden = true;
     await loadBooks(id);
   } catch (err) {
     $("#upload-error").textContent = err.message;

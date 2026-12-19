@@ -13,6 +13,20 @@ class LLM(Protocol):
         """Return a dict that conforms to `schema`."""
 
 
+def describe_error(exc: Exception) -> str:
+    """Turn a model-client error into something a user can act on."""
+    name = type(exc).__name__
+    if "Authentication" in name or "PermissionDenied" in name:
+        return "Anthropic rejected the API key. Check ANTHROPIC_API_KEY in .env, then restart the app."
+    if "RateLimit" in name:
+        return "Anthropic's rate limit was reached. Wait a minute and try again."
+    if "Connection" in name or "Timeout" in name:
+        return "Couldn't reach Anthropic. Check your internet connection and try again."
+    if "NotFound" in name:
+        return "The model name wasn't recognised. Set ROADMAP_UNDERWRITER_MODEL in .env to a current Claude model."
+    return f"The model call failed: {exc}"
+
+
 class AnthropicLLM:
     """Claude via the Anthropic API, using a forced tool call for structured output."""
 

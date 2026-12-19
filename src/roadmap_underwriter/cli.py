@@ -87,7 +87,12 @@ def main() -> None:
         except (RuntimeError, ValueError) as exc:
             raise SystemExit(f"error: {exc}") from None
         print(f"Ingested {len(signals)} sections. Underwriting…\n")
-        book = underwrite(signals, llm, project=project)
+        try:
+            book = underwrite(signals, llm, project=project)
+        except Exception as exc:
+            from roadmap_underwriter.llm import describe_error
+
+            raise SystemExit(f"error: {describe_error(exc)}") from None
         args.out.write_text(book.model_dump_json(indent=2))
         print_book(book)
         ok, total = citation_report(book)

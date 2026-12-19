@@ -78,24 +78,39 @@ def get_book(book_id: str) -> Book:
 
 
 @app.post("/api/underwrite")
-def underwrite_documents(project: str = Form(...), files: list[UploadFile] = File(...)) -> dict:
+def underwrite_documents(
+    project: str = Form(...),
+    roadmap: str = Form(""),
+    files: list[UploadFile] | None = File(None),
+) -> dict:
     if not live_enabled():
         raise HTTPException(400, "Live underwriting needs ANTHROPIC_API_KEY in .env and the [llm] extra installed.")
-    from roadmap_underwriter.llm import AnthropicLLM
+    from roadmap_underwriter.llm import AnthropicLLM, describe_error
 
     with tempfile.TemporaryDirectory() as tmp:
         saved = []
-        for upload in files:
+        if roadmap.strip():
+            dest = Path(tmp) / "roadmap-entered.md"
+            dest.write_text(roadmap, encoding="utf-8")
+            saved.append(dest)
+        for upload in files or []:
             name = Path(upload.filename or "").name
+            if not name:
+                continue
             if Path(name).suffix.lower() not in SUPPORTED:
                 raise HTTPException(400, f"{name or 'File'}: use Markdown, text or PDF.")
             dest = Path(tmp) / name
             dest.write_bytes(upload.file.read())
             saved.append(dest)
+        if not saved:
+            raise HTTPException(400, "Add at least one roadmap item or upload a file.")
         signals = ingest(saved)
         if not signals:
             raise HTTPException(400, "Those files contain no readable text.")
-        book = underwrite(signals, AnthropicLLM(), project=project.strip() or "Untitled project")
+        try:
+            book = underwrite(signals, AnthropicLLM(), project=project.strip() or "Untitled project")
+        except Exception as exc:  # surface model failures in plain English
+            raise HTTPException(502, describe_error(exc)) from exc
 
     for s in book.signals:  # don't leak temp paths
         s.url = None
