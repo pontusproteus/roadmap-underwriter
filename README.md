@@ -133,6 +133,8 @@ pip install -e ".[web,llm,pdf]"
 
 The `.venv` step keeps the app's packages separate from the rest of your computer. Next time, just activate it again before running the app.
 
+**Updating:** run `git pull`, then the same `pip install -e ".[web,llm,pdf]"` line again, because new versions sometimes need new packages.
+
 ### 3. Open the app
 
 ```bash
@@ -180,6 +182,7 @@ roadmap-underwriter show book.json                             # print a saved b
 | Windows: `running scripts is disabled on this system` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again. |
 | **Underwrite** is greyed out | The app can't find your key. Check the file is named `.env` (Windows can hide a `.txt` ending: turn on file name extensions in File Explorer), that it's in the folder you ran `serve` from, and restart the app. |
 | `pip` fails on an old Python | Install Python 3.11 or later and recreate `.venv`. |
+| `ModuleNotFoundError: No module named ...` after updating | A new version needs a new package. Run `pip install -e ".[web,llm,pdf]"` again. |
 | **Check the web** says it needs keys | Add both `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` to `.env`, then restart the app. |
 | A PDF gives poor results | Scanned PDFs have no text to read. Export the original document as PDF or Markdown instead. |
 | Port 8000 is already in use | Run `roadmap-underwriter serve --port 8001`. |
