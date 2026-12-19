@@ -139,6 +139,16 @@
   .static .fields, .static #upload-go { display: none; }
   .error { color: var(--bad); }
 
+  /* Flags from the latest web check */
+  .flag-note { display: block; font-size: 0.82rem; margin-top: 0.15rem; }
+  .flag-note.weakened { color: var(--bad); }
+  .flag-note.strengthened { color: var(--good); }
+  .flag { margin: 1.5rem 0 0; padding: 0.85rem 1rem; background: var(--sheet); border-left: 3px solid var(--bad); max-width: 68ch; }
+  .flag.strengthened { border-left-color: var(--good); }
+  .flag strong { display: block; font-weight: 600; margin-bottom: 0.2rem; }
+  .flag p { margin: 0; }
+  #source-link { color: var(--ink); text-underline-offset: 2px; }
+
   @media (max-width: 760px) {
     main { grid-template-columns: 1fr; }
     #book { border-right: 0; border-bottom: 1px solid var(--rule); }
@@ -153,6 +163,7 @@
 <header>
   <h1>Roadmap Underwriter</h1>
   <label>Book <select id="books" aria-label="Book"></select></label>
+  <button class="btn quiet" id="check">Check the web</button>
   <button class="btn" id="new">Underwrite a roadmap</button>
 </header>
 
@@ -165,7 +176,15 @@
   <div class="sheet">
     <h2 id="source-title"></h2>
     <div class="text" id="source-text"></div>
-    <footer><span id="source-id"></span><button class="btn quiet" id="source-close">Close</button></footer>
+    <footer><span id="source-id"></span><a id="source-link" target="_blank" rel="noopener noreferrer" hidden>Open the page</a><button class="btn quiet" id="source-close">Close</button></footer>
+  </div>
+</dialog>
+
+<dialog id="notice">
+  <div class="sheet">
+    <h2 id="notice-title"></h2>
+    <p class="note" id="notice-text"></p>
+    <footer><span></span><button class="btn quiet" id="notice-close">Close</button></footer>
   </div>
 </dialog>
 
@@ -251,6 +270,14 @@ async function openBook(id) {
   openBet(book.bets[0]?.id);
 }
 
+const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+// Flags raised by the most recent web check only.
+function latestFlag(betId) {
+  if (!book.last_checked) return null;
+  return book.flags.filter((f) => f.bet_id === betId && f.raised_at === book.last_checked).at(-1) || null;
+}
+
 function renderLedger() {
   const nav = $("#book");
   if (!book.bets.length) {
@@ -263,7 +290,7 @@ function renderLedger() {
     return `<h2>${label}</h2>` + bets.map((b) => `
       <button class="bet-row" data-bet="${esc(b.id)}">
         <span class="letter r-${esc(b.risk_rating)}" aria-label="Rating ${esc(b.risk_rating)}">${esc(b.risk_rating)}</span>
-        <span>${esc(b.title)}</span>
+        <span>${esc(b.title)}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last web check</span>` : ""}</span>
         <span class="pct">${pct(b.confidence)}</span>
       </button>`).join("");
   }).join("");
@@ -281,16 +308,19 @@ function openBet(id) {
   current = bet;
   document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.bet === id));
   const holding = bet.assumptions.filter((a) => a.holding).length;
+  const flag = latestFlag(bet.id);
+  const checked = book.last_checked ? ` Web last checked ${day(book.last_checked)}.` : "";
 
   $("#file").innerHTML = `
     <div class="file-head">
       <div class="rating r-${esc(bet.risk_rating)}" aria-label="Rating ${esc(bet.risk_rating)}">${esc(bet.risk_rating)}</div>
       <div>
         <h2>${esc(bet.title)}</h2>
-        <p>Confidence ${pct(bet.confidence)}. ${holding} of ${bet.assumptions.length} assumptions holding.</p>
+        <p>Confidence ${pct(bet.confidence)}. ${holding} of ${bet.assumptions.length} assumptions holding.${checked}</p>
         <p class="weakest">${esc(bet.confidence_note)}</p>
       </div>
     </div>
+    ${flag ? `<div class="flag ${esc(flag.direction)}" role="status"><strong>${flag.direction === "weakened" ? "Case weakened" : "Case strengthened"} in the web check on ${day(flag.raised_at)}</strong><p>${esc(flag.explanation)}</p></div>` : ""}
     <h3>The case</h3>
     <p class="case">${renderCase(bet.case) || "No case given."}</p>
     <h3>What it depends on</h3>
@@ -314,11 +344,13 @@ function renderAssumption(a) {
         <p class="meta">
           <span>${STANCE[l.stance]}</span>
           ${l.verified
-            ? `<span class="verified">Found in source</span><button class="link" data-source="${esc(l.signal_id)}" data-quote="${esc(l.quote)}">Show in ${esc(signals[l.signal_id]?.title || l.signal_id)}</button>`
+            ? signals[l.signal_id]?.source === "web"
+              ? `<span class="verified">Found on the web page</span><button class="link" data-source="${esc(l.signal_id)}" data-quote="${esc(l.quote)}">Show ${esc(signals[l.signal_id].title)}</button>`
+              : `<span class="verified">Found in source</span><button class="link" data-source="${esc(l.signal_id)}" data-quote="${esc(l.quote)}">Show in ${esc(signals[l.signal_id]?.title || l.signal_id)}</button>`
             : `<span class="unverified">Not found in ${esc(l.signal_id)}, so it doesn't count as evidence</span>`}
         </p>
       </div>`).join("")
-    : `<p class="none">Nothing in the documents bears on this. It's taken on trust.</p>`;
+    : `<p class="none">No evidence found for this. It's taken on trust.</p>`;
   return `
     <div class="assumption">
       <button class="a-head" aria-expanded="false">
@@ -343,11 +375,41 @@ function showSource(id, quote) {
     html = html.replace(re, (m) => `<mark>${m}</mark>`);
   }
   $("#source-text").innerHTML = html;
+  const link = $("#source-link");
+  link.hidden = s.source !== "web" || !/^https?:\/\//.test(s.url || "");
+  if (!link.hidden) link.href = s.url;
+  $("#source-id").textContent = s.source === "web" ? new URL(s.url).hostname : id;
   $("#source").showModal();
   $("#source-text mark")?.scrollIntoView({ block: "center" });
 }
 
 $("#source-close").addEventListener("click", () => $("#source").close());
+$("#notice-close").addEventListener("click", () => $("#notice").close());
+
+function notice(title, text) {
+  $("#notice-title").textContent = title;
+  $("#notice-text").innerHTML = text;
+  $("#notice").showModal();
+}
+
+$("#check").addEventListener("click", async () => {
+  const { web } = await api("/api/status");
+  if (STATIC) return notice("Check the web", `This online demo is read-only. Its last web check is already shown: open the Now bet to see the flag. To check your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
+  if (!web) return notice("Check the web", "Checking the web needs both ANTHROPIC_API_KEY and TAVILY_API_KEY in .env. Add them, then restart the app.");
+  const btn = $("#check");
+  btn.disabled = true; btn.textContent = "Checking the web…";
+  try {
+    const { id, flags } = await api(`/api/books/${encodeURIComponent($("#books").value)}/check`, { method: "POST" });
+    await loadBooks(id);
+    notice("Web check finished", flags
+      ? `${flags} ${flags === 1 ? "bet" : "bets"} changed. Changed bets are marked in the list.`
+      : "No bets changed. Any new evidence is added under each assumption.");
+  } catch (err) {
+    notice("The web check didn't finish", esc(err.message));
+  } finally {
+    btn.disabled = false; btn.textContent = "Check the web";
+  }
+});
 $("#books").addEventListener("change", (e) => openBook(e.target.value));
 
 $("#new").addEventListener("click", async () => {

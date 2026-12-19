@@ -1,0 +1,35 @@
+{
+  "note": "Recorded web check for the fictional Ledgerly demo. Every page here is made up and lives on reserved example domains.",
+  "plan": {
+    "searches": [
+      {"assumption_id": "bet-1-a4", "queries": ["pay by bank links UK invoicing software", "open banking invoice payments competitor launch"]},
+      {"assumption_id": "bet-1-a2", "queries": ["UK business payers trust open banking payments"]}
+    ]
+  },
+  "results": {
+    "pay by bank links UK invoicing software": [
+      {"title": "Invoicr launches Pay by bank on every invoice (demo data)", "url": "https://example.com/invoicr-pay-by-bank", "published_date": "2026-12-09",
+       "content": "Invoicr, the invoicing app for UK sole traders and small firms, today added Pay by bank to every invoice it sends. Customers pay instantly from their banking app, with no card fees. The feature is free on all plans."}
+    ],
+    "open banking invoice payments competitor launch": [
+      {"title": "Invoicr launches Pay by bank on every invoice (demo data)", "url": "https://example.com/invoicr-pay-by-bank", "published_date": "2026-12-09",
+       "content": "Invoicr, the invoicing app for UK sole traders and small firms, today added Pay by bank to every invoice it sends. Customers pay instantly from their banking app, with no card fees. The feature is free on all plans."},
+      {"title": "What is open banking? (demo data)", "url": "https://example.org/what-is-open-banking",
+       "content": "Open banking lets regulated apps read bank data or start payments with the customer's permission. Payments are approved in the customer's own banking app."}
+    ],
+    "UK business payers trust open banking payments": [
+      {"title": "Survey: finance managers and open banking (demo data)", "url": "https://example.net/open-banking-payer-survey", "published_date": "2026-11-20",
+       "content": "In a survey of 500 UK finance managers, 62% said they had paid a supplier by open banking in the past year, and most said approving in their own banking app felt more secure than entering card details."}
+    ]
+  },
+  "assessment": {
+    "links": [
+      {"assumption_id": "bet-1-a4", "signal_url": "https://example.com/invoicr-pay-by-bank",
+       "quote": "today added Pay by bank to every invoice it sends", "stance": "contradicts",
+       "rationale": "A direct competitor has shipped the same feature, free, before Ledgerly."},
+      {"assumption_id": "bet-1-a2", "signal_url": "https://example.net/open-banking-payer-survey",
+       "quote": "most said approving in their own banking app felt more secure than entering card details", "stance": "supports",
+       "rationale": "Business payers report trusting the flow, which eases the PRD's main risk."}
+    ]
+  }
+}

@@ -51,6 +51,9 @@ def main() -> None:
     show = sub.add_parser("show", help="Print a saved book")
     show.add_argument("file", type=Path)
 
+    chk = sub.add_parser("check", help="Check a saved book's assumptions against the web (Tavily)")
+    chk.add_argument("file", type=Path)
+
     serve = sub.add_parser("serve", help="Open the web app")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -70,6 +73,27 @@ def main() -> None:
         from roadmap_underwriter.demo import build_demo_book
 
         print_book(build_demo_book())
+
+    elif args.command == "check":
+        from roadmap_underwriter.connectors.tavily import TavilyConnector
+        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+        from roadmap_underwriter.monitor import check_web
+
+        book = Book.model_validate_json(args.file.read_text())
+        try:
+            flags = check_web(book, AnthropicLLM(), TavilyConnector().search)
+        except RuntimeError as exc:
+            raise SystemExit(f"error: {exc}") from None
+        except Exception as exc:
+            raise SystemExit(f"error: {describe_error(exc)}") from None
+        args.file.write_text(book.model_dump_json(indent=2))
+        print_book(book)
+        if not flags:
+            print("No bets changed.")
+        for f in flags:
+            title = next(b.title for b in book.bets if b.id == f.bet_id)
+            print(f"{f.direction.upper()}: {title}\n  {f.explanation}")
+        print(f"Saved to {args.file}")
 
     elif args.command == "show":
         print_book(Book.model_validate_json(args.file.read_text()))

@@ -91,7 +91,9 @@ An underwriter that hallucinates evidence is worse than none. The repo includes 
 
 In the demo, the *Now* bet rates **E**: the PRD's own risks section contradicts a demand assumption it depends on. The *Next* bet rates **B**. The evidence says they're in the wrong order.
 
-Every citation can be opened in its source document, with the quoted passage highlighted. Quotes that can't be found in the source are marked and don't count as evidence.
+Then a web check finds that a competitor has just shipped the same feature. The "no competitor will launch first" assumption stops holding, and the bet is flagged with the page that caused it. (The demo product, its competitor and their web pages are fictional.)
+
+Every citation opens in its source, a document section or a web page, with the quoted passage highlighted. Quotes that can't be found in the source are marked and don't count as evidence.
 
 ![A cited passage highlighted in its source](docs/img/source.png)
 
@@ -149,6 +151,14 @@ Then go to **http://127.0.0.1:8000** in your browser. The Ledgerly demo book alw
 
 Most runs take under a minute.
 
+### 5. Check the web
+
+Add a [Tavily](https://tavily.com) API key to `.env` as `TAVILY_API_KEY=` (the free plan is enough), restart the app, open a book and select **Check the web**.
+
+The underwriter writes searches for each demand, competitive and strategic assumption, reads the results, and adds any it can quote as evidence. Bets are re-scored with the same rules. If a bet's rating changes or an assumption stops (or starts) holding, the bet is flagged with the reason and the page behind it. Checking the demo saves a copy, so the demo itself never changes.
+
+A check makes a few Tavily searches per assumption and two model calls.
+
 Your books appear in the **Book** menu and are saved as JSON in `books/`. Delete a file there to remove it.
 
 ### Command line
@@ -158,6 +168,7 @@ The same features work without the browser:
 ```bash
 roadmap-underwriter demo                                       # print the demo book
 roadmap-underwriter underwrite ./my-docs --project "My product" # underwrite a folder
+roadmap-underwriter check book.json                            # check a saved book against the web
 roadmap-underwriter show book.json                             # print a saved book
 ```
 
@@ -169,6 +180,7 @@ roadmap-underwriter show book.json                             # print a saved b
 | Windows: `running scripts is disabled on this system` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again. |
 | **Underwrite** is greyed out | The app can't find your key. Check the file is named `.env` (Windows can hide a `.txt` ending: turn on file name extensions in File Explorer), that it's in the folder you ran `serve` from, and restart the app. |
 | `pip` fails on an old Python | Install Python 3.11 or later and recreate `.venv`. |
+| **Check the web** says it needs keys | Add both `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` to `.env`, then restart the app. |
 | A PDF gives poor results | Scanned PDFs have no text to read. Export the original document as PDF or Markdown instead. |
 | Port 8000 is already in use | Run `roadmap-underwriter serve --port 8001`. |
 
@@ -179,7 +191,7 @@ pip install -e ".[web,llm,pdf,dev]"
 pytest
 ```
 
-The tests use a recorded model response, so they run without an API key.
+The tests use recorded model and search responses, so they run without API keys.
 
 ## Licence
 

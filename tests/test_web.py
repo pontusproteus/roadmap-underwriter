@@ -32,7 +32,7 @@ def test_unknown_and_unsafe_book_ids_404():
 
 def test_underwrite_refuses_without_key(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    assert client.get("/api/status").json() == {"live": False}
+    assert client.get("/api/status").json() == {"live": False, "web": False}
     res = client.post("/api/underwrite", data={"project": "x"}, files={"files": ("a.md", b"# A\ntext")})
     assert res.status_code == 400
 
@@ -84,3 +84,28 @@ def test_model_errors_are_explained(monkeypatch, tmp_path):
     monkeypatch.setattr(llm_module, "AnthropicLLM", Broken)
     res = client.post("/api/underwrite", data={"project": "Acme", "roadmap": "# A\n\nB"})
     assert res.status_code == 502 and "API key" in res.json()["detail"]
+
+
+def test_check_needs_both_keys(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    res = client.post("/api/books/demo/check")
+    assert res.status_code == 400 and "TAVILY_API_KEY" in res.json()["detail"]
+
+
+def test_checking_the_demo_saves_a_copy(monkeypatch, tmp_path):
+    import roadmap_underwriter.connectors.tavily as tavily
+    import roadmap_underwriter.web.app as web_app
+
+    _live(monkeypatch, tmp_path, [])
+    monkeypatch.setattr(web_app, "web_enabled", lambda: True)
+
+    class NoResults:
+        def search(self, query, max_results=4):
+            return []
+
+    monkeypatch.setattr(tavily, "TavilyConnector", NoResults)
+    res = client.post("/api/books/demo/check")
+    assert res.status_code == 200, res.text
+    assert res.json()["id"] != "demo" and res.json()["flags"] == 0
+    assert (tmp_path / f"{res.json()['id']}.json").exists()

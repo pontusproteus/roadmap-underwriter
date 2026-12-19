@@ -54,6 +54,7 @@ class Assumption(BaseModel):
     type: AssumptionType
     holding: bool = True
     confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    base_confidence: float | None = None  # the model's judgement, before scoring rules
     links: list[SignalLink] = []
 
 
@@ -86,3 +87,4 @@ class Book(BaseModel):
     bets: list[Bet] = []
     signals: list[Signal] = []
     flags: list[Flag] = []
+    last_checked: datetime | None = None  # last web check

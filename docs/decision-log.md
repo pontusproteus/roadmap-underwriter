@@ -4,6 +4,18 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 008 — A web check flags a bet only when it changes state
+
+**Date:** 2026-12-18
+**Decision:** After a web check, a bet is flagged when its rating changes or one of its assumptions starts or stops holding. Smaller confidence movements are recorded as evidence but not flagged. Each flag names the assumption, its new confidence and the page behind the change.
+**Why:** Flags compete for a PM's attention. A flag for every wobble would be ignored within a week. Changes of state are the moments that should change a roadmap conversation.
+
+## 007 — Tavily through its HTTP API, not MCP (for now)
+
+**Date:** 2026-12-18
+**Decision:** The web connector calls Tavily's search API directly, behind the same small `SearchConnector` interface Jira and GitHub will use. This revises 003 for the first connector.
+**Why:** Tavily's MCP server needs Node.js alongside Python, which would add a second install step for every user to save about 40 lines of code. The interface is what matters: an MCP-backed connector can replace this one without touching the underwriter.
+
 ## 006 — Citations are verbatim quotes, checked mechanically
 
 **Date:** 2026-12-18

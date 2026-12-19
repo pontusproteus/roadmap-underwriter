@@ -112,7 +112,9 @@ def verify_quote(quote: str, signal: Signal | None) -> bool:
 
 def score_assumption(a: Assumption) -> None:
     verified = [link for link in a.links if link.verified]
-    conf = a.confidence
+    if a.base_confidence is None:  # books saved before base_confidence existed
+        a.base_confidence = a.confidence
+    conf = a.base_confidence
     if not any(link.stance == Stance.SUPPORTS for link in verified):
         conf = min(conf, UNSUPPORTED_CAP)
     if any(link.stance == Stance.CONTRADICTS for link in verified):
@@ -163,6 +165,7 @@ def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project
                     statement=ra["statement"],
                     type=AssumptionType(ra["type"]),
                     confidence=max(0.0, min(1.0, float(ra["confidence"]))),
+                    base_confidence=max(0.0, min(1.0, float(ra["confidence"]))),
                     links=links,
                 )
             )

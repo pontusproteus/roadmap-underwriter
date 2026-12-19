@@ -1,0 +1,203 @@
+"""Monitoring: re-test a book's assumptions against new evidence and flag changes.
+
+1. The model writes search queries for each assumption the outside world can inform.
+2. A search connector (Tavily) returns results as signals.
+3. The model links results to assumptions with verbatim quotes.
+4. Quotes are verified, bets re-scored by the same rules, and any bet whose
+   rating or assumptions changed gets a flag explaining why.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime, timezone
+
+from roadmap_underwriter.llm import LLM
+from roadmap_underwriter.models import AssumptionType, Book, Flag, Signal, SignalLink, Stance
+from roadmap_underwriter.underwriter import score_bet, verify_quote
+
+Search = Callable[[str, int], list[Signal]]
+
+# Effort assumptions depend on the team, not the outside world.
+CHECKABLE = {AssumptionType.DEMAND, AssumptionType.COMPETITIVE, AssumptionType.STRATEGIC}
+RATING_ORDER = "ABCDE"
+
+QUERY_SYSTEM = """You are a product underwriter monitoring roadmap bets. For each \
+assumption, write web search queries that would find evidence for or against it: \
+competitor launches, market data, customer sentiment, regulation. Queries are short \
+and specific, and name the market and geography where relevant. Don't search for \
+facts only the company itself would know."""
+
+QUERY_PROMPT = """Product: {project}
+
+{context}
+
+Assumptions:
+{assumptions}
+
+Write up to 2 queries per assumption. Leave out assumptions the web can't inform."""
+
+QUERY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "searches": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "assumption_id": {"type": "string"},
+                    "queries": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["assumption_id", "queries"],
+            },
+        }
+    },
+    "required": ["searches"],
+}
+
+ASSESS_SYSTEM = """You judge whether web search results support or contradict roadmap \
+assumptions. Judge only what the result text says, not what you know. Every quote is \
+copied verbatim from the result. Leave out results that don't bear on the assumption."""
+
+ASSESS_PROMPT = """Search results:
+
+{sources}
+
+Assumptions, with the results found for each:
+{assumptions}
+
+For each result that bears on its assumption, give: assumption_id, signal_id, a quote \
+of at most 30 words copied character-for-character from that result, the stance \
+(supports, contradicts or neutral), and a one-sentence rationale."""
+
+ASSESS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "links": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "assumption_id": {"type": "string"},
+                    "signal_id": {"type": "string"},
+                    "quote": {"type": "string"},
+                    "stance": {"type": "string", "enum": [s.value for s in Stance]},
+                    "rationale": {"type": "string"},
+                },
+                "required": ["assumption_id", "signal_id", "quote", "stance", "rationale"],
+            },
+        }
+    },
+    "required": ["links"],
+}
+
+
+def _context(book: Book) -> str:
+    docs = [s for s in book.signals if s.source == "document"]
+    return docs[0].excerpt[:800] if docs else ""
+
+
+def check_web(
+    book: Book,
+    llm: LLM,
+    search: Search,
+    max_results: int = 4,
+    max_queries: int = 2,
+    now: datetime | None = None,
+) -> list[Flag]:
+    """Update `book` in place with web evidence. Returns the new flags."""
+    now = now or datetime.now(timezone.utc)
+    targets = {a.id: (bet, a) for bet in book.bets for a in bet.assumptions if a.type in CHECKABLE}
+    book.last_checked = now
+    if not targets:
+        return []
+
+    listing = "\n".join(f"- {a.id} | bet: {bet.title} | {a.type.value}: {a.statement}" for bet, a in targets.values())
+    plan = llm.complete_json(
+        QUERY_SYSTEM,
+        QUERY_PROMPT.format(project=book.project, context=_context(book), assumptions=listing),
+        QUERY_SCHEMA,
+    )
+
+    known = {s.id: s for s in book.signals}
+    found: dict[str, list[str]] = {}
+    for item in plan.get("searches", []):
+        a_id = item.get("assumption_id")
+        if a_id not in targets:
+            continue
+        for query in item.get("queries", [])[:max_queries]:
+            for signal in search(query, max_results):
+                known.setdefault(signal.id, signal)
+                ids = found.setdefault(a_id, [])
+                if signal.id not in ids:
+                    ids.append(signal.id)
+
+    if not found:
+        return []
+
+    web_ids = sorted({sid for ids in found.values() for sid in ids})
+    sources = "\n\n".join(
+        f'<source id="{sid}" title="{known[sid].title}" url="{known[sid].url}">\n{known[sid].excerpt}\n</source>'
+        for sid in web_ids
+    )
+    per_assumption = "\n".join(
+        f"- {a_id}: {targets[a_id][1].statement} (results: {', '.join(ids)})" for a_id, ids in found.items()
+    )
+    assessment = llm.complete_json(
+        ASSESS_SYSTEM, ASSESS_PROMPT.format(sources=sources, assumptions=per_assumption), ASSESS_SCHEMA
+    )
+
+    before = {bet.id: (bet.risk_rating, {a.id: a.holding for a in bet.assumptions}) for bet in book.bets}
+    added: dict[str, list[SignalLink]] = {}
+    for raw in assessment.get("links", []):
+        a_id, sid = raw.get("assumption_id"), raw.get("signal_id")
+        if a_id not in found or sid not in found[a_id]:
+            continue  # only results actually retrieved for this assumption
+        assumption = targets[a_id][1]
+        if any(link.signal_id == sid and link.quote == raw["quote"] for link in assumption.links):
+            continue
+        link = SignalLink(
+            signal_id=sid,
+            quote=raw["quote"],
+            stance=Stance(raw["stance"]),
+            rationale=raw["rationale"],
+            verified=verify_quote(raw["quote"], known[sid]),
+        )
+        assumption.links.append(link)
+        added.setdefault(a_id, []).append(link)
+
+    cited = {link.signal_id for links in added.values() for link in links}
+    book.signals += [known[sid] for sid in web_ids if sid in cited and sid not in {s.id for s in book.signals}]
+
+    flags = []
+    for bet in book.bets:
+        score_bet(bet)
+        old_rating, old_holding = before[bet.id]
+        flipped = [a for a in bet.assumptions if old_holding.get(a.id) is not None and a.holding != old_holding[a.id]]
+        if bet.risk_rating == old_rating and not flipped:
+            continue
+        if bet.risk_rating != old_rating:
+            worse = RATING_ORDER.index(bet.risk_rating) > RATING_ORDER.index(old_rating)
+        else:
+            worse = any(not a.holding for a in flipped)
+
+        reasons = []
+        if bet.risk_rating != old_rating:
+            reasons.append(f"Rating changed from {old_rating} to {bet.risk_rating}.")
+        for a in flipped:
+            wanted = Stance.CONTRADICTS if not a.holding else Stance.SUPPORTS
+            cause = next((l for l in added.get(a.id, []) if l.verified and l.stance == wanted), None)
+            state = "no longer holds" if not a.holding else "now holds"
+            source = f", based on {known[cause.signal_id].title}" if cause else ""
+            reasons.append(f"\u201c{a.statement}\u201d {state} ({a.confidence:.0%}){source}.")
+
+        flag = Flag(
+            bet_id=bet.id,
+            direction="weakened" if worse else "strengthened",
+            assumption_ids=[a.id for a in flipped],
+            explanation=" ".join(reasons),
+            raised_at=now,
+        )
+        book.flags.append(flag)
+        flags.append(flag)
+    return flags

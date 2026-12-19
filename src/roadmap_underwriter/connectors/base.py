@@ -1,29 +1,19 @@
 """Connector interface.
 
-Every data source is reached through an MCP server. A connector is a thin
-adapter that turns that server's tool results into normalised `Signal`s.
+A connector turns an outside source into normalised `Signal`s the underwriter
+can cite. Search-style connectors (the web today; Jira and GitHub next) answer
+queries the underwriter writes for each assumption.
 """
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
-from datetime import datetime
+from typing import Protocol
 
-from roadmap_underwriter.models import Assumption, Signal
+from roadmap_underwriter.models import Signal
 
 
-class Connector(ABC):
+class SearchConnector(Protocol):
     name: str
 
-    @abstractmethod
-    async def fetch_signals(self, assumption: Assumption, since: datetime | None = None) -> list[Signal]:
-        """Return signals relevant to testing this assumption."""
-
-
-class DocumentConnector(Connector):
-    """Signals from ingested artefacts (roadmaps, PRDs, notes)."""
-
-    name = "document"
-
-    async def fetch_signals(self, assumption: Assumption, since: datetime | None = None) -> list[Signal]:
-        raise NotImplementedError  # milestone 2
+    def search(self, query: str, max_results: int = 4) -> list[Signal]:
+        """Return signals matching the query. Raise RuntimeError with a user-readable message on failure."""
