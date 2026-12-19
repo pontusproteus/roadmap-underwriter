@@ -137,7 +137,7 @@ The `.venv` step keeps the app's packages separate from the rest of your compute
 roadmap-underwriter serve
 ```
 
-Then go to **http://127.0.0.1:8000** in your browser. The Ledgerly demo book opens first. Stop the app with `Ctrl+C`.
+Then go to **http://127.0.0.1:8000** in your browser. The Ledgerly demo book always opens first; your own books are in the **Book** menu. Stop the app with `Ctrl+C`.
 
 ### 4. Underwrite your own roadmap
 
@@ -163,8 +163,9 @@ roadmap-underwriter show book.json                             # print a saved b
 
 | What you see | What to do |
 |---|---|
-| `command not found: roadmap-underwriter` | Activate the virtual environment again (step 2), then retry. |
-| **Underwrite** is greyed out | The app can't find your key. Check `.env` is in the folder you ran `serve` from, then restart. |
+| `command not found: roadmap-underwriter`, or on Windows `'roadmap-underwriter' is not recognized` | The virtual environment isn't active. It only lasts for one terminal window, so run `source .venv/bin/activate` (Windows: `.venv\\Scripts\\Activate.ps1`) in each new window. You'll see `(.venv)` in the prompt. |
+| Windows: `running scripts is disabled on this system` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again. |
+| **Underwrite** is greyed out | The app can't find your key. Check the file is named `.env` (Windows can hide a `.txt` ending: turn on file name extensions in File Explorer), that it's in the folder you ran `serve` from, and restart the app. |
 | `pip` fails on an old Python | Install Python 3.11 or later and recreate `.venv`. |
 | A PDF gives poor results | Scanned PDFs have no text to read. Export the original document as PDF or Markdown instead. |
 | Port 8000 is already in use | Run `roadmap-underwriter serve --port 8001`. |
