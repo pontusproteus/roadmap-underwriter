@@ -2,6 +2,8 @@
 
 **Underwrite your roadmap bets, then monitor them like a loan book.**
 
+**[Try the demo →](https://pontusproteus.github.io/roadmap-underwriter/)** No install or sign-up needed.
+
 Every product tool now links roadmap items to evidence *at the moment they're created*. Then nobody checks again. Three months later the competitor has shipped it, the epic is 3× over estimate, and the demand signal has gone quiet — but the item is still sitting in "Next" with the same confidence it had in planning.
 
 Roadmap Underwriter treats each roadmap item the way a lender treats a loan:

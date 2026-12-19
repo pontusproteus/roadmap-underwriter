@@ -117,6 +117,8 @@
   form.sheet label { display: block; margin: 0 0 1rem; }
   form.sheet input[type=text], form.sheet input[type=file] { display: block; width: 100%; margin-top: 0.35rem; padding: 0.45rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
   .note { color: var(--ink-soft); font-size: 0.9rem; }
+  .note a { color: var(--ink); text-underline-offset: 2px; }
+  .static form.sheet label, .static #upload-go { display: none; }
   .error { color: var(--bad); }
 
   @media (max-width: 760px) {
@@ -173,7 +175,20 @@ const STANCE = { supports: "Supports", contradicts: "Contradicts", neutral: "Neu
 
 let book = null, signals = {}, current = null;
 
+// On GitHub Pages there is no server: serve the pre-built demo book read-only.
+const STATIC = Boolean(window.STATIC_DEMO);
+const REPO = "https://github.com/pontusproteus/roadmap-underwriter#run-it-yourself";
+if (STATIC) {
+  document.body.classList.add("static");
+  $("#upload-cancel").textContent = "Close";
+}
+
 async function api(path, opts) {
+  if (STATIC) {
+    if (path === "/api/status") return { live: false };
+    const demo = await fetch("demo-book.json").then((r) => r.json());
+    return path === "/api/books" ? [{ id: "demo", project: demo.project }] : demo;
+  }
   const res = await fetch(path, opts);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -297,9 +312,11 @@ $("#books").addEventListener("change", (e) => openBook(e.target.value));
 
 $("#new").addEventListener("click", async () => {
   const { live } = await api("/api/status");
-  $("#live-note").textContent = live
-    ? "The model reads your documents and builds the book. This usually takes under a minute."
-    : "Live underwriting needs an Anthropic API key in .env. The demo book works without one.";
+  $("#live-note").innerHTML = STATIC
+    ? `This online demo is read-only. To underwrite your own roadmap, <a href="${REPO}">run it on your computer</a>. Your documents stay with you.`
+    : live
+      ? "The model reads your documents and builds the book. This usually takes under a minute."
+      : "Live underwriting needs an Anthropic API key in .env. The demo book works without one.";
   $("#upload-go").disabled = !live;
   $("#upload-error").textContent = "";
   $("#upload").showModal();
