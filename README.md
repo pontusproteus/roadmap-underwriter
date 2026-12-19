@@ -163,7 +163,7 @@ roadmap-underwriter show book.json                             # print a saved b
 
 | What you see | What to do |
 |---|---|
-| `command not found: roadmap-underwriter`, or on Windows `'roadmap-underwriter' is not recognized` | The virtual environment isn't active. It only lasts for one terminal window, so run `source .venv/bin/activate` (Windows: `.venv\\Scripts\\Activate.ps1`) in each new window. You'll see `(.venv)` in the prompt. |
+| `command not found: roadmap-underwriter`, or on Windows `'roadmap-underwriter' is not recognized` | The virtual environment isn't active. It only lasts for one terminal window, so run `source .venv/bin/activate` (Windows: `.venv\Scripts\Activate.ps1`) in each new window. You'll see `(.venv)` in the prompt. |
 | Windows: `running scripts is disabled on this system` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again. |
 | **Underwrite** is greyed out | The app can't find your key. Check the file is named `.env` (Windows can hide a `.txt` ending: turn on file name extensions in File Explorer), that it's in the folder you ran `serve` from, and restart the app. |
 | `pip` fails on an old Python | Install Python 3.11 or later and recreate `.venv`. |
