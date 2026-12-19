@@ -83,16 +83,7 @@ An underwriter that hallucinates evidence is worse than none. The repo includes 
 
 🚧 Early development — see the [decision log](docs/decision-log.md) and the project's own roadmap, which (eventually) is underwritten by the tool itself.
 
-## Getting started
-
-```bash
-git clone https://github.com/pontusproteus/roadmap-underwriter
-cd roadmap-underwriter
-pip install -e ".[web,llm,pdf]"
-roadmap-underwriter serve          # open http://127.0.0.1:8000
-```
-
-The demo book works straight away, with no API key. To underwrite your own roadmap and PRDs, copy `.env.example` to `.env`, add an Anthropic API key, and use **Underwrite documents**.
+## See it
 
 ![A bet file: rating, case, assumptions and cited evidence](docs/img/bet-file.png)
 
@@ -104,13 +95,86 @@ Every citation can be opened in its source document, with the quoted passage hig
 
 Every number comes from a rule in [`underwriter.py`](src/roadmap_underwriter/underwriter.py). See the [decision log](docs/decision-log.md).
 
-### Command line
+## Run it yourself
+
+It runs on your own computer. Your documents are sent only to the model provider (Anthropic) when you underwrite them, and the results are saved in a local `books/` folder.
+
+### 1. What you need
+
+- **Python 3.11 or later.** Check with `python3 --version` (on Windows, `python --version`). If it's missing, install it from [python.org](https://www.python.org/downloads/).
+- **Git**, to download the code. Or use **Code → Download ZIP** on this page and unzip it.
+- **An Anthropic API key**, but only to underwrite your own documents. The demo works without one. Create a key at [console.anthropic.com](https://console.anthropic.com/). Underwriting a typical roadmap and a few PRDs costs a few pence.
+
+### 2. Install
+
+macOS or Linux:
 
 ```bash
-roadmap-underwriter demo                                   # print the demo book
-roadmap-underwriter underwrite ./my-docs --project "My product"
-roadmap-underwriter show book.json
+git clone https://github.com/pontusproteus/roadmap-underwriter
+cd roadmap-underwriter
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[web,llm,pdf]"
 ```
+
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/pontusproteus/roadmap-underwriter
+cd roadmap-underwriter
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[web,llm,pdf]"
+```
+
+The `.venv` step keeps the app's packages separate from the rest of your computer. Next time, just activate it again before running the app.
+
+### 3. Open the app
+
+```bash
+roadmap-underwriter serve
+```
+
+Then go to **http://127.0.0.1:8000** in your browser. The Ledgerly demo book opens first. Stop the app with `Ctrl+C`.
+
+### 4. Underwrite your own roadmap
+
+1. Copy `.env.example` to a new file called `.env` in the same folder.
+2. Paste your API key after `ANTHROPIC_API_KEY=` and save.
+3. Restart the app, select **Underwrite documents**, give your product a name and choose your files.
+
+It reads Markdown (`.md`), plain text (`.txt`) and PDF. You'll get the best results from a roadmap plus the PRDs or briefs behind its main items. Headings help, because each section becomes a citable source. Most runs take under a minute.
+
+Your books appear in the **Book** menu and are saved as JSON in `books/`. Delete a file there to remove it.
+
+### Command line
+
+The same features work without the browser:
+
+```bash
+roadmap-underwriter demo                                       # print the demo book
+roadmap-underwriter underwrite ./my-docs --project "My product" # underwrite a folder
+roadmap-underwriter show book.json                             # print a saved book
+```
+
+### If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `command not found: roadmap-underwriter` | Activate the virtual environment again (step 2), then retry. |
+| **Underwrite** is greyed out | The app can't find your key. Check `.env` is in the folder you ran `serve` from, then restart. |
+| `pip` fails on an old Python | Install Python 3.11 or later and recreate `.venv`. |
+| A PDF gives poor results | Scanned PDFs have no text to read. Export the original document as PDF or Markdown instead. |
+| Port 8000 is already in use | Run `roadmap-underwriter serve --port 8001`. |
+
+### For contributors
+
+```bash
+pip install -e ".[web,llm,pdf,dev]"
+pytest
+```
+
+The tests use a recorded model response, so they run without an API key.
 
 ## Licence
 
