@@ -143,6 +143,24 @@
   .note { color: var(--ink-soft); font-size: 0.9rem; }
   .note a { color: var(--ink); text-underline-offset: 2px; }
   .static .fields, .static #upload-go { display: none; }
+
+  /* Settings */
+  #settings { width: min(720px, 96vw); }
+  #settings .sheet { max-height: 88vh; overflow: auto; }
+  .connector { padding: 1rem 0; border-top: 1px solid var(--rule); }
+  .connector h3 { margin: 0; font-size: 1.1rem; }
+  .connector > p { margin: 0.15rem 0 0.6rem; color: var(--ink-soft); }
+  .connector.planned { color: var(--ink-soft); }
+  .setting { margin: 0.6rem 0 0; }
+  .setting-state { margin: 0 0 0.35rem; font-size: 0.92rem; }
+  .setting-state code { font-size: 0.9rem; background: #fff; border: 1px solid var(--rule); padding: 0 0.3rem; border-radius: 2px; }
+  .setting-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+  .setting-row input { flex: 1 1 16rem; padding: 0.45rem 0.5rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+  .setting-msg { margin: 0.35rem 0 0; font-size: 0.9rem; min-height: 1.2em; }
+  .setting-msg.ok { color: var(--good); }
+  .setting-msg.bad { color: var(--bad); }
+  .state-on { color: var(--good); font-weight: 600; }
+  .state-off { color: var(--ink-soft); font-weight: 600; }
   .error { color: var(--bad); }
 
   /* Flags from the latest web check */
@@ -165,6 +183,8 @@
   .comp ul { margin: 0.5rem 0 0; padding: 0; list-style: none; }
   .comp li { margin: 0.25rem 0; }
   .degree { font-weight: 600; }
+  .ev.vendor { border-left-color: var(--watch); }
+  .vendor-note { color: var(--watch); font-weight: 600; }
   .degree.direct { color: var(--bad); }
   .degree.partial { color: var(--watch); }
   .positioning { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; max-width: 68ch; margin-top: 0.75rem; }
@@ -203,6 +223,7 @@
 <header>
   <h1>Roadmap Underwriter</h1>
   <label>Book <select id="books" aria-label="Book"></select></label>
+  <button class="btn quiet" id="open-settings">Settings</button>
   <button class="btn quiet" id="compete">Map competitors</button>
   <button class="btn quiet" id="check">Check the web</button>
   <button class="btn" id="new">Underwrite a roadmap</button>
@@ -218,6 +239,14 @@
     <h2 id="source-title"></h2>
     <div class="text" id="source-text"></div>
     <footer><span id="source-id"></span><a id="source-link" target="_blank" rel="noopener noreferrer" hidden>Open the page</a><button class="btn quiet" id="source-close">Close</button></footer>
+  </div>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="sheet">
+    <h2 id="settings-title">Settings</h2>
+    <div id="settings-body"></div>
+    <footer><span class="note" id="settings-file"></span><button class="btn quiet" id="settings-close">Close</button></footer>
   </div>
 </dialog>
 
@@ -292,7 +321,10 @@ async function api(path, opts) {
     const demo = await fetch("demo-book.json").then((r) => r.json());
     return path === "/api/books" ? [{ id: "demo", project: demo.project }] : demo;
   }
-  const res = await fetch(path, opts);
+  // Every change carries this header; the server refuses changes without it, so other
+  // websites can't send requests to this app in the background.
+  const headers = { ...(opts?.headers || {}), "X-Roadmap-Underwriter": "1" };
+  const res = await fetch(path, { ...opts, headers });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.detail || `Request failed (${res.status})`);
@@ -414,6 +446,8 @@ function openBet(id) {
   wire($("#file"));
 }
 
+const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return "source"; } };
+
 function isStale() {
   if (!book.summary) return false;
   const written = new Date(book.summary.written_at);
@@ -494,8 +528,14 @@ function openCompetitors() {
         <div class="comp">
           <h3>${c.url && /^https?:\/\//.test(c.url) ? `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.name)}</a>` : esc(c.name)}</h3>
           <p class="summary">${esc(c.summary)}</p>
-          <div class="ev"><blockquote>${esc(c.quote)}</blockquote>
-            <p class="meta"><span class="verified">Found on the web page</span><button class="link" data-source="${esc(c.signal_id)}" data-quote="${esc(c.quote)}">Show source</button></p></div>
+          <div class="ev ${c.evidence_from === "competitor" ? "vendor" : ""}"><blockquote>${esc(c.quote)}</blockquote>
+            <p class="meta">
+              <span class="${c.evidence_from === "competitor" ? "vendor-note" : "verified"}">${{
+                own: "From its own website",
+                competitor: `Described by ${esc(c.evidence_publisher)}, a competitor`,
+              }[c.evidence_from] || "From an independent page"}</span>
+              <button class="link" data-source="${esc(c.signal_id)}" data-quote="${esc(c.quote)}">Found on ${esc(hostOf(signals[c.signal_id]?.url))}</button>
+            </p></div>
           ${c.overlaps.length
             ? `<ul>${c.overlaps.map((o) => `<li><span class="degree ${o.degree}">${o.degree === "direct" ? "Direct" : "Partial"} overlap</span> with ${esc(titles[o.bet_id] || o.bet_id)}. ${esc(o.rationale)}</li>`).join("")}</ul>`
             : `<p class="note">Competes with the product overall, not a specific bet.</p>`}
@@ -504,7 +544,7 @@ function openCompetitors() {
     <div class="file-head" style="grid-template-columns: 1fr">
       <div>
         <h2>Competitors</h2>
-        <p>${book.competitors_mapped ? `Mapped from the web on ${day(book.competitors_mapped)}. Each competitor is quoted from a page it was found on.` : ""}</p>
+        <p>${book.competitors_mapped ? `Mapped from the web on ${day(book.competitors_mapped)}. Each competitor is quoted from a page it was found on. Where that page was written by another competitor, it's marked: treat it as marketing.` : ""}</p>
       </div>
     </div>
     <div style="margin-top:1rem">${body}</div>`;
@@ -569,6 +609,90 @@ function notice(title, text) {
   $("#notice-title").textContent = title;
   $("#notice-text").innerHTML = text;
   $("#notice").showModal();
+}
+
+// --- Settings ------------------------------------------------------------------------
+
+$("#open-settings").addEventListener("click", openSettings);
+$("#settings-close").addEventListener("click", () => $("#settings").close());
+
+async function openSettings() {
+  if (STATIC) {
+    $("#settings-body").innerHTML = `<p class="note">This online demo doesn't use any keys. When you <a href="${REPO}">run it on your computer</a>, this is where you add, check and remove your Anthropic and Tavily keys.</p>`;
+    $("#settings-file").textContent = "";
+    return $("#settings").showModal();
+  }
+  await renderSettings();
+  $("#settings").showModal();
+}
+
+async function renderSettings(messages = {}) {
+  const data = await api("/api/settings");
+  const byKey = Object.fromEntries(data.settings.map((x) => [x.key, x]));
+  $("#settings-file").textContent = `Saved in ${data.env_file}`;
+  $("#settings-body").innerHTML = data.connectors.map((c) => c.planned ? `
+    <div class="connector planned"><h3>${esc(c.name)}</h3><p>${esc(c.purpose)} Planned, not built yet.</p></div>` : `
+    <div class="connector">
+      <h3>${esc(c.name)}</h3>
+      <p>${esc(c.purpose)} <a href="${esc(c.get_key)}" target="_blank" rel="noopener noreferrer">Get a key</a></p>
+      ${c.settings.map((key) => settingRow(byKey[key], c.id, messages[key])).join("")}
+    </div>`).join("") + `<p class="note">Keys are only sent to the service they belong to. The page shows a shortened version; the full key stays on this computer.</p>`;
+
+  $("#settings-body").querySelectorAll("[data-save]").forEach((el) => el.addEventListener("click", () => saveSetting(el.dataset.save)));
+  $("#settings-body").querySelectorAll("[data-remove]").forEach((el) => el.addEventListener("click", () => removeSetting(el.dataset.remove)));
+  $("#settings-body").querySelectorAll("[data-test]").forEach((el) => el.addEventListener("click", () => testSetting(el.dataset.test, el.dataset.key)));
+  $("#settings-body").querySelectorAll("input[data-key]").forEach((el) =>
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveSetting(el.dataset.key); } }));
+}
+
+function settingRow(x, connector, msg) {
+  const state = x.set
+    ? `<span class="state-on">${x.secret ? "Set" : "Using"}</span> <code>${esc(x.display)}</code>${x.source === "environment" ? " (from your system environment)" : ""}${x.looks_right === false ? ` <span class="vendor-note">This doesn't look like ${x.key.startsWith("TAVILY") ? "a Tavily" : "an Anthropic"} key.</span>` : ""}`
+    : x.default ? `<span class="state-off">Default</span> <code>${esc(x.default)}</code>` : `<span class="state-off">Not set</span>`;
+  return `
+    <div class="setting">
+      <p class="setting-state">${esc(x.label)}: ${state}</p>
+      <div class="setting-row">
+        <input data-key="${x.key}" type="${x.secret ? "password" : "text"}" autocomplete="off" spellcheck="false"
+          aria-label="${esc(x.label)}" placeholder="${x.secret ? (x.set ? "Paste a new key to replace it" : "Paste your key") : esc(x.default || "")}">
+        <button type="button" class="btn" data-save="${x.key}">Save</button>
+        ${connector === "anthropic" && x.key === "ANTHROPIC_API_KEY" && x.set ? `<button type="button" class="btn quiet" data-test="anthropic" data-key="${x.key}">Test</button>` : ""}
+        ${x.source === ".env" ? `<button type="button" class="btn quiet" data-remove="${x.key}">${x.secret ? "Remove" : "Reset"}</button>` : ""}
+      </div>
+      <p class="setting-msg ${msg?.ok ? "ok" : "bad"}" role="status">${esc(msg?.text || "")}</p>
+    </div>`;
+}
+
+async function saveSetting(key) {
+  const input = $(`input[data-key="${key}"]`);
+  try {
+    await api(`/api/settings/${key}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: input.value }) });
+    await renderSettings({ [key]: { ok: true, text: "Saved. It's in use now; no restart needed." } });
+  } catch (err) {
+    await renderSettings({ [key]: { ok: false, text: err.message } });
+  }
+}
+
+async function removeSetting(key) {
+  const label = key === "ROADMAP_UNDERWRITER_MODEL" ? "Reset the model to the default?" : "Remove this key from the app? Anything that needs it will stop working until you add one again.";
+  if (!confirm(label)) return;
+  try {
+    await api(`/api/settings/${key}`, { method: "DELETE" });
+    await renderSettings({ [key]: { ok: true, text: key === "ROADMAP_UNDERWRITER_MODEL" ? "Reset to the default." : "Removed." } });
+  } catch (err) {
+    await renderSettings({ [key]: { ok: false, text: err.message } });
+  }
+}
+
+async function testSetting(which, key) {
+  const msg = $(`input[data-key="${key}"]`).closest(".setting").querySelector(".setting-msg");
+  msg.className = "setting-msg"; msg.textContent = "Testing…";
+  try {
+    const { message } = await api(`/api/settings/test/${which}`, { method: "POST" });
+    msg.className = "setting-msg ok"; msg.textContent = message;
+  } catch (err) {
+    msg.className = "setting-msg bad"; msg.textContent = err.message;
+  }
 }
 
 $("#compete").addEventListener("click", async () => {

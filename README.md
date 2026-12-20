@@ -147,30 +147,40 @@ roadmap-underwriter serve
 
 Then go to **http://127.0.0.1:8000** in your browser. The Ledgerly demo book always opens first; your own books are in the **Book** menu. Stop the app with `Ctrl+C`.
 
-### 4. Underwrite your own roadmap
+### 4. Add your keys
 
-1. Copy `.env.example` to a new file called `.env` in the same folder.
-2. Paste your API key after `ANTHROPIC_API_KEY=` and save.
-3. Restart the app and select **Underwrite a roadmap**. Then either:
+Open the app, select **Settings**, paste your Anthropic key and select **Save**. **Test** checks the key with Anthropic without using any credit. Add a [Tavily](https://tavily.com) key the same way if you want to check the web and map competitors (the free plan is enough).
+
+Keys take effect straight away, with no restart. They're saved in the `.env` file in the folder you started the app from, so you can also edit that file directly (`.env.example` shows the format). Settings shows a shortened version of each key; the full key never goes back to the browser. **Remove** deletes a key from `.env`.
+
+![Settings](docs/img/settings.png)
+
+### 5. Underwrite your own roadmap
+
+1. Select **Underwrite a roadmap**. Then either:
    - **Write it here:** describe the product and add each roadmap item with Now, Next or Later and what you know about it: customer evidence, estimates, risks, competitors. The more you write, the more the underwriter has to cite.
    - **Upload documents:** Markdown (`.md`), plain text (`.txt`) or PDF. A roadmap plus the PRDs or briefs behind its main items works best. Headings help, because each section becomes a citable source.
 
 Most runs take under a minute.
 
-### 5. Check the web
+### 6. Check the web
 
-Add a [Tavily](https://tavily.com) API key to `.env` as `TAVILY_API_KEY=` (the free plan is enough), restart the app, open a book and select **Check the web**.
+With a Tavily key added in **Settings**, open a book and select **Check the web**.
 
 The underwriter writes searches for each demand, competitive and strategic assumption, reads the results, and adds any it can quote as evidence. Bets are re-scored with the same rules. If a bet's rating changes or an assumption stops (or starts) holding, the bet is flagged with the reason and the page behind it. Checking the demo saves a copy, so the demo itself never changes.
 
 A check makes a few Tavily searches per assumption and two model calls.
 
-### 6. Map competitors
+### 7. Map competitors
 
 Open a book and select **Map competitors** (it uses the same two keys). The underwriter searches for products that do what your product and each bet do, then:
 
 - lists each competitor with a quote from a page showing what it does (any it can't quote is dropped)
 - marks which bets each one overlaps with, as **direct** or **partial**
+- notes who wrote the page each competitor was found on: its own site, an independent page, or **another competitor** (vendors' "best tools" lists usually rank themselves first, so treat those as marketing)
+- links to a competitor's own website only when it appeared in the search results
+
+It always searches the product's category as well as its features, so the obvious incumbents aren't missed.
 - adds **Who else does this** to each bet, with where it might stand out and where it doesn't
 
 Select **Competitors** in the list to see the whole map. Mapping again replaces the previous map. It makes up to five Tavily searches and two model calls.
@@ -179,7 +189,7 @@ Bets with no tested evidence yet show **NR** (not rated), rather than a low rati
 
 Your books appear in the **Book** menu and are saved as JSON in `books/`. Delete a file there to remove it.
 
-### 7. Executive summary
+### 8. Executive summary
 
 Select **Executive summary** at the top of the list, then **Write summary**. It needs only the Anthropic key. The model writes a one-page read of the whole book: the headline conclusion, where it stands out, where it's exposed, what's untested, next steps that would produce evidence, and the limits of the analysis.
 
@@ -204,10 +214,12 @@ roadmap-underwriter show book.json                             # print a saved b
 |---|---|
 | `command not found: roadmap-underwriter`, or on Windows `'roadmap-underwriter' is not recognized` | The virtual environment isn't active. It only lasts for one terminal window, so run `source .venv/bin/activate` (Windows: `.venv\Scripts\Activate.ps1`) in each new window. You'll see `(.venv)` in the prompt. |
 | Windows: `running scripts is disabled on this system` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again. |
-| **Underwrite** is greyed out | The app can't find your key. Check the file is named `.env` (Windows can hide a `.txt` ending: turn on file name extensions in File Explorer), that it's in the folder you ran `serve` from, and restart the app. |
+| **Underwrite** is greyed out | The app has no Anthropic key. Add one in **Settings**. If you edited `.env` by hand, check it's named `.env` (Windows can hide a `.txt` ending) and in the folder you ran `serve` from, then restart. |
+| Settings says a key is "from your system environment" | It's set outside the app, which takes priority over `.env`. Change or remove it in your system settings. |
+| `Roadmap Underwriter only accepts requests to this computer` | The app only answers at `127.0.0.1` or `localhost`. To open it from another device, add that host name to `ROADMAP_UNDERWRITER_ALLOWED_HOSTS` in `.env` and start it with `--host 0.0.0.0`. Anyone who can reach it can then use your keys. |
 | `pip` fails on an old Python | Install Python 3.11 or later and recreate `.venv`. |
 | `ModuleNotFoundError: No module named ...` after updating | A new version needs a new package. Run `pip install -e ".[web,llm,pdf]"` again. |
-| **Check the web** or **Map competitors** says it needs keys | Add both `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` to `.env`, then restart the app. |
+| **Check the web** or **Map competitors** says it needs keys | Add both keys in **Settings**. |
 | A PDF gives poor results | Scanned PDFs have no text to read. Export the original document as PDF or Markdown instead. |
 | Port 8000 is already in use | Run `roadmap-underwriter serve --port 8001`. |
 

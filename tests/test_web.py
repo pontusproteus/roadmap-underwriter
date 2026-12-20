@@ -8,7 +8,8 @@ from roadmap_underwriter.demo import build_demo_book  # noqa: E402
 from roadmap_underwriter.underwriter import citation_report  # noqa: E402
 from roadmap_underwriter.web.app import app  # noqa: E402
 
-client = TestClient(app)
+# Behave like the app's own page: local host, plus the header every change carries.
+client = TestClient(app, base_url="http://127.0.0.1:8000", headers={"X-Roadmap-Underwriter": "1"})
 
 
 def test_demo_book_is_mostly_verified():

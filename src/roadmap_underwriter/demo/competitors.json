@@ -1,53 +1,110 @@
 {
   "note": "Recorded competitor map for the fictional Ledgerly demo. Every product and page here is made up and lives on reserved example domains. In 'positioning', [[url]] is replaced by that page's id.",
-  "discovery": {"queries": ["invoicing software UK small business pay by bank", "AI payment reminder tool for overdue invoices", "multi-currency invoicing app for small businesses"]},
+  "discovery": {
+    "queries": [
+      "invoicing software UK small business pay by bank",
+      "AI payment reminder tool for overdue invoices",
+      "multi-currency invoicing app for small businesses"
+    ],
+    "category": "invoicing software for small businesses"
+  },
   "results": {
     "invoicing software UK small business pay by bank": [
-      {"title": "Invoicr launches Pay by bank on every invoice (demo data)", "url": "https://example.com/invoicr-pay-by-bank", "published_date": "2026-12-09",
-       "content": "Invoicr, the invoicing app for UK sole traders and small firms, today added Pay by bank to every invoice it sends. Customers pay instantly from their banking app, with no card fees. The feature is free on all plans."}
+      {
+        "title": "Invoicr launches Pay by bank on every invoice (demo data)",
+        "url": "https://example.com/invoicr-pay-by-bank",
+        "published_date": "2026-12-09",
+        "content": "Invoicr, the invoicing app for UK sole traders and small firms, today added Pay by bank to every invoice it sends. Customers pay instantly from their banking app, with no card fees. The feature is free on all plans."
+      }
     ],
     "AI payment reminder tool for overdue invoices": [
-      {"title": "Nudgely: payment reminders that write themselves (demo data)", "url": "https://example.org/nudgely",
-       "content": "Nudgely connects to your accounting software and sends automatic reminder emails for overdue invoices on a schedule you set. Reminders use fixed templates you can edit. Plans start at £12 a month."}
+      {
+        "title": "Nudgely: payment reminders that write themselves (demo data)",
+        "url": "https://example.org/nudgely",
+        "content": "Nudgely connects to your accounting software and sends automatic reminder emails for overdue invoices on a schedule you set. Reminders use fixed templates you can edit. Plans start at £12 a month."
+      }
     ],
     "multi-currency invoicing app for small businesses": [
-      {"title": "Tallyflow: invoice in 30 currencies (demo data)", "url": "https://example.net/tallyflow",
-       "content": "Tallyflow lets small businesses invoice clients in 30 currencies and get paid into a single sterling account, with exchange rates locked at the time of invoicing."},
-      {"title": "Invoicr launches Pay by bank on every invoice (demo data)", "url": "https://example.com/invoicr-pay-by-bank", "published_date": "2026-12-09",
-       "content": "Invoicr, the invoicing app for UK sole traders and small firms, today added Pay by bank to every invoice it sends. Customers pay instantly from their banking app, with no card fees. The feature is free on all plans."}
+      {
+        "title": "Tallyflow: invoice in 30 currencies (demo data)",
+        "url": "https://example.net/tallyflow",
+        "content": "Tallyflow lets small businesses invoice clients in 30 currencies and get paid into a single sterling account, with exchange rates locked at the time of invoicing."
+      },
+      {
+        "title": "Invoicr launches Pay by bank on every invoice (demo data)",
+        "url": "https://example.com/invoicr-pay-by-bank",
+        "published_date": "2026-12-09",
+        "content": "Invoicr, the invoicing app for UK sole traders and small firms, today added Pay by bank to every invoice it sends. Customers pay instantly from their banking app, with no card fees. The feature is free on all plans."
+      }
     ]
   },
   "analysis": {
     "competitors": [
-      {"name": "Invoicr", "url": "https://example.com/invoicr-pay-by-bank", "summary": "Invoicing app for UK sole traders and small firms.",
-       "signal_url": "https://example.com/invoicr-pay-by-bank", "quote": "the invoicing app for UK sole traders and small firms",
-       "overlaps": [
-         {"bet_id": "bet-1", "degree": "direct", "signal_url": "https://example.com/invoicr-pay-by-bank",
-          "quote": "today added Pay by bank to every invoice it sends", "rationale": "The same feature, already live, for the same customers."}
-       ]},
-      {"name": "Nudgely", "url": "https://example.org/nudgely", "summary": "Automatic reminder emails for overdue invoices, using fixed templates.",
-       "signal_url": "https://example.org/nudgely", "quote": "sends automatic reminder emails for overdue invoices on a schedule you set",
-       "overlaps": [
-         {"bet_id": "bet-2", "degree": "partial", "signal_url": "https://example.org/nudgely",
-          "quote": "Reminders use fixed templates you can edit.", "rationale": "Automates chasing, but with templates rather than drafted, escalating emails."}
-       ]},
-      {"name": "Tallyflow", "url": "https://example.net/tallyflow", "summary": "Multi-currency invoicing for small businesses.",
-       "signal_url": "https://example.net/tallyflow", "quote": "invoice clients in 30 currencies and get paid into a single sterling account",
-       "overlaps": [
-         {"bet_id": "bet-3", "degree": "direct", "signal_url": "https://example.net/tallyflow",
-          "quote": "invoice clients in 30 currencies", "rationale": "A specialist already offers what this bet plans."}
-       ]}
+      {
+        "name": "Invoicr",
+        "summary": "Invoicing app for UK sole traders and small firms.",
+        "signal_url": "https://example.com/invoicr-pay-by-bank",
+        "quote": "the invoicing app for UK sole traders and small firms",
+        "overlaps": [
+          {
+            "bet_id": "bet-1",
+            "degree": "direct",
+            "signal_url": "https://example.com/invoicr-pay-by-bank",
+            "quote": "today added Pay by bank to every invoice it sends",
+            "rationale": "The same feature, already live, for the same customers."
+          }
+        ],
+        "website": "https://example.com/invoicr-pay-by-bank"
+      },
+      {
+        "name": "Nudgely",
+        "summary": "Automatic reminder emails for overdue invoices, using fixed templates.",
+        "signal_url": "https://example.org/nudgely",
+        "quote": "sends automatic reminder emails for overdue invoices on a schedule you set",
+        "overlaps": [
+          {
+            "bet_id": "bet-2",
+            "degree": "partial",
+            "signal_url": "https://example.org/nudgely",
+            "quote": "Reminders use fixed templates you can edit.",
+            "rationale": "Automates chasing, but with templates rather than drafted, escalating emails."
+          }
+        ],
+        "website": "https://example.org/nudgely"
+      },
+      {
+        "name": "Tallyflow",
+        "summary": "Multi-currency invoicing for small businesses.",
+        "signal_url": "https://example.net/tallyflow",
+        "quote": "invoice clients in 30 currencies and get paid into a single sterling account",
+        "overlaps": [
+          {
+            "bet_id": "bet-3",
+            "degree": "direct",
+            "signal_url": "https://example.net/tallyflow",
+            "quote": "invoice clients in 30 currencies",
+            "rationale": "A specialist already offers what this bet plans."
+          }
+        ],
+        "website": "https://example.net/tallyflow"
+      }
     ],
     "positioning": [
-      {"bet_id": "bet-1",
-       "advantage": "Unclear. Invoicr offers the same feature free [[https://example.com/invoicr-pay-by-bank]], so pay-by-bank is now table stakes rather than a differentiator. Any edge would have to come from reconciliation or the payer experience, which the results don't cover.",
-       "exposure": "A direct competitor shipped first and gives it away on every plan [[https://example.com/invoicr-pay-by-bank]]. The roadmap's 'clear differentiator' claim no longer holds."},
-      {"bet_id": "bet-2",
-       "advantage": "Drafted, escalating emails go further than Nudgely's fixed templates [[https://example.org/nudgely]], and being built into the invoicing tool avoids a separate subscription.",
-       "exposure": "Nudgely already automates the sending and scheduling [[https://example.org/nudgely]]. If users mainly forget to chase rather than find it awkward, templates are enough."},
-      {"bet_id": "bet-3",
-       "advantage": "Unclear. The results show no gap in what Tallyflow offers.",
-       "exposure": "Tallyflow already covers 30 currencies with locked exchange rates [[https://example.net/tallyflow]]. Customers who need this today have a specialist to go to."}
+      {
+        "bet_id": "bet-1",
+        "advantage": "Unclear. Invoicr offers the same feature free [[https://example.com/invoicr-pay-by-bank]], so pay-by-bank is now table stakes rather than a differentiator. Any edge would have to come from reconciliation or the payer experience, which the results don't cover.",
+        "exposure": "A direct competitor shipped first and gives it away on every plan [[https://example.com/invoicr-pay-by-bank]]. The roadmap's 'clear differentiator' claim no longer holds."
+      },
+      {
+        "bet_id": "bet-2",
+        "advantage": "Drafted, escalating emails go further than Nudgely's fixed templates [[https://example.org/nudgely]], and being built into the invoicing tool avoids a separate subscription.",
+        "exposure": "Nudgely already automates the sending and scheduling [[https://example.org/nudgely]]. If users mainly forget to chase rather than find it awkward, templates are enough."
+      },
+      {
+        "bet_id": "bet-3",
+        "advantage": "Unclear. The results show no gap in what Tallyflow offers.",
+        "exposure": "Tallyflow already covers 30 currencies with locked exchange rates [[https://example.net/tallyflow]]. Customers who need this today have a specialist to go to."
+      }
     ]
   }
 }

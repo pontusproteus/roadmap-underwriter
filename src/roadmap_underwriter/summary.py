@@ -97,7 +97,10 @@ def digest(book: Book) -> str:
         for c in book.competitors:
             overlaps = ", ".join(f"{o.degree} with {o.bet_id}" for o in c.overlaps) or "product overall"
             host = urlparse(sources[c.signal_id].url or "").hostname if c.signal_id in sources else ""
-            lines.append(f"- {c.name}: {c.summary} Overlap: {overlaps}. Source: {c.signal_id} on {host}")
+            who = {"own": "its own website", "competitor": f"a page by {c.evidence_publisher}, a competitor"}.get(
+                c.evidence_from, "an independent page"
+            )
+            lines.append(f"- {c.name}: {c.summary} Overlap: {overlaps}. Evidence: {c.signal_id} on {host}, {who}")
         for p in book.positioning:
             lines.append(f"- Positioning for {p.bet_id} ({titles.get(p.bet_id, '')}): stands out: {p.advantage} | exposed: {p.exposure}")
 

@@ -4,6 +4,18 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 013 — Keys are managed in the app, and the app only talks to this computer
+
+**Date:** 2026-12-20
+**Decision:** Settings can add, test, replace and remove API keys. They're written to the same `.env` file the app reads at start-up, and applied immediately. The browser only ever receives a masked key. Testing the Anthropic key lists models, which costs nothing. The server refuses requests that aren't addressed to this computer (blocking DNS rebinding), requests carrying another website's Origin, and any change without the app's own request header (which other sites can't add without a CORS preflight the server never grants).
+**Why:** Editing `.env` by hand was the most common setup problem. But once keys can be changed over HTTP, a malicious web page could otherwise send requests to the local app in the background. These guards cost nothing for the real page.
+
+## 012 — Category searches, own-site links and vendor-written sources
+
+**Date:** 2026-12-20
+**Decision:** Competitor discovery always searches the product's category ("best X", "X alternatives") as well as its features. A competitor's website is kept only if that domain appeared in the results. Each competitor is labelled with who wrote the page it was found on: itself, another competitor in the map, or an independent source. The model is told to treat vendors' claims about their own market as marketing.
+**Why:** Found by mapping this project's own competitors. Searches followed the product description into "competitor analysis" and missed the closest category (evidence-linked roadmap tools). Most sources were vendors' "best tools" lists ranking themselves first, and competitor links pointed at those lists instead of the products.
+
 ## 011 — The summary is written from the book, and its numbers aren't written at all
 
 **Date:** 2026-12-20

@@ -13,7 +13,10 @@ DEMO_DIR = Path(__file__).parent / "demo"
 DEMO_DOCS = DEMO_DIR / "docs"
 
 
-def _load_dotenv(path: Path = Path(".env")) -> None:
+def _load_dotenv(path: Path | None = None) -> None:
+    from roadmap_underwriter.settings import env_path
+
+    path = path or env_path()
     if not path.exists():
         return
     for line in read_text(path).splitlines():

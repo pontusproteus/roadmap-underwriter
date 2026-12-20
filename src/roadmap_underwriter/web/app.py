@@ -8,11 +8,12 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 
 from roadmap_underwriter.demo import build_demo_book
 from roadmap_underwriter.ingest import SUPPORTED, ingest, read_text
+from roadmap_underwriter.landscape import attribute_sources
 from roadmap_underwriter.models import Book
 from roadmap_underwriter.underwriter import score_bet, underwrite
 
@@ -22,6 +23,40 @@ _ID = re.compile(r"^[a-z0-9-]{1,80}$")
 
 app = FastAPI(title="Roadmap Underwriter")
 _demo: Book | None = None
+
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+APP_HEADER = "x-roadmap-underwriter"
+
+
+def _allowed_hosts() -> set[str]:
+    extra = os.environ.get("ROADMAP_UNDERWRITER_ALLOWED_HOSTS", "")
+    return LOCAL_HOSTS | {h.strip().lower() for h in extra.split(",") if h.strip()}
+
+
+def _hostname(value: str) -> str:
+    """Host name from a Host or Origin header, without scheme or port."""
+    value = value.lower().split("://")[-1].split("/")[0]
+    if value.startswith("["):  # IPv6, e.g. [::1]:8000
+        return value.split("]")[0] + "]"
+    return value.split(":")[0]
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    """Keep the app (and the keys it holds) reachable only from this computer's own pages.
+
+    The Host check blocks DNS-rebinding; the Origin check and the custom header on
+    every change block other websites from sending requests in the background.
+    """
+    allowed = _allowed_hosts()
+    if _hostname(request.headers.get("host", "")) not in allowed:
+        return JSONResponse({"detail": "Roadmap Underwriter only accepts requests to this computer."}, status_code=403)
+    origin = request.headers.get("origin")
+    if origin and _hostname(origin) not in allowed:
+        return JSONResponse({"detail": "Requests from other websites are blocked."}, status_code=403)
+    if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get(APP_HEADER) != "1":
+        return JSONResponse({"detail": "Requests from outside the app are blocked."}, status_code=403)
+    return await call_next(request)
 
 
 def demo_book() -> Book:
@@ -79,8 +114,9 @@ def get_book(book_id: str) -> Book:
     if not _ID.match(book_id) or not path.exists():
         raise HTTPException(404, "No book with that id")
     book = Book.model_validate_json(read_text(path))
-    for bet in book.bets:  # scoring is deterministic, so older books pick up rule changes
+    for bet in book.bets:  # scoring and labelling are deterministic, so older books pick up rule changes
         score_bet(bet)
+    attribute_sources(book)
     return book
 
 
@@ -177,3 +213,56 @@ def summarise_book(book_id: str) -> dict:
 
     new_id, _, _ = _run_web_job(book_id, write_summary, needs_web=False)
     return {"id": new_id}
+
+
+# --- Settings: API keys and connectors -------------------------------------------------
+
+
+@app.get("/api/settings")
+def get_settings() -> dict:
+    from roadmap_underwriter import settings
+
+    return settings.status()
+
+
+@app.put("/api/settings/{key}")
+def put_setting(key: str, value: str = Body(..., embed=True)) -> dict:
+    from roadmap_underwriter import settings
+
+    try:
+        settings.save(key, value)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return settings.status()
+
+
+@app.delete("/api/settings/{key}")
+def delete_setting(key: str) -> dict:
+    from roadmap_underwriter import settings
+
+    try:
+        settings.remove(key)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return settings.status()
+
+
+@app.post("/api/settings/test/anthropic")
+def test_anthropic() -> dict:
+    """Check the key with a free call (listing models), not a paid one."""
+    if not live_enabled():
+        raise HTTPException(400, "Add an Anthropic API key first.")
+    import anthropic
+
+    from roadmap_underwriter.llm import describe_error
+
+    try:
+        anthropic.Anthropic().models.list(limit=1)
+    except Exception as exc:
+        name = type(exc).__name__
+        if "Authentication" in name or "PermissionDenied" in name:
+            raise HTTPException(502, "Anthropic rejected this key. Paste a new one above and save it.") from exc
+        raise HTTPException(502, describe_error(exc)) from exc
+    return {"ok": True, "message": "Anthropic accepted the key."}

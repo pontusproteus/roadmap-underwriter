@@ -96,11 +96,15 @@ class Overlap(BaseModel):
 class Competitor(BaseModel):
     id: str
     name: str
-    url: str | None = None
+    url: str | None = None       # its own website, only if seen in the search results
     summary: str                 # what it does, in the model's words
     signal_id: str               # the page that shows it
     quote: str                   # verbatim from that page
     overlaps: list[Overlap] = []
+    # Who wrote the page it was found on: "own" (its own site), "competitor"
+    # (another vendor in this map, see evidence_publisher) or "independent".
+    evidence_from: str = "independent"
+    evidence_publisher: str | None = None
 
 
 class Positioning(BaseModel):
