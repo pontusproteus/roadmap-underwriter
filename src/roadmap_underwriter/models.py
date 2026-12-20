@@ -111,6 +111,22 @@ class Positioning(BaseModel):
     exposure: str
 
 
+class SummarySection(BaseModel):
+    title: str
+    body: str
+
+
+class Summary(BaseModel):
+    """Executive summary, written by the model from the book alone."""
+
+    headline: str
+    verdict: str
+    sections: list[SummarySection] = []
+    next_steps: list[str] = []
+    caveats: list[str] = []
+    written_at: datetime
+
+
 class Book(BaseModel):
     """The whole roadmap viewed as a portfolio of bets."""
 
@@ -122,3 +138,4 @@ class Book(BaseModel):
     competitors: list[Competitor] = []
     positioning: list[Positioning] = []
     competitors_mapped: datetime | None = None
+    summary: Summary | None = None

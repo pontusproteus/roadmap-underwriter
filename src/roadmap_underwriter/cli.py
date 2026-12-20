@@ -58,6 +58,9 @@ def main() -> None:
     comp = sub.add_parser("competitors", help="Map a saved book's competitors from the web (Tavily)")
     comp.add_argument("file", type=Path)
 
+    summ = sub.add_parser("summary", help="Write an executive summary of a saved book")
+    summ.add_argument("file", type=Path)
+
     serve = sub.add_parser("serve", help="Open the web app")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -120,6 +123,30 @@ def main() -> None:
                 print(f"  {o.degree} overlap with: {titles[o.bet_id]}")
         for p in book.positioning:
             print(f"\n{titles[p.bet_id]}\n  Might stand out: {p.advantage}\n  Exposed: {p.exposure}")
+        print(f"\nSaved to {args.file}")
+
+    elif args.command == "summary":
+        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+        from roadmap_underwriter.summary import write_summary
+
+        book = Book.model_validate_json(read_text(args.file))
+        try:
+            s = write_summary(book, AnthropicLLM())
+        except RuntimeError as exc:
+            raise SystemExit(f"error: {exc}") from None
+        except Exception as exc:
+            raise SystemExit(f"error: {describe_error(exc)}") from None
+        args.file.write_text(book.model_dump_json(indent=2), encoding="utf-8")
+        print(f"{s.headline}\n\n{s.verdict}\n")
+        for sec in s.sections:
+            print(f"{sec.title}\n  {sec.body}\n")
+        print("Next steps")
+        for step in s.next_steps:
+            print(f"  - {step}")
+        if s.caveats:
+            print("\nCaveats")
+            for cav in s.caveats:
+                print(f"  - {cav}")
         print(f"\nSaved to {args.file}")
 
     elif args.command == "show":

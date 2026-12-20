@@ -179,6 +179,12 @@ Bets with no tested evidence yet show **NR** (not rated), rather than a low rati
 
 Your books appear in the **Book** menu and are saved as JSON in `books/`. Delete a file there to remove it.
 
+### 7. Executive summary
+
+Select **Executive summary** at the top of the list, then **Write summary**. It needs only the Anthropic key. The model writes a one-page read of the whole book: the headline conclusion, where it stands out, where it's exposed, what's untested, next steps that would produce evidence, and the limits of the analysis.
+
+It writes only from the book, adding nothing of its own, and any reference to a bet or source that isn't in the book is removed. The numbers at the top (bets by rating, untested assumptions, flags, competitors) are counted from the book, not written by the model. If you check the web or map competitors afterwards, the summary is marked out of date.
+
 ### Command line
 
 The same features work without the browser:
@@ -188,6 +194,7 @@ roadmap-underwriter demo                                       # print the demo 
 roadmap-underwriter underwrite ./my-docs --project "My product" # underwrite a folder
 roadmap-underwriter check book.json                            # check a saved book against the web
 roadmap-underwriter competitors book.json                      # map a saved book's competitors
+roadmap-underwriter summary book.json                          # write an executive summary
 roadmap-underwriter show book.json                             # print a saved book
 ```
 

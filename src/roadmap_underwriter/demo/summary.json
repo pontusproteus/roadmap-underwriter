@@ -1,0 +1,22 @@
+{
+  "note": "Recorded executive summary for the fictional Ledgerly demo. [[url]] is replaced by that page's id.",
+  "summary": {
+    "headline": "The bet you're building now has lost its main reason to exist, while the one behind it has the strongest evidence on the roadmap.",
+    "verdict": "Pay by bank [bet-1] was justified as a differentiator, but a competitor now gives the same feature away free [[https://example.com/invoicr-pay-by-bank]], and the PRD's own risks section undercuts payer adoption. AI-drafted chasers [bet-2] is the best-evidenced bet: support tickets, the north-star metric and a small beta all point the same way. Multi-currency [bet-3] is unsized, and a specialist already covers it [[https://example.net/tallyflow]].",
+    "sections": [
+      {"title": "Where it stands out", "body": "Chasers [bet-2] goes further than the only competitor found, which sends fixed templates [[https://example.org/nudgely]], and building it into the invoicing tool avoids a separate subscription."},
+      {"title": "Where it's exposed", "body": "Pay by bank [bet-1] is now table stakes: Invoicr shipped it first, on every plan [[https://example.com/invoicr-pay-by-bank]]. Multi-currency [bet-3] would compete with a specialist offering 30 currencies with locked rates [[https://example.net/tallyflow]]."},
+      {"title": "What's untested", "body": "Whether business payers will complete an open-banking payment [bet-1] rests on one survey and a risk the PRD names itself. The chasers beta [bet-2] is only 12 users."}
+    ],
+    "next_steps": [
+      "Decide whether Pay by bank [bet-1] still earns the Now slot as table stakes, or whether chasers [bet-2] should move up.",
+      "If Pay by bank stays, pilot it with a handful of customers' payers and measure completion before the full build.",
+      "Extend the chasers beta [bet-2] beyond 12 users and compare days-sales-outstanding against users without it.",
+      "Size multi-currency demand [bet-3] from invoice data, and compare building it with partnering with a specialist."
+    ],
+    "caveats": [
+      "The demo's product, competitors and web pages are fictional.",
+      "The competitor map comes from one search run. Not finding a competitor isn't proof there isn't one."
+    ]
+  }
+}

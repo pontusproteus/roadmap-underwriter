@@ -127,16 +127,22 @@ def underwrite_documents(
     return {"id": book_id}
 
 
-def _run_web_job(book_id: str, job) -> tuple[str, Book, object]:
-    """Run a web job (check or competitor map) on a book and save it."""
-    if not web_enabled():
+def _run_web_job(book_id: str, job, needs_web: bool = True) -> tuple[str, Book, object]:
+    """Run a model job (web check, competitor map, summary) on a book and save it."""
+    if needs_web and not web_enabled():
         raise HTTPException(400, "This needs ANTHROPIC_API_KEY and TAVILY_API_KEY in .env.")
-    from roadmap_underwriter.connectors.tavily import TavilyConnector
+    if not live_enabled():
+        raise HTTPException(400, "This needs ANTHROPIC_API_KEY in .env.")
     from roadmap_underwriter.llm import AnthropicLLM, describe_error
 
     book = get_book(book_id).model_copy(deep=True)
     try:
-        result = job(book, AnthropicLLM(), TavilyConnector().search)
+        if needs_web:
+            from roadmap_underwriter.connectors.tavily import TavilyConnector
+
+            result = job(book, AnthropicLLM(), TavilyConnector().search)
+        else:
+            result = job(book, AnthropicLLM())
     except RuntimeError as exc:  # connector and model errors are already user-readable
         raise HTTPException(502, str(exc)) from exc
     except Exception as exc:
@@ -163,3 +169,11 @@ def map_book_competitors(book_id: str) -> dict:
 
     new_id, _, competitors = _run_web_job(book_id, map_competitors)
     return {"id": new_id, "competitors": len(competitors)}
+
+
+@app.post("/api/books/{book_id}/summary")
+def summarise_book(book_id: str) -> dict:
+    from roadmap_underwriter.summary import write_summary
+
+    new_id, _, _ = _run_web_job(book_id, write_summary, needs_web=False)
+    return {"id": new_id}

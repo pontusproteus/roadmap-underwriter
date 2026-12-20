@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 011 — The summary is written from the book, and its numbers aren't written at all
+
+**Date:** 2026-12-20
+**Decision:** The executive summary is generated from a digest of the book (ratings, assumption states, flags, competitors, positioning, source publishers) and told to add nothing else. References to bets or sources that don't exist are stripped. The at-a-glance figures beside it are counted in code. The summary is marked out of date when a newer web check or competitor map exists.
+**Why:** An executive reads the summary and nothing else, so it's the one place a confident, wrong sentence does most damage. Keeping counts out of the model's hands removes the easiest errors, and the staleness marker stops an old conclusion outliving the evidence it was based on.
+
 ## 010 — Competitors exist only if a page shows them
 
 **Date:** 2026-12-20

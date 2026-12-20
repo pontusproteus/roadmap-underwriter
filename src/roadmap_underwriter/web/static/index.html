@@ -174,6 +174,21 @@
   .rivals li { margin: 0.2rem 0; }
   @media (max-width: 760px) { .positioning { grid-template-columns: 1fr; } }
 
+  /* Executive summary */
+  .glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0 0; max-width: 68ch; }
+  .glance div { border-top: 2px solid var(--ink); padding-top: 0.5rem; }
+  .glance dt { color: var(--ink-soft); font-size: 0.85rem; }
+  .glance dd { margin: 0.15rem 0 0; font: 600 1.35rem/1.2 var(--serif); }
+  .glance dd small { display: block; font: 400 0.85rem/1.4 var(--sans); color: var(--ink-soft); margin-top: 0.15rem; }
+  .headline { font: 600 1.6rem/1.3 var(--serif); margin: 2rem 0 0.75rem; max-width: 34ch; }
+  .verdict { font: 400 1.12rem/1.7 var(--serif); max-width: 68ch; margin: 0; }
+  .summary-section p, .summary-list li { font: 400 1.05rem/1.65 var(--serif); max-width: 68ch; }
+  .summary-section p { margin: 0; }
+  .summary-list { margin: 0; padding-left: 1.2rem; max-width: 68ch; }
+  .summary-list li { margin: 0.35rem 0; }
+  .stale { margin: 1.5rem 0 0; padding: 0.75rem 1rem; background: var(--sheet); border-left: 3px solid var(--watch); max-width: 68ch; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  @media (max-width: 760px) { .glance { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
   @media (max-width: 760px) {
     main { grid-template-columns: 1fr; }
     #book { border-right: 0; border-bottom: 1px solid var(--rule); }
@@ -296,7 +311,7 @@ async function openBook(id) {
   book = await api(`/api/books/${encodeURIComponent(id)}`);
   signals = Object.fromEntries(book.signals.map((s) => [s.id, s]));
   renderLedger();
-  openBet(book.bets[0]?.id);
+  if (book.summary) openSummary(); else openBet(book.bets[0]?.id);
 }
 
 const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -313,7 +328,13 @@ function renderLedger() {
     nav.innerHTML = `<h2>No bets found</h2>`;
     return;
   }
-  nav.innerHTML = HORIZONS.map(([key, label]) => {
+  nav.innerHTML = `
+    <h2>Overview</h2>
+    <button class="bet-row market-row" data-view="summary">
+      <span class="letter" aria-hidden="true">§</span>
+      <span>Executive summary${book.summary && isStale() ? `<span class="flag-note strengthened" style="color:var(--watch)">Out of date</span>` : ""}</span>
+      <span class="pct"></span>
+    </button>` + HORIZONS.map(([key, label]) => {
     const bets = book.bets.filter((b) => b.horizon === key);
     if (!bets.length) return "";
     return `<h2>${label}</h2>` + bets.map((b) => `
@@ -331,10 +352,14 @@ function renderLedger() {
     </button>`;
   nav.querySelectorAll(".bet-row[data-bet]").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.bet)));
   nav.querySelector("[data-view=competitors]").addEventListener("click", openCompetitors);
+  nav.querySelector("[data-view=summary]").addEventListener("click", openSummary);
 }
 
 function renderCase(text) {
-  return esc(text).replace(/\[((?:doc|web):[^\]]+)\]/g, (_, id) => {
+  return esc(text).replace(/\[(bet-\d+)\]/g, (_, id) => {
+    const b = book.bets.find((x) => x.id === id);
+    return b ? `<button class="cite r-${esc(b.risk_rating)}" data-goto="${id}" title="Open: ${esc(b.title)}" aria-label="Open bet: ${esc(b.title)}, ${RATING_LABEL(b.risk_rating)}">${esc(b.risk_rating)}</button>` : "";
+  }).replace(/\[((?:doc|web):[^\]]+)\]/g, (_, id) => {
     const s = signals[id];
     if (!s) return "";
     const label = s.source === "web" ? new URL(s.url).hostname : id.replace(/^doc:/, "");
@@ -386,8 +411,75 @@ function openBet(id) {
     row.classList.toggle("open");
     el.setAttribute("aria-expanded", row.classList.contains("open"));
   }));
-  $("#file").querySelectorAll("[data-source]").forEach((el) =>
+  wire($("#file"));
+}
+
+function isStale() {
+  if (!book.summary) return false;
+  const written = new Date(book.summary.written_at);
+  return [book.last_checked, book.competitors_mapped].some((t) => t && new Date(t) > written);
+}
+
+function wire(root) {
+  root.querySelectorAll("[data-source]").forEach((el) =>
     el.addEventListener("click", () => showSource(el.dataset.source, el.dataset.quote)));
+  root.querySelectorAll("[data-goto]").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.goto)));
+}
+
+function openSummary() {
+  current = null;
+  document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.view === "summary"));
+  // Everything in "at a glance" is counted from the book, never written by the model.
+  const ratings = {};
+  book.bets.forEach((b) => (ratings[b.risk_rating] = (ratings[b.risk_rating] || 0) + 1));
+  const ratingText = ["A", "B", "C", "D", "E", "NR"].filter((r) => ratings[r]).map((r) => `${ratings[r]} ${r === "NR" ? "not rated" : r}`).join(", ");
+  const all = book.bets.flatMap((b) => b.assumptions);
+  const untested = all.filter((a) => !tested(a)).length;
+  const flags = book.bets.filter((b) => latestFlag(b.id));
+  const direct = book.competitors.filter((c) => c.overlaps.some((o) => o.degree === "direct")).length;
+  const s = book.summary;
+
+  $("#file").innerHTML = `
+    <div class="file-head" style="grid-template-columns: 1fr">
+      <div>
+        <h2>Executive summary</h2>
+        <p>${esc(book.project)}${s ? `. Written ${day(s.written_at)} from this book alone.` : ""}</p>
+      </div>
+    </div>
+    <dl class="glance">
+      <div><dt>Bets</dt><dd>${book.bets.length}<small>${esc(ratingText)}</small></dd></div>
+      <div><dt>Assumptions untested</dt><dd>${untested} of ${all.length}<small>No evidence for or against yet</small></dd></div>
+      <div><dt>Flagged</dt><dd>${book.last_checked ? flags.length : "–"}<small>${book.last_checked ? `In the web check on ${day(book.last_checked)}` : "Web not checked yet"}</small></dd></div>
+      <div><dt>Competitors</dt><dd>${book.competitors_mapped ? book.competitors.length : "–"}<small>${book.competitors_mapped ? `${direct} with a direct overlap` : "Not mapped yet"}</small></dd></div>
+    </dl>
+    ${!s ? `
+      <p class="note" style="margin-top:2rem">No summary yet. The summary is written from this book alone: its ratings, assumptions, flags and competitor map.</p>
+      <p><button class="btn" id="write-summary">Write summary</button></p>`
+    : `
+      ${isStale() ? `<div class="stale"><span>This summary was written before the latest web check or competitor map.</span><button class="btn quiet" id="write-summary">Rewrite summary</button></div>` : ""}
+      <p class="headline">${renderCase(s.headline)}</p>
+      <p class="verdict">${renderCase(s.verdict)}</p>
+      ${s.sections.map((x) => `<div class="summary-section"><h3>${esc(x.title)}</h3><p>${renderCase(x.body)}</p></div>`).join("")}
+      ${s.next_steps.length ? `<h3>Next steps</h3><ol class="summary-list">${s.next_steps.map((x) => `<li>${renderCase(x)}</li>`).join("")}</ol>` : ""}
+      ${s.caveats.length ? `<h3>Limits of this analysis</h3><ul class="summary-list">${s.caveats.map((x) => `<li>${renderCase(x)}</li>`).join("")}</ul>` : ""}
+      ${isStale() ? "" : `<p style="margin-top:2rem"><button class="btn quiet" id="write-summary">Rewrite summary</button></p>`}`}`;
+  wire($("#file"));
+  $("#write-summary")?.addEventListener("click", writeSummary);
+}
+
+async function writeSummary() {
+  const { live } = await api("/api/status");
+  if (STATIC) return notice("Write summary", `This online demo is read-only. To summarise your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
+  if (!live) return notice("Write summary", "Writing a summary needs ANTHROPIC_API_KEY in .env. Add it, then restart the app.");
+  const btn = $("#write-summary");
+  btn.disabled = true; btn.textContent = "Writing summary…";
+  try {
+    const { id } = await api(`/api/books/${encodeURIComponent($("#books").value)}/summary`, { method: "POST" });
+    await loadBooks(id);
+  } catch (err) {
+    notice("The summary wasn't written", esc(err.message));
+    btn.disabled = false; btn.textContent = "Write summary";
+  }
 }
 
 function openCompetitors() {
@@ -416,8 +508,7 @@ function openCompetitors() {
       </div>
     </div>
     <div style="margin-top:1rem">${body}</div>`;
-  $("#file").querySelectorAll("[data-source]").forEach((el) =>
-    el.addEventListener("click", () => showSource(el.dataset.source, el.dataset.quote)));
+  wire($("#file"));
 }
 
 function renderAssumption(a) {
