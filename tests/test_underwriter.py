@@ -169,3 +169,24 @@ def test_strong_bet_rates_well():
     )
     score_bet(bet)
     assert bet.risk_rating == "A" and all(a.holding for a in bet.assumptions)
+
+
+def test_untested_bet_is_not_rated_and_labels_are_kept():
+    neutral = {"signal_id": "doc:roadmap.md#2", "quote": "Add a \"Pay by bank\" button to every invoice", "stance": "neutral", "rationale": "restates the plan"}
+    result = {"bets": [{
+        "title": "Agents that re-check the roadmap", "horizon": "later", "inferred": True, "case": "",
+        "assumptions": [
+            {"statement": "Unstated: PMs act on alerts", "type": "demand", "confidence": 0.3, "unstated": False, "evidence": [neutral]},
+            {"statement": "Agents stay accurate", "type": "effort", "confidence": 0.2, "unstated": True, "evidence": []},
+        ],
+    }]}
+    bet = underwrite(ingest([DOCS]), FakeLLM(result)).bets[0]
+    assert bet.risk_rating == "NR" and "Not rated" in bet.confidence_note
+    assert bet.inferred
+    assert [a.statement for a in bet.assumptions] == ["PMs act on alerts", "Agents stay accurate"]
+    assert [a.unstated for a in bet.assumptions] == [True, True]
+
+
+def test_weakest_unsupported_assumption_is_called_out():
+    book = underwrite(ingest([DOCS]), FakeLLM(CANNED))
+    assert "no supporting evidence" in book.bets[0].confidence_note

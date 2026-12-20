@@ -22,7 +22,8 @@
               "stance": "supports",
               "rationale": "Gives a clear economic reason to switch."
             }
-          ]
+          ],
+          "unstated": false
         },
         {
           "statement": "Payers will trust and complete an unfamiliar open-banking payment flow",
@@ -41,7 +42,8 @@
               "stance": "contradicts",
               "rationale": "Business payers are the people paying these invoices."
             }
-          ]
+          ],
+          "unstated": false
         },
         {
           "statement": "One provider integration ships in about six weeks, including compliance review",
@@ -60,7 +62,8 @@
               "stance": "neutral",
               "rationale": "Sandbox quality says little about onboarding and compliance time, which usually dominate."
             }
-          ]
+          ],
+          "unstated": false
         },
         {
           "statement": "No competitor will launch pay-by-bank links before Ledgerly ships",
@@ -73,9 +76,11 @@
               "stance": "supports",
               "rationale": "True today, but the differentiator depends on it staying true through launch."
             }
-          ]
+          ],
+          "unstated": true
         }
-      ]
+      ],
+      "inferred": false
     },
     {
       "title": "AI-drafted payment chasers",
@@ -99,7 +104,8 @@
               "stance": "supports",
               "rationale": "Directly tied to the company's main goal."
             }
-          ]
+          ],
+          "unstated": false
         },
         {
           "statement": "Users will send AI-drafted emails to their own customers",
@@ -112,7 +118,8 @@
               "stance": "supports",
               "rationale": "Encouraging, but a small beta sample."
             }
-          ]
+          ],
+          "unstated": false
         },
         {
           "statement": "Invoices go unchased because writing reminders is awkward, not because users forget",
@@ -125,9 +132,11 @@
               "stance": "supports",
               "rationale": "If this were wrong, simple automatic reminders would do the job without AI."
             }
-          ]
+          ],
+          "unstated": true
         }
-      ]
+      ],
+      "inferred": false
     },
     {
       "title": "Multi-currency invoicing",
@@ -157,7 +166,8 @@
               "stance": "contradicts",
               "rationale": "No sizing means no evidence of scale."
             }
-          ]
+          ],
+          "unstated": false
         },
         {
           "statement": "International invoicing becomes more important as customers grow",
@@ -170,9 +180,11 @@
               "stance": "neutral",
               "rationale": "A belief, stated without data."
             }
-          ]
+          ],
+          "unstated": false
         }
-      ]
+      ],
+      "inferred": false
     }
   ]
 }

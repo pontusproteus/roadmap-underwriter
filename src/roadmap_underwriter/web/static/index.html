@@ -57,6 +57,11 @@
   .r-A, .r-B { color: var(--good); }
   .r-C { color: var(--watch); }
   .r-D, .r-E { color: var(--bad); }
+  .r-NR { color: var(--ink-soft); }
+  .bet-row .letter.r-NR { font-size: 0.95rem; letter-spacing: 0.02em; }
+  .rating.r-NR { font-size: 3.4rem; border-style: dashed; }
+  .tag { display: inline-block; font-size: 0.78rem; color: var(--ink-soft); border: 1px solid var(--rule); border-radius: 2px; padding: 0 0.35rem; margin-left: 0.4rem; vertical-align: 0.1em; font-weight: 400; }
+  .inferred-note { display: block; font-size: 0.82rem; color: var(--ink-soft); margin-top: 0.15rem; }
 
   /* The bet file */
   #file { padding: 2rem clamp(1.25rem, 4vw, 3.5rem) 4rem; max-width: 900px; }
@@ -90,6 +95,7 @@
   .meter .track { display: block; flex: 1; height: 6px; background: var(--rule); border-radius: 1px; overflow: hidden; }
   .meter .fill { display: block; height: 100%; background: currentColor; }
   .holding { color: var(--good); }
+  .untested { color: var(--ink-soft); }
   .failing { color: var(--bad); }
 
   .evidence { display: none; padding: 0 0 1rem 2.15rem; }
@@ -230,6 +236,9 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const pct = (x) => `${Math.round(x * 100)}%`;
 const HORIZONS = [["now", "Now"], ["next", "Next"], ["later", "Later"]];
 const TYPE = { demand: "Demand", competitive: "Competitive", effort: "Effort", strategic: "Strategic" };
+// An assumption is tested once verified evidence supports or contradicts it.
+const tested = (a) => a.links.some((l) => l.verified && l.stance !== "neutral");
+const RATING_LABEL = (r) => r === "NR" ? "Not rated" : `Rating ${r}`;
 const STANCE = { supports: "Supports", contradicts: "Contradicts", neutral: "Neutral" };
 
 let book = null, signals = {}, current = null;
@@ -289,9 +298,9 @@ function renderLedger() {
     if (!bets.length) return "";
     return `<h2>${label}</h2>` + bets.map((b) => `
       <button class="bet-row" data-bet="${esc(b.id)}">
-        <span class="letter r-${esc(b.risk_rating)}" aria-label="Rating ${esc(b.risk_rating)}">${esc(b.risk_rating)}</span>
-        <span>${esc(b.title)}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last web check</span>` : ""}</span>
-        <span class="pct">${pct(b.confidence)}</span>
+        <span class="letter r-${esc(b.risk_rating)}" aria-label="${RATING_LABEL(b.risk_rating)}">${esc(b.risk_rating)}</span>
+        <span>${esc(b.title)}${b.inferred ? `<span class="inferred-note">Inferred, not on your roadmap</span>` : ""}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last web check</span>` : ""}</span>
+        <span class="pct">${b.risk_rating === "NR" ? "" : pct(b.confidence)}</span>
       </button>`).join("");
   }).join("");
   nav.querySelectorAll(".bet-row").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.bet)));
@@ -313,10 +322,13 @@ function openBet(id) {
 
   $("#file").innerHTML = `
     <div class="file-head">
-      <div class="rating r-${esc(bet.risk_rating)}" aria-label="Rating ${esc(bet.risk_rating)}">${esc(bet.risk_rating)}</div>
+      <div class="rating r-${esc(bet.risk_rating)}" aria-label="${RATING_LABEL(bet.risk_rating)}">${esc(bet.risk_rating)}</div>
       <div>
         <h2>${esc(bet.title)}</h2>
-        <p>Confidence ${pct(bet.confidence)}. ${holding} of ${bet.assumptions.length} assumptions holding.${checked}</p>
+        ${bet.inferred ? `<p>Inferred from your product description. It isn't on your roadmap; the underwriter proposed it.</p>` : ""}
+        <p>${bet.risk_rating === "NR"
+          ? `None of its ${bet.assumptions.length} assumptions has been tested by evidence.`
+          : `Confidence ${pct(bet.confidence)}. ${holding} of ${bet.assumptions.length} assumptions holding.`}${checked}</p>
         <p class="weakest">${esc(bet.confidence_note)}</p>
       </div>
     </div>
@@ -336,7 +348,8 @@ function openBet(id) {
 }
 
 function renderAssumption(a) {
-  const cls = a.holding ? "holding" : "failing";
+  const state = !tested(a) ? "untested" : a.holding ? "holding" : "failing";
+  const cls = state;
   const ev = a.links.length ? a.links.map((l) => `
       <div class="ev ${esc(l.stance)}">
         <blockquote>${esc(l.quote)}</blockquote>
@@ -354,10 +367,12 @@ function renderAssumption(a) {
   return `
     <div class="assumption">
       <button class="a-head" aria-expanded="false">
-        <span class="mark ${cls}" aria-label="${a.holding ? "Holding" : "Not holding"}">${a.holding ? "✓" : "✗"}</span>
+        <span class="mark ${cls}" aria-label="${{ untested: "Untested", holding: "Holding", failing: "Not holding" }[state]}">${{ untested: "?", holding: "✓", failing: "✗" }[state]}</span>
         <span class="type">${TYPE[a.type]}</span>
-        <span class="statement">${esc(a.statement)}</span>
-        <span class="meter ${cls}"><span class="track"><span class="fill" style="width:${pct(a.confidence)}"></span></span>${pct(a.confidence)}</span>
+        <span class="statement">${esc(a.statement)}${a.unstated ? `<span class="tag" title="The documents rely on this but never say it">Unstated</span>` : ""}</span>
+        <span class="meter ${cls}">${state === "untested"
+          ? `<span class="track"></span>Untested`
+          : `<span class="track"><span class="fill" style="width:${pct(a.confidence)}"></span></span>${pct(a.confidence)}`}</span>
       </button>
       <div class="evidence">${ev}</div>
     </div>`;

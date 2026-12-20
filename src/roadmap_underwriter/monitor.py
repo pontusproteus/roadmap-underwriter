@@ -177,7 +177,10 @@ def check_web(
         if bet.risk_rating == old_rating and not flipped:
             continue
         if bet.risk_rating != old_rating:
-            worse = RATING_ORDER.index(bet.risk_rating) > RATING_ORDER.index(old_rating)
+            if "NR" in (bet.risk_rating, old_rating):  # first rating: D or E is bad news
+                worse = bet.risk_rating in ("D", "E", "NR")
+            else:
+                worse = RATING_ORDER.index(bet.risk_rating) > RATING_ORDER.index(old_rating)
         else:
             worse = any(not a.holding for a in flipped)
 

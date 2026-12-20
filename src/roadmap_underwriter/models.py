@@ -55,6 +55,7 @@ class Assumption(BaseModel):
     holding: bool = True
     confidence: float = Field(ge=0.0, le=1.0, default=0.5)
     base_confidence: float | None = None  # the model's judgement, before scoring rules
+    unstated: bool = False                # relied on by the documents but never said
     links: list[SignalLink] = []
 
 
@@ -66,7 +67,8 @@ class Bet(BaseModel):
     horizon: Horizon
     case: str = ""               # the argument for the bet, with citations
     assumptions: list[Assumption] = []
-    risk_rating: str | None = None   # e.g. "A".."E"
+    risk_rating: str | None = None   # "A".."E", or "NR" when nothing tests it yet
+    inferred: bool = False           # proposed from a vision or goal, not listed on the roadmap
     confidence: float = Field(ge=0.0, le=1.0, default=0.5)
     confidence_note: str = ""        # plain-English explanation of the score
 

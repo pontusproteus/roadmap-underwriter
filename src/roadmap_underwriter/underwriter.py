@@ -37,19 +37,21 @@ PROMPT = """Below are sections of the documents, each with an id.
 
 {sources}
 
-Identify every roadmap item (bet). For each bet:
-- title, and horizon (now / next / later; use "later" if unclear)
+Identify every roadmap item (bet). Prefer items the documents list as roadmap items. You may also propose items that a vision or goal statement clearly implies, but set "inferred" to true for those, and false for items the documents list. For each bet:
+- title, and horizon (now / next / later; use "later" if unclear or inferred)
 - case: 2-4 sentences making the argument for the bet as the documents make it, \
 citing section ids in square brackets, e.g. [doc:roadmap.md#2]
 - assumptions: typically 2-5. Types: demand (customers want or will pay for it), \
 competitive (market position, competitor moves), effort (cost and time to deliver), \
-strategic (fit with goals). Include at least one assumption the documents rely on \
-but do not state.
+strategic (fit with goals, feasibility of the approach). Include at least one \
+assumption the documents rely on but do not state, and set "unstated" to true for \
+those. Write every statement plainly, with no "Unstated:" prefix.
 - for each assumption, confidence 0-1 for how well the documents support it. \
 Asserted with no supporting data: at most 0.35.
 - for each assumption, evidence: passages that support or contradict it. "quote" \
 must be copied character-for-character from the section with that id, at most 30 \
-words. If nothing in the documents bears on it, give an empty list."""
+words. Don't cite a passage that only restates the assumption or the plan itself; \
+that is not evidence. If nothing in the documents bears on it, give an empty list."""
 
 _LINK = {
     "type": "object",
@@ -72,6 +74,7 @@ SCHEMA = {
                 "properties": {
                     "title": {"type": "string"},
                     "horizon": {"type": "string", "enum": [h.value for h in Horizon]},
+                    "inferred": {"type": "boolean"},
                     "case": {"type": "string"},
                     "assumptions": {
                         "type": "array",
@@ -81,13 +84,14 @@ SCHEMA = {
                                 "statement": {"type": "string"},
                                 "type": {"type": "string", "enum": [t.value for t in AssumptionType]},
                                 "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+                                "unstated": {"type": "boolean"},
                                 "evidence": {"type": "array", "items": _LINK},
                             },
-                            "required": ["statement", "type", "confidence", "evidence"],
+                            "required": ["statement", "type", "confidence", "unstated", "evidence"],
                         },
                     },
                 },
-                "required": ["title", "horizon", "case", "assumptions"],
+                "required": ["title", "horizon", "inferred", "case", "assumptions"],
             },
         }
     },
@@ -99,6 +103,7 @@ UNSUPPORTED_CAP = 0.35   # no verified supporting evidence
 CONTRADICTION_PENALTY = 0.2
 HOLDING_THRESHOLD = 0.4
 RATINGS = [(0.8, "A"), (0.65, "B"), (0.5, "C"), (0.35, "D")]
+NOT_RATED = "NR"  # no verified evidence either way, like a credit file too thin to rate
 
 
 def _norm(text: str) -> str:
@@ -133,10 +138,28 @@ def score_bet(bet: Bet) -> None:
         score_assumption(a)
     weakest = min(bet.assumptions, key=lambda a: a.confidence)
     bet.confidence = round(0.5 * weakest.confidence + 0.5 * mean(a.confidence for a in bet.assumptions), 2)
-    bet.risk_rating = next((r for t, r in RATINGS if bet.confidence >= t), "E")
-    bet.confidence_note = (
-        f"Weakest assumption ({weakest.confidence:.0%}): {weakest.statement}"
+    tested = any(
+        link.verified and link.stance != Stance.NEUTRAL for a in bet.assumptions for link in a.links
     )
+    if not tested:
+        bet.risk_rating = NOT_RATED
+        bet.confidence_note = (
+            "Not rated: nothing in the evidence supports or contradicts any of its assumptions yet. "
+            "Add what you know, or check the web."
+        )
+        return
+    bet.risk_rating = next((r for t, r in RATINGS if bet.confidence >= t), "E")
+    unsupported = "" if _supported(weakest) else ", no supporting evidence"
+    bet.confidence_note = f"Weakest assumption ({weakest.confidence:.0%}{unsupported}): {weakest.statement}"
+
+
+def _supported(a: Assumption) -> bool:
+    return any(link.verified and link.stance == Stance.SUPPORTS for link in a.links)
+
+
+def _clean_statement(text: str) -> str:
+    text = re.sub(r"^\s*unstated\s*[:\-\u2013\u2014]\s*", "", text, flags=re.I).strip()
+    return text[:1].upper() + text[1:]
 
 
 def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project") -> Book:
@@ -162,7 +185,8 @@ def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project
             assumptions.append(
                 Assumption(
                     id=f"{bet_id}-a{j}",
-                    statement=ra["statement"],
+                    statement=_clean_statement(ra["statement"]),
+                    unstated=bool(ra.get("unstated")) or ra["statement"].strip().lower().startswith("unstated"),
                     type=AssumptionType(ra["type"].lower()),
                     confidence=max(0.0, min(1.0, float(ra["confidence"]))),
                     base_confidence=max(0.0, min(1.0, float(ra["confidence"]))),
@@ -173,6 +197,7 @@ def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project
             id=bet_id,
             title=raw["title"],
             horizon=Horizon(str(raw.get("horizon") or "later").lower()),
+            inferred=bool(raw.get("inferred")),
             case=raw.get("case", ""),
             assumptions=assumptions,
         )

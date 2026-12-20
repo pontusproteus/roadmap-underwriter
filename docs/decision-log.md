@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 009 — "Not rated" is separate from a bad rating
+
+**Date:** 2026-12-20
+**Decision:** A bet where no verified evidence supports or contradicts any assumption gets **NR (not rated)**, not E. Assumptions with no verified evidence show as *Untested*, not as failing. Bets the model proposes from a vision statement are labelled *inferred*, and assumptions the documents rely on without saying are labelled *unstated*.
+**Why:** Found by underwriting this project itself. Two sentences of input produced three E ratings, which read as "bad idea" when the truth was "no evidence yet". A thin credit file isn't bad credit, and rating agencies use NR for exactly this.
+
 ## 008 — A web check flags a bet only when it changes state
 
 **Date:** 2026-12-18
