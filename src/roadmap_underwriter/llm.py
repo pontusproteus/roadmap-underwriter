@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from typing import Any, Protocol
 
@@ -15,6 +16,8 @@ class LLM(Protocol):
 
 def describe_error(exc: Exception) -> str:
     """Turn a model-client error into something a user can act on."""
+    if type(exc) is RuntimeError:  # already written for the user
+        return str(exc)
     name = type(exc).__name__
     if "Authentication" in name or "PermissionDenied" in name:
         return "Anthropic rejected the API key. Check ANTHROPIC_API_KEY in .env, then restart the app."
@@ -27,17 +30,35 @@ def describe_error(exc: Exception) -> str:
     return f"The model call failed: {exc}"
 
 
-class AnthropicLLM:
-    """Claude via the Anthropic API, using a forced tool call for structured output."""
+def strict_schema(schema: Any) -> Any:
+    """Prepare a JSON schema for structured outputs.
 
-    def __init__(self, model: str | None = None, max_tokens: int = 8000) -> None:
-        try:
-            import anthropic
-        except ImportError as exc:
-            raise RuntimeError("Install the model client: pip install 'roadmap-underwriter[llm]'") from exc
-        if not os.environ.get("ANTHROPIC_API_KEY"):
-            raise RuntimeError("Set ANTHROPIC_API_KEY (see .env.example)")
-        self.client = anthropic.Anthropic()
+    Closes every object to extra keys and drops numeric bounds, which
+    structured outputs may not accept. Bounds are enforced in code instead.
+    """
+    if isinstance(schema, dict):
+        out = {k: strict_schema(v) for k, v in schema.items() if k not in ("minimum", "maximum")}
+        if out.get("type") == "object":
+            out["additionalProperties"] = False
+        return out
+    if isinstance(schema, list):
+        return [strict_schema(v) for v in schema]
+    return schema
+
+
+class AnthropicLLM:
+    """Claude via the Anthropic API, using structured outputs (output_config.format)."""
+
+    def __init__(self, model: str | None = None, max_tokens: int = 16000, client: Any = None) -> None:
+        if client is None:
+            try:
+                import anthropic
+            except ImportError as exc:
+                raise RuntimeError("Install the model client: pip install 'roadmap-underwriter[llm]'") from exc
+            if not os.environ.get("ANTHROPIC_API_KEY"):
+                raise RuntimeError("Set ANTHROPIC_API_KEY (see .env.example)")
+            client = anthropic.Anthropic()
+        self.client = client
         self.model = model or os.environ.get("ROADMAP_UNDERWRITER_MODEL", DEFAULT_MODEL)
         self.max_tokens = max_tokens
 
@@ -46,11 +67,16 @@ class AnthropicLLM:
             model=self.model,
             max_tokens=self.max_tokens,
             system=system,
-            tools=[{"name": "submit", "description": "Submit the structured result.", "input_schema": schema}],
-            tool_choice={"type": "tool", "name": "submit"},
             messages=[{"role": "user", "content": prompt}],
+            # Sent as raw body so it works across SDK versions.
+            extra_body={"output_config": {"format": {"type": "json_schema", "schema": strict_schema(schema)}}},
         )
-        for block in response.content:
-            if block.type == "tool_use":
-                return block.input
-        raise RuntimeError("Model returned no structured output")
+        if response.stop_reason == "max_tokens":
+            raise RuntimeError("The model's answer was cut off because it ran too long. Try fewer or shorter documents.")
+        if response.stop_reason == "refusal":
+            raise RuntimeError("The model declined to process these documents.")
+        text = "".join(block.text for block in response.content if block.type == "text")
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("The model's answer wasn't valid JSON. Try again.") from exc

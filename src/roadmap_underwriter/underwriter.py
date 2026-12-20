@@ -153,7 +153,7 @@ def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project
                 SignalLink(
                     signal_id=e["signal_id"],
                     quote=e["quote"],
-                    stance=Stance(e["stance"]),
+                    stance=Stance(e["stance"].lower()),
                     rationale=e["rationale"],
                     verified=verify_quote(e["quote"], by_id.get(e["signal_id"])),
                 )
@@ -163,7 +163,7 @@ def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project
                 Assumption(
                     id=f"{bet_id}-a{j}",
                     statement=ra["statement"],
-                    type=AssumptionType(ra["type"]),
+                    type=AssumptionType(ra["type"].lower()),
                     confidence=max(0.0, min(1.0, float(ra["confidence"]))),
                     base_confidence=max(0.0, min(1.0, float(ra["confidence"]))),
                     links=links,
@@ -172,7 +172,7 @@ def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project
         bet = Bet(
             id=bet_id,
             title=raw["title"],
-            horizon=Horizon(raw.get("horizon", "later")),
+            horizon=Horizon(str(raw.get("horizon") or "later").lower()),
             case=raw.get("case", ""),
             assumptions=assumptions,
         )

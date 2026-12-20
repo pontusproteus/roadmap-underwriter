@@ -159,7 +159,7 @@ def check_web(
         link = SignalLink(
             signal_id=sid,
             quote=raw["quote"],
-            stance=Stance(raw["stance"]),
+            stance=Stance(raw["stance"].lower()),
             rationale=raw["rationale"],
             verified=verify_quote(raw["quote"], known[sid]),
         )
