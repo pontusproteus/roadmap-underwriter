@@ -6,6 +6,7 @@ import argparse
 import os
 from pathlib import Path
 
+from roadmap_underwriter.ingest import read_text
 from roadmap_underwriter.models import Book
 
 DEMO_DIR = Path(__file__).parent / "demo"
@@ -15,7 +16,7 @@ DEMO_DOCS = DEMO_DIR / "docs"
 def _load_dotenv(path: Path = Path(".env")) -> None:
     if not path.exists():
         return
-    for line in path.read_text().splitlines():
+    for line in read_text(path).splitlines():
         if "=" in line and not line.lstrip().startswith("#"):
             key, value = line.split("=", 1)
             if value.strip():
@@ -79,14 +80,14 @@ def main() -> None:
         from roadmap_underwriter.llm import AnthropicLLM, describe_error
         from roadmap_underwriter.monitor import check_web
 
-        book = Book.model_validate_json(args.file.read_text())
+        book = Book.model_validate_json(read_text(args.file))
         try:
             flags = check_web(book, AnthropicLLM(), TavilyConnector().search)
         except RuntimeError as exc:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
             raise SystemExit(f"error: {describe_error(exc)}") from None
-        args.file.write_text(book.model_dump_json(indent=2))
+        args.file.write_text(book.model_dump_json(indent=2), encoding="utf-8")
         print_book(book)
         if not flags:
             print("No bets changed.")
@@ -96,7 +97,7 @@ def main() -> None:
         print(f"Saved to {args.file}")
 
     elif args.command == "show":
-        print_book(Book.model_validate_json(args.file.read_text()))
+        print_book(Book.model_validate_json(read_text(args.file)))
 
     elif args.command == "underwrite":
         from roadmap_underwriter.ingest import ingest
@@ -117,7 +118,7 @@ def main() -> None:
             from roadmap_underwriter.llm import describe_error
 
             raise SystemExit(f"error: {describe_error(exc)}") from None
-        args.out.write_text(book.model_dump_json(indent=2))
+        args.out.write_text(book.model_dump_json(indent=2), encoding="utf-8")
         print_book(book)
         ok, total = citation_report(book)
         print(f"Citations verified against source text: {ok}/{total}")

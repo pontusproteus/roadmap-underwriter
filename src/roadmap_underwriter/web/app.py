@@ -12,7 +12,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
 from roadmap_underwriter.demo import build_demo_book
-from roadmap_underwriter.ingest import SUPPORTED, ingest
+from roadmap_underwriter.ingest import SUPPORTED, ingest, read_text
 from roadmap_underwriter.models import Book
 from roadmap_underwriter.underwriter import underwrite
 
@@ -65,7 +65,7 @@ def list_books() -> list[dict]:
     if DATA.exists():
         for f in sorted(DATA.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
             try:
-                books.append({"id": f.stem, "project": Book.model_validate_json(f.read_text()).project})
+                books.append({"id": f.stem, "project": Book.model_validate_json(read_text(f)).project})
             except ValueError:
                 continue
     return books
@@ -78,7 +78,7 @@ def get_book(book_id: str) -> Book:
     path = DATA / f"{book_id}.json"
     if not _ID.match(book_id) or not path.exists():
         raise HTTPException(404, "No book with that id")
-    return Book.model_validate_json(path.read_text())
+    return Book.model_validate_json(read_text(path))
 
 
 @app.post("/api/underwrite")
@@ -120,7 +120,7 @@ def underwrite_documents(
         s.url = None
     book_id = f"{_slug(book.project)}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"
     DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2))
+    (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
     return {"id": book_id}
 
 
@@ -143,5 +143,5 @@ def check_book(book_id: str) -> dict:
     if book_id == "demo":  # never overwrite the demo: save the checked copy as a new book
         book_id = f"{_slug(book.project)}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"
     DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2))
+    (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
     return {"id": book_id, "flags": len(flags)}

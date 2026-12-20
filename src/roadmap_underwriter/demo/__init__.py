@@ -32,11 +32,11 @@ class RecordedLLM:
 
 
 def build_demo_book(with_web_check: bool = True) -> Book:
-    book = underwrite(ingest([DOCS]), RecordedLLM(json.loads(EXTRACTION.read_text())), project="Ledgerly (demo)")
+    book = underwrite(ingest([DOCS]), RecordedLLM(json.loads(EXTRACTION.read_text(encoding="utf-8"))), project="Ledgerly (demo)")
     if not with_web_check:
         return book
 
-    web = json.loads(WEB.read_text())
+    web = json.loads(WEB.read_text(encoding="utf-8"))
     ids = {s.url: s.id for results in web["results"].values() for s in signals_from_results(results, CHECKED_AT)}
     links = [
         {**{k: v for k, v in link.items() if k != "signal_url"}, "signal_id": ids[link["signal_url"]]}

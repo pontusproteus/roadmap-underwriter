@@ -19,6 +19,15 @@ MAX_CHARS = 1500
 _HEADING = re.compile(r"^#{1,6}\s+(.*)")
 
 
+def read_text(path: Path) -> str:
+    """Read UTF-8, falling back to Windows' default encoding for older files."""
+    data = path.read_bytes()
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace")
+
+
 def load_text(path: Path) -> str:
     if path.suffix.lower() == ".pdf":
         try:
@@ -26,7 +35,7 @@ def load_text(path: Path) -> str:
         except ImportError as exc:
             raise RuntimeError("PDF support needs: pip install 'roadmap-underwriter[pdf]'") from exc
         return "\n\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
-    return path.read_text(encoding="utf-8")
+    return read_text(path)
 
 
 def split_sections(text: str, max_chars: int = MAX_CHARS) -> list[tuple[str, str]]:

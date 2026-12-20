@@ -109,3 +109,13 @@ def test_checking_the_demo_saves_a_copy(monkeypatch, tmp_path):
     assert res.status_code == 200, res.text
     assert res.json()["id"] != "demo" and res.json()["flags"] == 0
     assert (tmp_path / f"{res.json()['id']}.json").exists()
+
+
+def test_books_saved_on_windows_before_the_utf8_fix_still_open(monkeypatch, tmp_path):
+    import roadmap_underwriter.web.app as web_app
+
+    monkeypatch.setattr(web_app, "DATA", tmp_path)
+    book = build_demo_book(with_web_check=False)
+    book.project = "Café — roadmap"
+    (tmp_path / "old-book.json").write_bytes(book.model_dump_json().encode("cp1252"))
+    assert client.get("/api/books/old-book").json()["project"] == "Café — roadmap"
