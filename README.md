@@ -93,6 +93,10 @@ In the demo, the *Now* bet rates **E**: the PRD's own risks section contradicts 
 
 Then a web check finds that a competitor has just shipped the same feature. The "no competitor will launch first" assumption stops holding, and the bet is flagged with the page that caused it. (The demo product, its competitor and their web pages are fictional.)
 
+A competitor map then finds who else does what each bet plans. Every competitor is quoted from a page it was found on, and each bet shows where it might stand out and where it doesn't.
+
+![The competitor map](docs/img/competitors.png)
+
 Every citation opens in its source, a document section or a web page, with the quoted passage highlighted. Quotes that can't be found in the source are marked and don't count as evidence.
 
 ![A cited passage highlighted in its source](docs/img/source.png)
@@ -161,6 +165,18 @@ The underwriter writes searches for each demand, competitive and strategic assum
 
 A check makes a few Tavily searches per assumption and two model calls.
 
+### 6. Map competitors
+
+Open a book and select **Map competitors** (it uses the same two keys). The underwriter searches for products that do what your product and each bet do, then:
+
+- lists each competitor with a quote from a page showing what it does (any it can't quote is dropped)
+- marks which bets each one overlaps with, as **direct** or **partial**
+- adds **Who else does this** to each bet, with where it might stand out and where it doesn't
+
+Select **Competitors** in the list to see the whole map. Mapping again replaces the previous map. It makes up to five Tavily searches and two model calls.
+
+Bets with no tested evidence yet show **NR** (not rated), rather than a low rating. Mapping competitors and checking the web are the quickest ways to give them evidence.
+
 Your books appear in the **Book** menu and are saved as JSON in `books/`. Delete a file there to remove it.
 
 ### Command line
@@ -171,6 +187,7 @@ The same features work without the browser:
 roadmap-underwriter demo                                       # print the demo book
 roadmap-underwriter underwrite ./my-docs --project "My product" # underwrite a folder
 roadmap-underwriter check book.json                            # check a saved book against the web
+roadmap-underwriter competitors book.json                      # map a saved book's competitors
 roadmap-underwriter show book.json                             # print a saved book
 ```
 
@@ -183,7 +200,7 @@ roadmap-underwriter show book.json                             # print a saved b
 | **Underwrite** is greyed out | The app can't find your key. Check the file is named `.env` (Windows can hide a `.txt` ending: turn on file name extensions in File Explorer), that it's in the folder you ran `serve` from, and restart the app. |
 | `pip` fails on an old Python | Install Python 3.11 or later and recreate `.venv`. |
 | `ModuleNotFoundError: No module named ...` after updating | A new version needs a new package. Run `pip install -e ".[web,llm,pdf]"` again. |
-| **Check the web** says it needs keys | Add both `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` to `.env`, then restart the app. |
+| **Check the web** or **Map competitors** says it needs keys | Add both `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` to `.env`, then restart the app. |
 | A PDF gives poor results | Scanned PDFs have no text to read. Export the original document as PDF or Markdown instead. |
 | Port 8000 is already in use | Run `roadmap-underwriter serve --port 8001`. |
 

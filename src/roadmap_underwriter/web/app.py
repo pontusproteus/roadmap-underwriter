@@ -124,24 +124,39 @@ def underwrite_documents(
     return {"id": book_id}
 
 
-@app.post("/api/books/{book_id}/check")
-def check_book(book_id: str) -> dict:
+def _run_web_job(book_id: str, job) -> tuple[str, Book, object]:
+    """Run a web job (check or competitor map) on a book and save it."""
     if not web_enabled():
-        raise HTTPException(400, "Checking the web needs ANTHROPIC_API_KEY and TAVILY_API_KEY in .env.")
+        raise HTTPException(400, "This needs ANTHROPIC_API_KEY and TAVILY_API_KEY in .env.")
     from roadmap_underwriter.connectors.tavily import TavilyConnector
     from roadmap_underwriter.llm import AnthropicLLM, describe_error
-    from roadmap_underwriter.monitor import check_web
 
     book = get_book(book_id).model_copy(deep=True)
     try:
-        flags = check_web(book, AnthropicLLM(), TavilyConnector().search)
-    except RuntimeError as exc:  # connector errors are already user-readable
+        result = job(book, AnthropicLLM(), TavilyConnector().search)
+    except RuntimeError as exc:  # connector and model errors are already user-readable
         raise HTTPException(502, str(exc)) from exc
     except Exception as exc:
         raise HTTPException(502, describe_error(exc)) from exc
 
-    if book_id == "demo":  # never overwrite the demo: save the checked copy as a new book
+    if book_id == "demo":  # never overwrite the demo: save a copy as a new book
         book_id = f"{_slug(book.project)}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
-    return {"id": book_id, "flags": len(flags)}
+    return book_id, book, result
+
+
+@app.post("/api/books/{book_id}/check")
+def check_book(book_id: str) -> dict:
+    from roadmap_underwriter.monitor import check_web
+
+    new_id, _, flags = _run_web_job(book_id, check_web)
+    return {"id": new_id, "flags": len(flags)}
+
+
+@app.post("/api/books/{book_id}/competitors")
+def map_book_competitors(book_id: str) -> dict:
+    from roadmap_underwriter.landscape import map_competitors
+
+    new_id, _, competitors = _run_web_job(book_id, map_competitors)
+    return {"id": new_id, "competitors": len(competitors)}

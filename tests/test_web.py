@@ -119,3 +119,21 @@ def test_books_saved_on_windows_before_the_utf8_fix_still_open(monkeypatch, tmp_
     book.project = "Café — roadmap"
     (tmp_path / "old-book.json").write_bytes(book.model_dump_json().encode("cp1252"))
     assert client.get("/api/books/old-book").json()["project"] == "Café — roadmap"
+
+
+def test_mapping_competitors_saves_a_copy(monkeypatch, tmp_path):
+    import roadmap_underwriter.connectors.tavily as tavily
+    import roadmap_underwriter.web.app as web_app
+
+    _live(monkeypatch, tmp_path, [])
+    monkeypatch.setattr(web_app, "web_enabled", lambda: True)
+
+    class NoResults:
+        def search(self, query, max_results=4):
+            return []
+
+    monkeypatch.setattr(tavily, "TavilyConnector", NoResults)
+    res = client.post("/api/books/demo/competitors")
+    assert res.status_code == 200, res.text
+    saved = client.get(f"/api/books/{res.json()['id']}").json()
+    assert saved["competitors"] == [] and saved["competitors_mapped"]

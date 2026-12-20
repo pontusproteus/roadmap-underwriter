@@ -55,6 +55,9 @@ def main() -> None:
     chk = sub.add_parser("check", help="Check a saved book's assumptions against the web (Tavily)")
     chk.add_argument("file", type=Path)
 
+    comp = sub.add_parser("competitors", help="Map a saved book's competitors from the web (Tavily)")
+    comp.add_argument("file", type=Path)
+
     serve = sub.add_parser("serve", help="Open the web app")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -95,6 +98,29 @@ def main() -> None:
             title = next(b.title for b in book.bets if b.id == f.bet_id)
             print(f"{f.direction.upper()}: {title}\n  {f.explanation}")
         print(f"Saved to {args.file}")
+
+    elif args.command == "competitors":
+        from roadmap_underwriter.connectors.tavily import TavilyConnector
+        from roadmap_underwriter.landscape import map_competitors
+        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+
+        book = Book.model_validate_json(read_text(args.file))
+        try:
+            competitors = map_competitors(book, AnthropicLLM(), TavilyConnector().search)
+        except RuntimeError as exc:
+            raise SystemExit(f"error: {exc}") from None
+        except Exception as exc:
+            raise SystemExit(f"error: {describe_error(exc)}") from None
+        args.file.write_text(book.model_dump_json(indent=2), encoding="utf-8")
+        titles = {b.id: b.title for b in book.bets}
+        print(f"{len(competitors)} competitors found.\n")
+        for comp in competitors:
+            print(f"{comp.name}  {comp.url or ''}\n  {comp.summary}")
+            for o in comp.overlaps:
+                print(f"  {o.degree} overlap with: {titles[o.bet_id]}")
+        for p in book.positioning:
+            print(f"\n{titles[p.bet_id]}\n  Might stand out: {p.advantage}\n  Exposed: {p.exposure}")
+        print(f"\nSaved to {args.file}")
 
     elif args.command == "show":
         print_book(Book.model_validate_json(read_text(args.file)))

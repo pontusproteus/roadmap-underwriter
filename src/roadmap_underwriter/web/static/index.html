@@ -155,6 +155,25 @@
   .flag p { margin: 0; }
   #source-link { color: var(--ink); text-underline-offset: 2px; }
 
+  /* Competitor map */
+  .market-row .letter { font: 400 1.1rem/1 var(--serif); color: var(--ink-soft); }
+  .comp { padding: 1.1rem 0; border-top: 1px solid var(--rule); max-width: 68ch; }
+  .comp:first-child { border-top: 0; }
+  .comp h3 { margin: 0 0 0.2rem; font-size: 1.15rem; }
+  .comp h3 a { color: var(--ink); text-underline-offset: 3px; }
+  .comp .summary { margin: 0 0 0.6rem; color: var(--ink-soft); }
+  .comp ul { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+  .comp li { margin: 0.25rem 0; }
+  .degree { font-weight: 600; }
+  .degree.direct { color: var(--bad); }
+  .degree.partial { color: var(--watch); }
+  .positioning { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; max-width: 68ch; margin-top: 0.75rem; }
+  .positioning h4 { font: 600 0.95rem var(--sans); margin: 0 0 0.3rem; }
+  .positioning p { font: 400 1rem/1.6 var(--serif); margin: 0; }
+  .rivals { margin: 0; padding: 0; list-style: none; max-width: 68ch; }
+  .rivals li { margin: 0.2rem 0; }
+  @media (max-width: 760px) { .positioning { grid-template-columns: 1fr; } }
+
   @media (max-width: 760px) {
     main { grid-template-columns: 1fr; }
     #book { border-right: 0; border-bottom: 1px solid var(--rule); }
@@ -169,6 +188,7 @@
 <header>
   <h1>Roadmap Underwriter</h1>
   <label>Book <select id="books" aria-label="Book"></select></label>
+  <button class="btn quiet" id="compete">Map competitors</button>
   <button class="btn quiet" id="check">Check the web</button>
   <button class="btn" id="new">Underwrite a roadmap</button>
 </header>
@@ -302,13 +322,24 @@ function renderLedger() {
         <span>${esc(b.title)}${b.inferred ? `<span class="inferred-note">Inferred, not on your roadmap</span>` : ""}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last web check</span>` : ""}</span>
         <span class="pct">${b.risk_rating === "NR" ? "" : pct(b.confidence)}</span>
       </button>`).join("");
-  }).join("");
-  nav.querySelectorAll(".bet-row").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.bet)));
+  }).join("") + `
+    <h2>Market</h2>
+    <button class="bet-row market-row" data-view="competitors">
+      <span class="letter" aria-hidden="true">vs</span>
+      <span>Competitors</span>
+      <span class="pct">${book.competitors_mapped ? book.competitors.length : ""}</span>
+    </button>`;
+  nav.querySelectorAll(".bet-row[data-bet]").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.bet)));
+  nav.querySelector("[data-view=competitors]").addEventListener("click", openCompetitors);
 }
 
 function renderCase(text) {
-  return esc(text).replace(/\[(doc:[^\]]+)\]/g, (_, id) =>
-    signals[id] ? `<button class="cite" data-source="${id}" aria-label="Open source ${id}">${id.replace(/^doc:/, "")}</button>` : `[${id}]`);
+  return esc(text).replace(/\[((?:doc|web):[^\]]+)\]/g, (_, id) => {
+    const s = signals[id];
+    if (!s) return "";
+    const label = s.source === "web" ? new URL(s.url).hostname : id.replace(/^doc:/, "");
+    return `<button class="cite" data-source="${id}" aria-label="Open source ${esc(s.title)}">${esc(label)}</button>`;
+  });
 }
 
 function openBet(id) {
@@ -316,6 +347,17 @@ function openBet(id) {
   if (!bet) { $("#file").innerHTML = `<p class="note">Upload a roadmap to see its bets here.</p>`; return; }
   current = bet;
   document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.bet === id));
+  const rivals = book.competitors.flatMap((c) => c.overlaps.filter((o) => o.bet_id === id).map((o) => ({ c, o })));
+  const pos = book.positioning.find((p) => p.bet_id === id);
+  const market = book.competitors_mapped ? `
+    <h3>Who else does this</h3>
+    ${rivals.length
+      ? `<ul class="rivals">${rivals.map(({ c, o }) => `<li><span class="degree ${o.degree}">${o.degree === "direct" ? "Direct" : "Partial"}:</span> ${esc(c.name)}. ${esc(o.rationale)} <button class="link" data-source="${esc(o.signal_id)}" data-quote="${esc(o.quote)}">Show source</button></li>`).join("")}</ul>`
+      : `<p class="note">No competitor found for this bet in the last map.</p>`}
+    ${pos ? `<div class="positioning">
+      <div><h4>Where it might stand out</h4><p>${renderCase(pos.advantage)}</p></div>
+      <div><h4>Where it doesn't</h4><p>${renderCase(pos.exposure)}</p></div>
+    </div>` : ""}` : "";
   const holding = bet.assumptions.filter((a) => a.holding).length;
   const flag = latestFlag(bet.id);
   const checked = book.last_checked ? ` Web last checked ${day(book.last_checked)}.` : "";
@@ -335,6 +377,7 @@ function openBet(id) {
     ${flag ? `<div class="flag ${esc(flag.direction)}" role="status"><strong>${flag.direction === "weakened" ? "Case weakened" : "Case strengthened"} in the web check on ${day(flag.raised_at)}</strong><p>${esc(flag.explanation)}</p></div>` : ""}
     <h3>The case</h3>
     <p class="case">${renderCase(bet.case) || "No case given."}</p>
+    ${market}
     <h3>What it depends on</h3>
     <div>${bet.assumptions.map(renderAssumption).join("")}</div>`;
 
@@ -343,6 +386,36 @@ function openBet(id) {
     row.classList.toggle("open");
     el.setAttribute("aria-expanded", row.classList.contains("open"));
   }));
+  $("#file").querySelectorAll("[data-source]").forEach((el) =>
+    el.addEventListener("click", () => showSource(el.dataset.source, el.dataset.quote)));
+}
+
+function openCompetitors() {
+  current = null;
+  document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.view === "competitors"));
+  const titles = Object.fromEntries(book.bets.map((b) => [b.id, b.title]));
+  const body = !book.competitors_mapped
+    ? `<p class="note">Not mapped yet. Select <strong>Map competitors</strong> to search the web for products that do what this product and its bets do.</p>`
+    : !book.competitors.length
+      ? `<p class="note">The last map, on ${day(book.competitors_mapped)}, found no competitors it could quote from a page.</p>`
+      : book.competitors.map((c) => `
+        <div class="comp">
+          <h3>${c.url && /^https?:\/\//.test(c.url) ? `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.name)}</a>` : esc(c.name)}</h3>
+          <p class="summary">${esc(c.summary)}</p>
+          <div class="ev"><blockquote>${esc(c.quote)}</blockquote>
+            <p class="meta"><span class="verified">Found on the web page</span><button class="link" data-source="${esc(c.signal_id)}" data-quote="${esc(c.quote)}">Show source</button></p></div>
+          ${c.overlaps.length
+            ? `<ul>${c.overlaps.map((o) => `<li><span class="degree ${o.degree}">${o.degree === "direct" ? "Direct" : "Partial"} overlap</span> with ${esc(titles[o.bet_id] || o.bet_id)}. ${esc(o.rationale)}</li>`).join("")}</ul>`
+            : `<p class="note">Competes with the product overall, not a specific bet.</p>`}
+        </div>`).join("");
+  $("#file").innerHTML = `
+    <div class="file-head" style="grid-template-columns: 1fr">
+      <div>
+        <h2>Competitors</h2>
+        <p>${book.competitors_mapped ? `Mapped from the web on ${day(book.competitors_mapped)}. Each competitor is quoted from a page it was found on.` : ""}</p>
+      </div>
+    </div>
+    <div style="margin-top:1rem">${body}</div>`;
   $("#file").querySelectorAll("[data-source]").forEach((el) =>
     el.addEventListener("click", () => showSource(el.dataset.source, el.dataset.quote)));
 }
@@ -406,6 +479,26 @@ function notice(title, text) {
   $("#notice-text").innerHTML = text;
   $("#notice").showModal();
 }
+
+$("#compete").addEventListener("click", async () => {
+  const { web } = await api("/api/status");
+  if (STATIC) return notice("Map competitors", `This online demo is read-only. Its competitor map is already shown: select Competitors in the list. To map your own, <a href="${REPO}">run it on your computer</a>.`);
+  if (!web) return notice("Map competitors", "Mapping competitors needs both ANTHROPIC_API_KEY and TAVILY_API_KEY in .env. Add them, then restart the app.");
+  const btn = $("#compete");
+  btn.disabled = true; btn.textContent = "Mapping competitors…";
+  try {
+    const { id, competitors } = await api(`/api/books/${encodeURIComponent($("#books").value)}/competitors`, { method: "POST" });
+    await loadBooks(id);
+    openCompetitors();
+    notice("Competitor map finished", competitors
+      ? `Found ${competitors} ${competitors === 1 ? "competitor" : "competitors"}. Each bet now shows who else does it.`
+      : "No competitors could be quoted from the search results. Try adding more detail about what the product does.");
+  } catch (err) {
+    notice("The competitor map didn't finish", esc(err.message));
+  } finally {
+    btn.disabled = false; btn.textContent = "Map competitors";
+  }
+});
 
 $("#check").addEventListener("click", async () => {
   const { web } = await api("/api/status");

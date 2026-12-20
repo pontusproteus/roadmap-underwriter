@@ -5,11 +5,13 @@ without API keys and still exercises everything downstream of them.
 """
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 from roadmap_underwriter.connectors.tavily import signals_from_results
 from roadmap_underwriter.ingest import ingest
+from roadmap_underwriter.landscape import map_competitors
 from roadmap_underwriter.models import Book
 from roadmap_underwriter.monitor import check_web
 from roadmap_underwriter.underwriter import underwrite
@@ -18,6 +20,7 @@ HERE = Path(__file__).parent
 DOCS = HERE / "docs"
 EXTRACTION = HERE / "extraction.json"
 WEB = HERE / "web.json"
+COMPETITORS = HERE / "competitors.json"
 CHECKED_AT = datetime(2026, 12, 18, 9, 0, tzinfo=timezone.utc)
 
 
@@ -47,4 +50,31 @@ def build_demo_book(with_web_check: bool = True) -> Book:
         return signals_from_results(web["results"].get(query, []), CHECKED_AT)[:max_results]
 
     check_web(book, RecordedLLM(web["plan"], {"links": links}), search, now=CHECKED_AT)
+    _map_demo_competitors(book)
     return book
+
+
+def _map_demo_competitors(book: Book) -> None:
+    rec = json.loads(COMPETITORS.read_text(encoding="utf-8"))
+    ids = {s.url: s.id for results in rec["results"].values() for s in signals_from_results(results, CHECKED_AT)}
+
+    def with_id(item: dict) -> dict:
+        out = {k: v for k, v in item.items() if k != "signal_url"}
+        return out | {"signal_id": ids[item["signal_url"]]}
+
+    def cite(text: str) -> str:
+        return re.sub(r"\[\[(.+?)\]\]", lambda m: f"[{ids[m.group(1)]}]", text)
+
+    analysis = {
+        "competitors": [
+            with_id(c) | {"overlaps": [with_id(o) for o in c["overlaps"]]} for c in rec["analysis"]["competitors"]
+        ],
+        "positioning": [
+            p | {"advantage": cite(p["advantage"]), "exposure": cite(p["exposure"])} for p in rec["analysis"]["positioning"]
+        ],
+    }
+
+    def search(query: str, max_results: int) -> list:
+        return signals_from_results(rec["results"].get(query, []), CHECKED_AT)[:max_results]
+
+    map_competitors(book, RecordedLLM(rec["discovery"], analysis), search, now=CHECKED_AT)

@@ -82,6 +82,35 @@ class Flag(BaseModel):
     pm_response: str | None = None   # accepted / dismissed / overridden
 
 
+class Overlap(BaseModel):
+    """Where a competitor does what one of your bets plans to do."""
+
+    bet_id: str
+    degree: str                  # "direct" | "partial"
+    signal_id: str
+    quote: str
+    rationale: str
+    verified: bool = False
+
+
+class Competitor(BaseModel):
+    id: str
+    name: str
+    url: str | None = None
+    summary: str                 # what it does, in the model's words
+    signal_id: str               # the page that shows it
+    quote: str                   # verbatim from that page
+    overlaps: list[Overlap] = []
+
+
+class Positioning(BaseModel):
+    """For one bet: where it might stand out, and where it doesn't."""
+
+    bet_id: str
+    advantage: str
+    exposure: str
+
+
 class Book(BaseModel):
     """The whole roadmap viewed as a portfolio of bets."""
 
@@ -90,3 +119,6 @@ class Book(BaseModel):
     signals: list[Signal] = []
     flags: list[Flag] = []
     last_checked: datetime | None = None  # last web check
+    competitors: list[Competitor] = []
+    positioning: list[Positioning] = []
+    competitors_mapped: datetime | None = None

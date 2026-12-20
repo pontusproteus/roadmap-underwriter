@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 010 — Competitors exist only if a page shows them
+
+**Date:** 2026-12-20
+**Decision:** The competitor map names only products found in that run's search results. Each competitor must come with a verbatim quote from a result showing what it does, or it's dropped. Overlaps with bets need their own verified quote. Positioning ("where it might stand out", "where it doesn't") cites result pages and says "unclear" when the results don't show an advantage.
+**Why:** Competitor analysis is where models most readily fill gaps from memory: plausible names, out-of-date features, invented advantages. Tying every competitor to a page keeps the map checkable, and it makes "we couldn't find an advantage" a legitimate answer rather than a gap to paper over.
+
 ## 009 — "Not rated" is separate from a bad rating
 
 **Date:** 2026-12-20

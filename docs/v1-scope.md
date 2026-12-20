@@ -19,6 +19,7 @@ A PM can load an existing roadmap, see every item underwritten with explicit ass
 | Underwriting | Per-bet case, assumptions, risk rating, confidence, citations |
 | Monitoring | Scheduled re-test of each assumption; signal → assumption linking |
 | Flags | Case weakened / strengthened, with diff of what changed and why |
+| Competitors | ✅ Map who else does what each bet plans, with quoted evidence and positioning |
 | UI | Projects → The Book (all bets) → Bet detail (case, assumptions, evidence trail) |
 | Demo | Seeded fictional product with a scripted 12-week signal timeline |
 | Evals | Citation faithfulness, assumption extraction, flag precision |
