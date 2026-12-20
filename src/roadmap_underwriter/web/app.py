@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from roadmap_underwriter.demo import build_demo_book
 from roadmap_underwriter.ingest import SUPPORTED, ingest, read_text
 from roadmap_underwriter.models import Book
-from roadmap_underwriter.underwriter import underwrite
+from roadmap_underwriter.underwriter import score_bet, underwrite
 
 STATIC = Path(__file__).parent / "static"
 DATA = Path(os.environ.get("ROADMAP_UNDERWRITER_DATA", "books"))
@@ -78,7 +78,10 @@ def get_book(book_id: str) -> Book:
     path = DATA / f"{book_id}.json"
     if not _ID.match(book_id) or not path.exists():
         raise HTTPException(404, "No book with that id")
-    return Book.model_validate_json(read_text(path))
+    book = Book.model_validate_json(read_text(path))
+    for bet in book.bets:  # scoring is deterministic, so older books pick up rule changes
+        score_bet(bet)
+    return book
 
 
 @app.post("/api/underwrite")

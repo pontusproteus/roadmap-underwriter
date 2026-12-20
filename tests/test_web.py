@@ -137,3 +137,15 @@ def test_mapping_competitors_saves_a_copy(monkeypatch, tmp_path):
     assert res.status_code == 200, res.text
     saved = client.get(f"/api/books/{res.json()['id']}").json()
     assert saved["competitors"] == [] and saved["competitors_mapped"]
+
+
+def test_older_books_are_rescored_when_opened(monkeypatch, tmp_path):
+    import roadmap_underwriter.web.app as web_app
+
+    monkeypatch.setattr(web_app, "DATA", tmp_path)
+    book = build_demo_book(with_web_check=False)
+    for a in book.bets[2].assumptions:
+        a.links = [l for l in a.links if l.stance.value == "neutral"]
+    book.bets[2].risk_rating = "E"  # as saved before the NR rule existed
+    (tmp_path / "old.json").write_text(book.model_dump_json(), encoding="utf-8")
+    assert client.get("/api/books/old").json()["bets"][2]["risk_rating"] == "NR"
