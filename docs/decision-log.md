@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 014 — "Weakly supported" is not "not holding", and a rating needs evidence on half the case
+
+**Date:** 2026-12-20
+**Decision:** Assumptions have four states: holding; weakly supported (real, verified support, but not enough to hold); not holding (verified evidence goes against it); and untested. A bet is rated A–E only when at least half its assumptions have been tested by evidence; otherwise it's NR.
+**Why:** Found by this project's own executive summary. It flagged an assumption as "not holding" despite a supporting citation, and couldn't say why. Low confidence with some support and evidence against are different situations that call for different actions: gather more evidence versus rethink the bet. Likewise, a bet rated E on the strength of one weak citation, with four of five assumptions untested, was a thin file presented as a bad one.
+
 ## 013 — Keys are managed in the app, and the app only talks to this computer
 
 **Date:** 2026-12-20

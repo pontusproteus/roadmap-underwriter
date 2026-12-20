@@ -103,7 +103,7 @@ UNSUPPORTED_CAP = 0.35   # no verified supporting evidence
 CONTRADICTION_PENALTY = 0.2
 HOLDING_THRESHOLD = 0.4
 RATINGS = [(0.8, "A"), (0.65, "B"), (0.5, "C"), (0.35, "D")]
-NOT_RATED = "NR"  # no verified evidence either way, like a credit file too thin to rate
+NOT_RATED = "NR"  # evidence on fewer than half its assumptions: a credit file too thin to rate
 
 
 def _norm(text: str) -> str:
@@ -116,6 +116,8 @@ def verify_quote(quote: str, signal: Signal | None) -> bool:
 
 
 def score_assumption(a: Assumption) -> None:
+    if a.statement.strip().lower().startswith("unstated"):  # older books kept this as a text prefix
+        a.unstated, a.statement = True, _clean_statement(a.statement)
     verified = [link for link in a.links if link.verified]
     if a.base_confidence is None:  # books saved before base_confidence existed
         a.base_confidence = a.confidence
@@ -126,6 +128,17 @@ def score_assumption(a: Assumption) -> None:
         conf = max(0.05, conf - CONTRADICTION_PENALTY)
     a.confidence = round(conf, 2)
     a.holding = a.confidence >= HOLDING_THRESHOLD
+
+    supported = any(link.stance == Stance.SUPPORTS for link in verified)
+    contradicted = any(link.stance == Stance.CONTRADICTS for link in verified)
+    if not (supported or contradicted):
+        a.status = "untested"
+    elif a.holding:
+        a.status = "holding"
+    elif contradicted:
+        a.status = "contradicted"  # the evidence goes against it
+    else:
+        a.status = "weak"  # genuinely supported, but not strongly enough to hold
 
 
 def score_bet(bet: Bet) -> None:
@@ -138,23 +151,22 @@ def score_bet(bet: Bet) -> None:
         score_assumption(a)
     weakest = min(bet.assumptions, key=lambda a: a.confidence)
     bet.confidence = round(0.5 * weakest.confidence + 0.5 * mean(a.confidence for a in bet.assumptions), 2)
-    tested = any(
-        link.verified and link.stance != Stance.NEUTRAL for a in bet.assumptions for link in a.links
-    )
-    if not tested:
+    # Like a credit file, a bet needs enough history to rate: evidence on at least half its assumptions.
+    tested = sum(a.status != "untested" for a in bet.assumptions)
+    if tested * 2 < len(bet.assumptions):
         bet.risk_rating = NOT_RATED
         bet.confidence_note = (
             "Not rated: nothing in the evidence supports or contradicts any of its assumptions yet. "
-            "Add what you know, or check the web."
-        )
+            if tested == 0
+            else f"Not rated: only {tested} of its {len(bet.assumptions)} assumptions "
+            f"{'has' if tested == 1 else 'have'} been tested by evidence. "
+        ) + "Add what you know, or check the web."
         return
     bet.risk_rating = next((r for t, r in RATINGS if bet.confidence >= t), "E")
-    unsupported = "" if _supported(weakest) else ", no supporting evidence"
+    unsupported = {"untested": ", no evidence yet", "weak": ", weakly supported", "contradicted": ", contradicted"}.get(
+        weakest.status, ""
+    )
     bet.confidence_note = f"Weakest assumption ({weakest.confidence:.0%}{unsupported}): {weakest.statement}"
-
-
-def _supported(a: Assumption) -> bool:
-    return any(link.verified and link.stance == Stance.SUPPORTS for link in a.links)
 
 
 def _clean_statement(text: str) -> str:

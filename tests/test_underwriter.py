@@ -2,7 +2,9 @@ from pathlib import Path
 
 from roadmap_underwriter.ingest import ingest, split_sections
 from roadmap_underwriter.models import Assumption, AssumptionType, Bet, Horizon, SignalLink, Stance
-from roadmap_underwriter.underwriter import citation_report, score_bet, underwrite, verify_quote
+import pytest
+
+from roadmap_underwriter.underwriter import citation_report, score_assumption, score_bet, underwrite, verify_quote
 
 DOCS = Path(__file__).parents[1] / "src" / "roadmap_underwriter" / "demo" / "docs"
 
@@ -187,6 +189,44 @@ def test_untested_bet_is_not_rated_and_labels_are_kept():
     assert [a.unstated for a in bet.assumptions] == [True, True]
 
 
-def test_weakest_unsupported_assumption_is_called_out():
+def test_weakest_assumption_says_why_it_is_weak():
     book = underwrite(ingest([DOCS]), FakeLLM(CANNED))
-    assert "no supporting evidence" in book.bets[0].confidence_note
+    assert "(15%, contradicted): Payers will trust" in book.bets[0].confidence_note
+
+
+def _assumption(base, *stances):
+    links = [SignalLink(signal_id="s", stance=Stance(st), rationale="r", quote="q", verified=True) for st in stances]
+    a = Assumption(id="a", statement="x", type=AssumptionType.DEMAND, confidence=base, base_confidence=base, links=links)
+    score_assumption(a)
+    return a
+
+
+@pytest.mark.parametrize("base, stances, status, holding", [
+    (0.7, ["supports"], "holding", True),
+    (0.35, ["supports"], "weak", False),            # real support, low confidence: not the same as contradicted
+    (0.5, ["contradicts"], "contradicted", False),
+    (0.9, ["supports", "contradicts"], "holding", True),
+    (0.3, ["supports", "contradicts"], "contradicted", False),
+    (0.6, [], "untested", False),
+    (0.6, ["neutral"], "untested", False),
+])
+def test_four_assumption_states(base, stances, status, holding):
+    a = _assumption(base, *stances)
+    assert (a.status, a.holding) == (status, holding)
+
+
+def test_bets_need_evidence_on_half_their_assumptions_to_be_rated():
+    weak = SignalLink(signal_id="s", stance=Stance.SUPPORTS, rationale="r", quote="q", verified=True)
+    def bet(n_tested, n):
+        assumptions = [
+            Assumption(id=str(i), statement="Unstated: x" if i == 0 else "y", type=AssumptionType.DEMAND,
+                       confidence=0.3, base_confidence=0.3, links=[weak] if i < n_tested else [])
+            for i in range(n)
+        ]
+        b = Bet(id="b", title="t", horizon=Horizon.NOW, assumptions=assumptions)
+        score_bet(b)
+        return b
+    thin = bet(1, 5)
+    assert thin.risk_rating == "NR" and "only 1 of its 5 assumptions has been tested" in thin.confidence_note
+    assert thin.assumptions[0].unstated and thin.assumptions[0].statement == "X"
+    assert bet(3, 5).risk_rating != "NR" and bet(2, 4).risk_rating != "NR"

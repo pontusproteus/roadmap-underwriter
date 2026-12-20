@@ -185,7 +185,7 @@ It always searches the product's category as well as its features, so the obviou
 
 Select **Competitors** in the list to see the whole map. Mapping again replaces the previous map. It makes up to five Tavily searches and two model calls.
 
-Bets with no tested evidence yet show **NR** (not rated), rather than a low rating. Mapping competitors and checking the web are the quickest ways to give them evidence.
+Each assumption is **holding**, **weakly supported** (real support, not enough to hold), **not holding** (the evidence goes against it) or **untested**. A bet is rated A–E only once at least half its assumptions have been tested; until then it shows **NR** (not rated), rather than a low rating. Mapping competitors and checking the web are the quickest ways to give them evidence.
 
 Your books appear in the **Book** menu and are saved as JSON in `books/`. Delete a file there to remove it.
 

@@ -96,6 +96,7 @@
   .meter .fill { display: block; height: 100%; background: currentColor; }
   .holding { color: var(--good); }
   .untested { color: var(--ink-soft); }
+  .weak { color: var(--watch); }
   .failing { color: var(--bad); }
 
   .evidence { display: none; padding: 0 0 1rem 2.15rem; }
@@ -426,8 +427,8 @@ function openBet(id) {
         <h2>${esc(bet.title)}</h2>
         ${bet.inferred ? `<p>Inferred from your product description. It isn't on your roadmap; the underwriter proposed it.</p>` : ""}
         <p>${bet.risk_rating === "NR"
-          ? `None of its ${bet.assumptions.length} assumptions has been tested by evidence.`
-          : `Confidence ${pct(bet.confidence)}. ${holding} of ${bet.assumptions.length} assumptions holding.`}${checked}</p>
+          ? `${stateCounts(bet)}.`
+          : `Confidence ${pct(bet.confidence)}. ${stateCounts(bet)}.`}${checked}</p>
         <p class="weakest">${esc(bet.confidence_note)}</p>
       </div>
     </div>
@@ -573,8 +574,18 @@ function openCompetitors() {
   wire($("#file"));
 }
 
+function stateCounts(bet) {
+  const n = (st) => bet.assumptions.filter((a) => (a.status || "untested") === st).length;
+  return [[n("holding"), "holding"], [n("weak"), "weakly supported"], [n("contradicted"), "not holding"], [n("untested"), "untested"]]
+    .filter(([c]) => c).map(([c, label]) => `${c} ${label}`).join(", ");
+}
+
 function renderAssumption(a) {
-  const state = !tested(a) ? "untested" : a.holding ? "holding" : "failing";
+  // Four states: holding, weakly supported, not holding (contradicted), untested.
+  const state = a.status === "contradicted" ? "failing"
+    : a.status === "weak" ? "weak"
+    : a.status === "holding" || (a.status === undefined && a.holding && tested(a)) ? "holding"
+    : "untested";
   const cls = state;
   const ev = a.links.length ? a.links.map((l) => `
       <div class="ev ${esc(l.stance)}">
@@ -593,7 +604,7 @@ function renderAssumption(a) {
   return `
     <div class="assumption">
       <button class="a-head" aria-expanded="false">
-        <span class="mark ${cls}" aria-label="${{ untested: "Untested", holding: "Holding", failing: "Not holding" }[state]}">${{ untested: "?", holding: "✓", failing: "✗" }[state]}</span>
+        <span class="mark ${cls}" aria-label="${{ untested: "Untested", holding: "Holding", weak: "Weakly supported", failing: "Not holding: the evidence goes against it" }[state]}" title="${{ untested: "Untested: no evidence for or against", holding: "Holding", weak: "Weakly supported: some real support, not enough to hold", failing: "Not holding: the evidence goes against it" }[state]}">${{ untested: "?", holding: "✓", weak: "~", failing: "✗" }[state]}</span>
         <span class="type">${TYPE[a.type]}</span>
         <span class="statement">${esc(a.statement)}${a.unstated ? `<span class="tag" title="The documents rely on this but never say it">Unstated</span>` : ""}</span>
         <span class="meter ${cls}">${state === "untested"

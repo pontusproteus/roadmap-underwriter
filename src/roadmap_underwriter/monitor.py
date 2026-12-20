@@ -190,7 +190,10 @@ def check_web(
         for a in flipped:
             wanted = Stance.CONTRADICTS if not a.holding else Stance.SUPPORTS
             cause = next((l for l in added.get(a.id, []) if l.verified and l.stance == wanted), None)
-            state = "no longer holds" if not a.holding else "now holds"
+            state = {
+                "contradicted": "no longer holds",
+                "weak": "is now only weakly supported",
+            }.get(a.status, "now holds" if a.holding else "no longer holds")
             source = f", based on {known[cause.signal_id].title}" if cause else ""
             reasons.append(f"\u201c{a.statement}\u201d {state} ({a.confidence:.0%}){source}.")
 

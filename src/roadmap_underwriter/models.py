@@ -53,6 +53,9 @@ class Assumption(BaseModel):
     statement: str               # explicit and testable
     type: AssumptionType
     holding: bool = True
+    # "holding", "weak" (supported, but not enough to hold), "contradicted"
+    # (evidence goes against it and it doesn't hold) or "untested" (no evidence either way)
+    status: str = "untested"
     confidence: float = Field(ge=0.0, le=1.0, default=0.5)
     base_confidence: float | None = None  # the model's judgement, before scoring rules
     unstated: bool = False                # relied on by the documents but never said

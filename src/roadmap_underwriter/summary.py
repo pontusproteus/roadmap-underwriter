@@ -63,10 +63,11 @@ _REF = re.compile(r"\[((?:bet-\d+)|(?:web|doc):[^\]]+)\]")
 
 
 def _state(assumption) -> str:
-    verified = [link for link in assumption.links if link.verified and link.stance != Stance.NEUTRAL]
-    if not verified:
-        return "untested"
-    return "holding" if assumption.holding else "not holding"
+    return {
+        "holding": "holding",
+        "weak": "weakly supported (real support, not enough to hold)",
+        "contradicted": "not holding (evidence goes against it)",
+    }.get(assumption.status, "untested")
 
 
 def digest(book: Book) -> str:

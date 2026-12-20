@@ -9,7 +9,7 @@ NOW = datetime(2027, 1, 5, tzinfo=timezone.utc)
 def test_digest_carries_states_competitors_and_publishers():
     text = digest(build_demo_book())
     assert "bet-1 [now] Open-banking payment links on invoices: rating E" in text
-    assert "competitive, not holding, unstated: No competitor will launch" in text
+    assert "competitive, not holding (evidence goes against it), unstated: No competitor will launch" in text
     assert "Invoicr" in text and "example.com" in text
     assert "Flags from the latest web check" in text
 
