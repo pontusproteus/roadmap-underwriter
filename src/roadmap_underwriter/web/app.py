@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 import re
 import tempfile
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -163,7 +165,31 @@ def underwrite_documents(
     return {"id": book_id}
 
 
+# Books with a job in progress. Jobs read a book, call paid APIs, then save it, so two at
+# once would pay twice and the second save would overwrite the first.
+_running: set[str] = set()
+_running_lock = threading.Lock()
+
+
+@contextmanager
+def _one_job_per_book(book_id: str):
+    with _running_lock:
+        if book_id in _running:
+            raise HTTPException(409, "Something is already running on this book. Wait for it to finish.")
+        _running.add(book_id)
+    try:
+        yield
+    finally:
+        with _running_lock:
+            _running.discard(book_id)
+
+
 def _run_web_job(book_id: str, job, needs_web: bool = True) -> tuple[str, Book, object]:
+    with _one_job_per_book(book_id):
+        return _run_web_job_unlocked(book_id, job, needs_web)
+
+
+def _run_web_job_unlocked(book_id: str, job, needs_web: bool) -> tuple[str, Book, object]:
     """Run a model job (web check, competitor map, summary) on a book and save it."""
     if needs_web and not web_enabled():
         raise HTTPException(400, "This needs ANTHROPIC_API_KEY and TAVILY_API_KEY in .env.")

@@ -150,3 +150,18 @@ def test_older_books_are_rescored_when_opened(monkeypatch, tmp_path):
     book.bets[2].risk_rating = "E"  # as saved before the NR rule existed
     (tmp_path / "old.json").write_text(book.model_dump_json(), encoding="utf-8")
     assert client.get("/api/books/old").json()["bets"][2]["risk_rating"] == "NR"
+
+
+def test_a_second_job_on_the_same_book_is_refused(monkeypatch, tmp_path):
+    import roadmap_underwriter.web.app as web_app
+
+    _live(monkeypatch, tmp_path, [])
+    monkeypatch.setattr(web_app, "web_enabled", lambda: True)
+    web_app._running.add("demo")
+    try:
+        for path in ("/api/books/demo/check", "/api/books/demo/competitors", "/api/books/demo/summary"):
+            res = client.post(path)
+            assert res.status_code == 409 and "already running" in res.json()["detail"]
+    finally:
+        web_app._running.discard("demo")
+    assert "demo" not in web_app._running

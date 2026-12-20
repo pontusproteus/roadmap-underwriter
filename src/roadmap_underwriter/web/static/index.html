@@ -501,19 +501,41 @@ function openSummary() {
   $("#write-summary")?.addEventListener("click", writeSummary);
 }
 
-async function writeSummary() {
-  const { live } = await api("/api/status");
-  if (STATIC) return notice("Write summary", `This online demo is read-only. To summarise your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
-  if (!live) return notice("Write summary", "Writing a summary needs ANTHROPIC_API_KEY in .env. Add it, then restart the app.");
-  const btn = $("#write-summary");
-  btn.disabled = true; btn.textContent = "Writing summary…";
+// Jobs that call paid APIs. The button locks the moment it's clicked, before any
+// other request, and every job button stays locked until the job ends, so a
+// double-click can't start a second search. The server refuses overlapping jobs too.
+const JOB_BUTTONS = ["#compete", "#check", "#write-summary", "#new", "#upload-go"];
+let jobRunning = false;
+
+async function runJob(btn, busyText, work) {
+  if (jobRunning) return;
+  jobRunning = true;
+  const idle = btn.textContent;
+  JOB_BUTTONS.forEach((sel) => { const b = $(sel); if (b) b.disabled = true; });
+  btn.textContent = busyText;
+  btn.setAttribute("aria-busy", "true");
   try {
-    const { id } = await api(`/api/books/${encodeURIComponent($("#books").value)}/summary`, { method: "POST" });
-    await loadBooks(id);
-  } catch (err) {
-    notice("The summary wasn't written", esc(err.message));
-    btn.disabled = false; btn.textContent = "Write summary";
+    await work();
+  } finally {
+    jobRunning = false;
+    JOB_BUTTONS.forEach((sel) => { const b = $(sel); if (b) b.disabled = false; });
+    if (btn.isConnected) { btn.textContent = idle; btn.removeAttribute("aria-busy"); }
   }
+}
+
+function writeSummary() {
+  const bookId = $("#books").value;
+  return runJob($("#write-summary"), "Writing summary…", async () => {
+    if (STATIC) return notice("Write summary", `This online demo is read-only. To summarise your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
+    const { live } = await api("/api/status");
+    if (!live) return notice("Write summary", "Writing a summary needs an Anthropic key. Add it in Settings.");
+    try {
+      const { id } = await api(`/api/books/${encodeURIComponent(bookId)}/summary`, { method: "POST" });
+      await loadBooks(id);
+    } catch (err) {
+      notice("The summary wasn't written", esc(err.message));
+    }
+  });
 }
 
 function openCompetitors() {
@@ -695,43 +717,41 @@ async function testSetting(which, key) {
   }
 }
 
-$("#compete").addEventListener("click", async () => {
-  const { web } = await api("/api/status");
-  if (STATIC) return notice("Map competitors", `This online demo is read-only. Its competitor map is already shown: select Competitors in the list. To map your own, <a href="${REPO}">run it on your computer</a>.`);
-  if (!web) return notice("Map competitors", "Mapping competitors needs both ANTHROPIC_API_KEY and TAVILY_API_KEY in .env. Add them, then restart the app.");
-  const btn = $("#compete");
-  btn.disabled = true; btn.textContent = "Mapping competitors…";
-  try {
-    const { id, competitors } = await api(`/api/books/${encodeURIComponent($("#books").value)}/competitors`, { method: "POST" });
-    await loadBooks(id);
-    openCompetitors();
-    notice("Competitor map finished", competitors
-      ? `Found ${competitors} ${competitors === 1 ? "competitor" : "competitors"}. Each bet now shows who else does it.`
-      : "No competitors could be quoted from the search results. Try adding more detail about what the product does.");
-  } catch (err) {
-    notice("The competitor map didn't finish", esc(err.message));
-  } finally {
-    btn.disabled = false; btn.textContent = "Map competitors";
-  }
+$("#compete").addEventListener("click", () => {
+  const bookId = $("#books").value;
+  runJob($("#compete"), "Mapping competitors…", async () => {
+    if (STATIC) return notice("Map competitors", `This online demo is read-only. Its competitor map is already shown: select Competitors in the list. To map your own, <a href="${REPO}">run it on your computer</a>.`);
+    const { web } = await api("/api/status");
+    if (!web) return notice("Map competitors", "Mapping competitors needs Anthropic and Tavily keys. Add them in Settings.");
+    try {
+      const { id, competitors } = await api(`/api/books/${encodeURIComponent(bookId)}/competitors`, { method: "POST" });
+      await loadBooks(id);
+      openCompetitors();
+      notice("Competitor map finished", competitors
+        ? `Found ${competitors} ${competitors === 1 ? "competitor" : "competitors"}. Each bet now shows who else does it.`
+        : "No competitors could be quoted from the search results. Try adding more detail about what the product does.");
+    } catch (err) {
+      notice("The competitor map didn't finish", esc(err.message));
+    }
+  });
 });
 
-$("#check").addEventListener("click", async () => {
-  const { web } = await api("/api/status");
-  if (STATIC) return notice("Check the web", `This online demo is read-only. Its last web check is already shown: open the Now bet to see the flag. To check your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
-  if (!web) return notice("Check the web", "Checking the web needs both ANTHROPIC_API_KEY and TAVILY_API_KEY in .env. Add them, then restart the app.");
-  const btn = $("#check");
-  btn.disabled = true; btn.textContent = "Checking the web…";
-  try {
-    const { id, flags } = await api(`/api/books/${encodeURIComponent($("#books").value)}/check`, { method: "POST" });
-    await loadBooks(id);
-    notice("Web check finished", flags
-      ? `${flags} ${flags === 1 ? "bet" : "bets"} changed. Changed bets are marked in the list.`
-      : "No bets changed. Any new evidence is added under each assumption.");
-  } catch (err) {
-    notice("The web check didn't finish", esc(err.message));
-  } finally {
-    btn.disabled = false; btn.textContent = "Check the web";
-  }
+$("#check").addEventListener("click", () => {
+  const bookId = $("#books").value;
+  runJob($("#check"), "Checking the web…", async () => {
+    if (STATIC) return notice("Check the web", `This online demo is read-only. Its last web check is already shown: open the Now bet to see the flag. To check your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
+    const { web } = await api("/api/status");
+    if (!web) return notice("Check the web", "Checking the web needs Anthropic and Tavily keys. Add them in Settings.");
+    try {
+      const { id, flags } = await api(`/api/books/${encodeURIComponent(bookId)}/check`, { method: "POST" });
+      await loadBooks(id);
+      notice("Web check finished", flags
+        ? `${flags} ${flags === 1 ? "bet" : "bets"} changed. Changed bets are marked in the list.`
+        : "No bets changed. Any new evidence is added under each assumption.");
+    } catch (err) {
+      notice("The web check didn't finish", esc(err.message));
+    }
+  });
 });
 $("#books").addEventListener("change", (e) => openBook(e.target.value));
 
@@ -741,7 +761,7 @@ $("#new").addEventListener("click", async () => {
     ? `This online demo is read-only. To underwrite your own roadmap, <a href="${REPO}">run it on your computer</a>. Your documents stay with you.`
     : live
       ? "Write your roadmap in, or upload the documents behind it. The underwriter builds the book, usually in under a minute."
-      : "Live underwriting needs an Anthropic API key in .env. The demo book works without one.";
+      : "Underwriting needs an Anthropic key. Add it in Settings. The demo book works without one.";
   $("#upload-go").disabled = !live;
   $("#upload-error").textContent = "";
   $("#upload").showModal();
@@ -808,21 +828,19 @@ $("#upload-form").addEventListener("submit", async (e) => {
     if (!files.length) { $("#upload-error").textContent = "Choose at least one file to upload."; return; }
     for (const f of files) body.append("files", f);
   }
-  const go = $("#upload-go");
-  go.disabled = true; go.textContent = "Underwriting…";
   $("#upload-error").textContent = "";
-  try {
-    const { id } = await api("/api/underwrite", { method: "POST", body });
-    $("#upload").close();
-    e.target.reset();
-    $("#items").innerHTML = ""; addItem();
-    $("#mode-write").hidden = false; $("#mode-upload").hidden = true;
-    await loadBooks(id);
-  } catch (err) {
-    $("#upload-error").textContent = err.message;
-  } finally {
-    go.disabled = false; go.textContent = "Underwrite";
-  }
+  await runJob($("#upload-go"), "Underwriting…", async () => {
+    try {
+      const { id } = await api("/api/underwrite", { method: "POST", body });
+      $("#upload").close();
+      e.target.reset();
+      $("#items").innerHTML = ""; addItem();
+      $("#mode-write").hidden = false; $("#mode-upload").hidden = true;
+      await loadBooks(id);
+    } catch (err) {
+      $("#upload-error").textContent = err.message;
+    }
+  });
 });
 
 loadBooks().catch((err) => { $("#file").innerHTML = `<p class="error">${esc(err.message)}</p>`; });
