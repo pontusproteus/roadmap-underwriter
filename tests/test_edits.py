@@ -144,6 +144,7 @@ def test_reassess_keeps_an_edited_assumptions_wording():
 
 
 def test_editing_api(monkeypatch, tmp_path):
+    pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
     import roadmap_underwriter.web.app as web_app
