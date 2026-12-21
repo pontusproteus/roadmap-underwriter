@@ -1,4 +1,4 @@
-"""Web app: browse underwritten books, and underwrite new documents."""
+"""Web app: browse assessed roadmaps, and assess new ones."""
 
 from __future__ import annotations
 
@@ -88,7 +88,10 @@ def index() -> FileResponse:
 
 
 def web_enabled() -> bool:
-    return live_enabled() and bool(os.environ.get("TAVILY_API_KEY"))
+    """Web jobs need the model plus at least one search source (Tavily or Hacker News)."""
+    from roadmap_underwriter.connectors import hacker_news_enabled
+
+    return live_enabled() and (bool(os.environ.get("TAVILY_API_KEY")) or hacker_news_enabled())
 
 
 @app.get("/api/status")
@@ -129,7 +132,7 @@ def underwrite_documents(
     files: list[UploadFile] | None = File(None),
 ) -> dict:
     if not live_enabled():
-        raise HTTPException(400, "Live underwriting needs ANTHROPIC_API_KEY in .env and the [llm] extra installed.")
+        raise HTTPException(400, "Assessing a roadmap needs an Anthropic key. Add it in Settings.")
     from roadmap_underwriter.llm import AnthropicLLM, describe_error
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -191,18 +194,18 @@ def _run_web_job(book_id: str, job, needs_web: bool = True) -> tuple[str, Book, 
 
 def _run_web_job_unlocked(book_id: str, job, needs_web: bool) -> tuple[str, Book, object]:
     """Run a model job (web check, competitor map, summary) on a book and save it."""
-    if needs_web and not web_enabled():
-        raise HTTPException(400, "This needs ANTHROPIC_API_KEY and TAVILY_API_KEY in .env.")
     if not live_enabled():
-        raise HTTPException(400, "This needs ANTHROPIC_API_KEY in .env.")
+        raise HTTPException(400, "This needs an Anthropic key. Add it in Settings.")
+    if needs_web and not web_enabled():
+        raise HTTPException(400, "This needs a search source. Add a Tavily key or turn on Hacker News in Settings.")
     from roadmap_underwriter.llm import AnthropicLLM, describe_error
 
     book = get_book(book_id).model_copy(deep=True)
     try:
         if needs_web:
-            from roadmap_underwriter.connectors.tavily import TavilyConnector
+            from roadmap_underwriter.connectors import combined_search, enabled_sources
 
-            result = job(book, AnthropicLLM(), TavilyConnector().search)
+            result = job(book, AnthropicLLM(), combined_search(enabled_sources()))
         else:
             result = job(book, AnthropicLLM())
     except RuntimeError as exc:  # connector and model errors are already user-readable
@@ -210,11 +213,7 @@ def _run_web_job_unlocked(book_id: str, job, needs_web: bool) -> tuple[str, Book
     except Exception as exc:
         raise HTTPException(502, describe_error(exc)) from exc
 
-    if book_id == "demo":  # never overwrite the demo: save a copy as a new book
-        book_id = f"{_slug(book.project)}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"
-    DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
-    return book_id, book, result
+    return _save_book(book_id, book), book, result
 
 
 @app.post("/api/books/{book_id}/check")
@@ -239,6 +238,59 @@ def summarise_book(book_id: str) -> dict:
 
     new_id, _, _ = _run_web_job(book_id, write_summary, needs_web=False)
     return {"id": new_id}
+
+
+# --- Your own evidence: notes with a trust level ---------------------------------------
+
+
+def _save_book(book_id: str, book: Book) -> str:
+    if book_id == "demo":  # never overwrite the demo: save a copy, named so it's told apart
+        book.project = book.project.replace("(demo)", "").strip() + " (your copy)"
+        book_id = f"{_slug(book.project)}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
+    return book_id
+
+
+def _edit_notes(book_id: str, change) -> dict:
+    from roadmap_underwriter import notes
+
+    with _one_job_per_book(book_id):
+        book = get_book(book_id).model_copy(deep=True)
+        try:
+            change(notes, book)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"id": _save_book(book_id, book)}
+
+
+@app.post("/api/books/{book_id}/notes")
+def add_book_note(
+    book_id: str,
+    assumption_id: str = Body(...),
+    text: str = Body(...),
+    source: str = Body(...),
+    stance: str = Body(...),
+    trust: str = Body(...),
+    on: str | None = Body(None),
+) -> dict:
+    from datetime import date
+
+    try:
+        day = date.fromisoformat(on) if on else None
+    except ValueError as exc:
+        raise HTTPException(400, "Use a date like 2026-12-12.") from exc
+    return _edit_notes(book_id, lambda n, book: n.add_note(book, assumption_id, text, source, stance, trust, day))
+
+
+@app.put("/api/books/{book_id}/notes/{note_id}")
+def set_note_trust(book_id: str, note_id: str, trust: str = Body(..., embed=True)) -> dict:
+    return _edit_notes(book_id, lambda n, book: n.set_trust(book, note_id, trust))
+
+
+@app.delete("/api/books/{book_id}/notes/{note_id}")
+def delete_book_note(book_id: str, note_id: str) -> dict:
+    return _edit_notes(book_id, lambda n, book: n.remove_note(book, note_id))
 
 
 # --- Settings: API keys and connectors -------------------------------------------------

@@ -87,11 +87,12 @@ def test_model_errors_are_explained(monkeypatch, tmp_path):
     assert res.status_code == 502 and "API key" in res.json()["detail"]
 
 
-def test_check_needs_both_keys(monkeypatch):
+def test_check_needs_a_search_source(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    monkeypatch.setenv("ROADMAP_UNDERWRITER_HACKER_NEWS", "off")
     res = client.post("/api/books/demo/check")
-    assert res.status_code == 400 and "TAVILY_API_KEY" in res.json()["detail"]
+    assert res.status_code == 400 and "search source" in res.json()["detail"]
 
 
 def test_checking_the_demo_saves_a_copy(monkeypatch, tmp_path):

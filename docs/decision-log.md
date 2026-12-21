@@ -4,6 +4,24 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 017 — Plain language over the credit analogy
+
+**Date:** 2026-12-20
+**Decision:** The app and README describe what the tool does in product terms: assess a roadmap, check evidence, rate bets. "Underwrite", "the book" and loan comparisons are gone from the interface and the model prompts. The A–E ratings and "not rated" stay, because they're useful on their own terms. The credit inspiration is mentioned once, as where the idea came from. The project and package names are unchanged for now, because renaming would break links and installs.
+**Why:** Feedback from using it: the analogy explained the design but was overplayed. The tool borrows a few concepts from underwriting (explicit assumptions, rating on evidence, re-checking) and doesn't actually underwrite anything.
+
+## 016 — Your own notes count, by the trust you give them
+
+**Date:** 2026-12-20
+**Decision:** Anyone can attach a note from a conversation to an assumption, as supporting it or going against it, with a trust level. Low trust counts as some support but can't make an assumption hold on its own, and takes off 5 points when against. Medium counts as support and takes off 10. High counts like a document or web source: full support, and 20 off. Trust can be changed at any time and the bet is re-scored immediately.
+**Why:** The most useful demand evidence is often anecdotal: sales calls, customer conversations, support chats. Leaving it out made the tool blind to what PMs actually know; treating it like a document would let one enthusiastic call carry a bet. Three explainable levels, set by the person who knows where the note came from, keep it honest without pretending to more precision than exists.
+
+## 015 — Hacker News as a second search source
+
+**Date:** 2026-12-20
+**Decision:** Hacker News (via Algolia's free, keyless search) is searched alongside Tavily for web checks and competitor maps, stories and comments both. It's on by default and can be switched off. Either source alone is enough to run a check, and if one source fails, the job continues with the other.
+**Why:** Demand assumptions were the ones most often left untested. Hacker News comments are people describing problems in their own words, which is better demand evidence than most web pages, and costs nothing.
+
 ## 014 — "Weakly supported" is not "not holding", and a rating needs evidence on half the case
 
 **Date:** 2026-12-20

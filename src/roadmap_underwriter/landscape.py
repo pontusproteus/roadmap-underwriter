@@ -77,7 +77,7 @@ a verbatim quote from a result, its signal_id, and a one-sentence rationale.
 2. positioning: for each bet, "advantage": where the bet might stand out against \
 these competitors, and "exposure": where it doesn't, or where a competitor is \
 ahead. One to three sentences each, citing result ids in square brackets, e.g. \
-[web:1a2b3c4d5e]. If nothing in the results shows an advantage, say that it's unclear."""
+[web:1a2b3c4d5e] or [hn:12345]. If nothing in the results shows an advantage, say that it's unclear."""
 
 _QUOTE = {"signal_id": {"type": "string"}, "quote": {"type": "string"}}
 ANALYSE_SCHEMA = {
@@ -284,7 +284,7 @@ def map_competitors(
                 Positioning(bet_id=raw["bet_id"], advantage=raw.get("advantage", ""), exposure=raw.get("exposure", ""))
             )
             for text in (raw.get("advantage", ""), raw.get("exposure", "")):
-                cited.update(sid for sid in re.findall(r"\[(web:[^\]]+)\]", text) if sid in found)
+                cited.update(sid for sid in re.findall(r"\[([a-z]+:[^\]]+)\]", text) if sid in found)
 
     known = {s.id for s in book.signals}
     book.signals += [found[sid] for sid in found if sid in cited and sid not in known]

@@ -23,9 +23,9 @@ from roadmap_underwriter.models import (
     Stance,
 )
 
-SYSTEM = """You are a product underwriter. You read a company's roadmap and product \
-documents and treat each roadmap item as a bet of team capacity, the way a credit \
-underwriter treats a loan application.
+SYSTEM = """You are an experienced, sceptical head of product reviewing a company's \
+roadmap and product documents. You treat each roadmap item as a bet of team capacity \
+and ask what has to be true for it to pay off.
 
 For each bet you identify the assumptions its case depends on. The most valuable \
 assumptions are the ones the documents take for granted without saying so. Each \
@@ -98,9 +98,12 @@ SCHEMA = {
     "required": ["bets"],
 }
 
-# Scoring rules (see docs/decision-log.md, 005)
+# Scoring rules (see docs/decision-log.md, 005 and 015)
 UNSUPPORTED_CAP = 0.35   # no verified supporting evidence
 CONTRADICTION_PENALTY = 0.2
+# Your own notes, by the trust you give them: (can support lift an assumption on its own?,
+# how much does a note against it take off). High trust counts like a document or web page.
+TRUST = {"low": (False, 0.05), "medium": (True, 0.10), "high": (True, CONTRADICTION_PENALTY)}
 HOLDING_THRESHOLD = 0.4
 RATINGS = [(0.8, "A"), (0.65, "B"), (0.5, "C"), (0.35, "D")]
 NOT_RATED = "NR"  # evidence on fewer than half its assumptions: a credit file too thin to rate
@@ -122,15 +125,19 @@ def score_assumption(a: Assumption) -> None:
     if a.base_confidence is None:  # books saved before base_confidence existed
         a.base_confidence = a.confidence
     conf = a.base_confidence
-    if not any(link.stance == Stance.SUPPORTS for link in verified):
+
+    supports = [link for link in verified if link.stance == Stance.SUPPORTS]
+    against = [link for link in verified if link.stance == Stance.CONTRADICTS]
+    # Low-trust notes count as some support, but can't carry an assumption on their own.
+    if not any(link.trust not in TRUST or TRUST[link.trust][0] for link in supports):
         conf = min(conf, UNSUPPORTED_CAP)
-    if any(link.stance == Stance.CONTRADICTS for link in verified):
-        conf = max(0.05, conf - CONTRADICTION_PENALTY)
+    if against:
+        penalty = max(TRUST[link.trust][1] if link.trust in TRUST else CONTRADICTION_PENALTY for link in against)
+        conf = max(0.05, conf - penalty)
     a.confidence = round(conf, 2)
     a.holding = a.confidence >= HOLDING_THRESHOLD
 
-    supported = any(link.stance == Stance.SUPPORTS for link in verified)
-    contradicted = any(link.stance == Stance.CONTRADICTS for link in verified)
+    supported, contradicted = bool(supports), bool(against)
     if not (supported or contradicted):
         a.status = "untested"
     elif a.holding:
@@ -145,7 +152,7 @@ def score_bet(bet: Bet) -> None:
     """A bet is only as strong as its weakest assumption, tempered by the rest."""
     if not bet.assumptions:
         bet.confidence, bet.risk_rating = 0.0, "E"
-        bet.confidence_note = "No assumptions identified, so the bet cannot be underwritten."
+        bet.confidence_note = "No assumptions identified, so the bet can't be assessed."
         return
     for a in bet.assumptions:
         score_assumption(a)

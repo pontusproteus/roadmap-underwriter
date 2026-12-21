@@ -17,13 +17,13 @@ from roadmap_underwriter.llm import LLM
 from roadmap_underwriter.models import Book, Stance, Summary, SummarySection
 from roadmap_underwriter.underwriter import score_bet
 
-SYSTEM = """You write executive summaries of product roadmap underwriting for a \
+SYSTEM = """You write executive summaries of a roadmap evidence review for a \
 head of product. You lead with the conclusion. You use only the facts in the \
 digest you are given and add nothing from your own knowledge. You keep three \
 things apart: what the evidence shows, what it contradicts, and what nobody has \
 tested yet. You advise; the reader decides. Plain British English, no hype."""
 
-PROMPT = """Underwriting digest:
+PROMPT = """Roadmap review digest:
 
 {digest}
 
@@ -59,7 +59,7 @@ SCHEMA = {
     "required": ["headline", "verdict", "sections", "next_steps", "caveats"],
 }
 
-_REF = re.compile(r"\[((?:bet-\d+)|(?:web|doc):[^\]]+)\]")
+_REF = re.compile(r"\[((?:bet-\d+)|(?:web|doc|hn|note):[^\]]+)\]")
 
 
 def _state(assumption) -> str:
@@ -85,7 +85,10 @@ def digest(book: Book) -> str:
         lines.append(f"- {bet.id} [{bet.horizon.value}] {bet.title}: {label}{'; inferred, not on the roadmap' if bet.inferred else ''}")
         for a in bet.assumptions:
             cites = [link for link in a.links if link.verified and link.stance != Stance.NEUTRAL]
-            ev = "; ".join(f"{link.stance.value} by {link.signal_id}" for link in cites) or "no evidence"
+            ev = "; ".join(
+                f"{link.stance.value} by {link.signal_id}" + (f" (a team note, {link.trust} trust)" if link.trust else "")
+                for link in cites
+            ) or "no evidence"
             lines.append(f"    - {a.type.value}, {_state(a)}{', unstated' if a.unstated else ''}: {a.statement} ({ev})")
 
     latest = [f for f in book.flags if book.last_checked and f.raised_at == book.last_checked]
@@ -105,7 +108,12 @@ def digest(book: Book) -> str:
         for p in book.positioning:
             lines.append(f"- Positioning for {p.bet_id} ({titles.get(p.bet_id, '')}): stands out: {p.advantage} | exposed: {p.exposure}")
 
-    web = [s for s in book.signals if s.source == "web"]
+    notes = [s for s in book.signals if s.source == "note"]
+    if notes:
+        lines.append("\nTeam notes (anecdotal evidence the team added, with the trust they gave it):")
+        lines += [f"- {s.id} from {s.title}: {s.excerpt[:300]}" for s in notes]
+
+    web = [s for s in book.signals if s.source in ("web", "hackernews")]
     if web:
         lines.append("\nWeb sources (id, publisher, title):")
         lines += [f"- {s.id} {urlparse(s.url or '').hostname}: {s.title}" for s in web]

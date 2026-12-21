@@ -85,13 +85,13 @@ def main() -> None:
         print_book(build_demo_book())
 
     elif args.command == "check":
-        from roadmap_underwriter.connectors.tavily import TavilyConnector
+        from roadmap_underwriter.connectors import combined_search, enabled_sources
         from roadmap_underwriter.llm import AnthropicLLM, describe_error
         from roadmap_underwriter.monitor import check_web
 
         book = Book.model_validate_json(read_text(args.file))
         try:
-            flags = check_web(book, AnthropicLLM(), TavilyConnector().search)
+            flags = check_web(book, AnthropicLLM(), combined_search(enabled_sources()))
         except RuntimeError as exc:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
@@ -106,13 +106,13 @@ def main() -> None:
         print(f"Saved to {args.file}")
 
     elif args.command == "competitors":
-        from roadmap_underwriter.connectors.tavily import TavilyConnector
+        from roadmap_underwriter.connectors import combined_search, enabled_sources
         from roadmap_underwriter.landscape import map_competitors
         from roadmap_underwriter.llm import AnthropicLLM, describe_error
 
         book = Book.model_validate_json(read_text(args.file))
         try:
-            competitors = map_competitors(book, AnthropicLLM(), TavilyConnector().search)
+            competitors = map_competitors(book, AnthropicLLM(), combined_search(enabled_sources()))
         except RuntimeError as exc:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:

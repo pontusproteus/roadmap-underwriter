@@ -22,7 +22,7 @@ Search = Callable[[str, int], list[Signal]]
 CHECKABLE = {AssumptionType.DEMAND, AssumptionType.COMPETITIVE, AssumptionType.STRATEGIC}
 RATING_ORDER = "ABCDE"
 
-QUERY_SYSTEM = """You are a product underwriter monitoring roadmap bets. For each \
+QUERY_SYSTEM = """You are an experienced head of product re-checking a roadmap's bets. For each \
 assumption, write web search queries that would find evidence for or against it: \
 competitor launches, market data, customer sentiment, regulation. Queries are short \
 and specific, and name the market and geography where relevant. Don't search for \

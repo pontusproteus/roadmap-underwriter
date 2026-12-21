@@ -19,6 +19,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-old-key-1234567890")
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     monkeypatch.delenv("ROADMAP_UNDERWRITER_MODEL", raising=False)
+    monkeypatch.delenv("ROADMAP_UNDERWRITER_HACKER_NEWS", raising=False)
     return path
 
 
@@ -46,7 +47,11 @@ def test_save_and_remove_keep_other_lines(env):
 
     assert client.delete("/api/settings/TAVILY_API_KEY").status_code == 200
     assert "TAVILY_API_KEY" not in env.read_text(encoding="utf-8")
+    assert client.get("/api/status").json()["web"] is True  # Hacker News is still on, and needs no key
+    client.put("/api/settings/ROADMAP_UNDERWRITER_HACKER_NEWS", json={"value": "Off"})
     assert client.get("/api/status").json()["web"] is False
+    assert "ROADMAP_UNDERWRITER_HACKER_NEWS=off" in env.read_text(encoding="utf-8")
+    assert client.put("/api/settings/ROADMAP_UNDERWRITER_HACKER_NEWS", json={"value": "maybe"}).status_code == 400
 
 
 @pytest.mark.parametrize("value", ["", "two words", "a\nINJECTED=1", 'quote"d', "x" * 501])

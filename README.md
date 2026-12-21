@@ -1,89 +1,65 @@
 # Roadmap Underwriter
 
-**Underwrite your roadmap bets, then monitor them like a loan book.**
+**See what each roadmap bet depends on, how well the evidence supports it, and when that changes.**
 
 **[Try the demo →](https://pontusproteus.github.io/roadmap-underwriter/)** No install or sign-up needed.
 
-Every product tool now links roadmap items to evidence *at the moment they're created*. Then nobody checks again. Three months later the competitor has shipped it, the epic is 3× over estimate, and the demand signal has gone quiet — but the item is still sitting in "Next" with the same confidence it had in planning.
+Product tools link roadmap items to evidence when they're created, and then nobody checks again. Three months later a competitor has shipped the same thing, the epic is three times over estimate, and the demand signal has gone quiet, but the item still sits in "Next" with the confidence it had at planning.
 
-Roadmap Underwriter treats each roadmap item the way a lender treats a loan:
+Roadmap Underwriter reads your roadmap and the documents behind it, and for each bet:
 
-1. **Underwrite** — an agent builds the case for each bet: the evidence, the *assumptions it depends on*, a risk rating and a confidence score.
-2. **Monitor** — agents keep watching your sources (Jira, GitHub, the web) and re-test those assumptions continuously.
-3. **Flag** — when the case weakens, the item is flagged *with the reasons and the evidence*, before your next planning cycle rather than after it.
+1. **States its assumptions:** what has to be true for it to pay off, including the ones nobody wrote down.
+2. **Checks the evidence:** every claim is quoted from a source (your documents, the web, Hacker News, or notes from your own conversations) and checked against it.
+3. **Rates it:** A to E, by fixed rules you can read, or *not rated* when there isn't enough evidence yet.
+4. **Re-checks it:** new evidence and competitor moves can change a rating, and the bet is flagged with the reason.
 
-> Built by a product leader who shipped agentic AI credit underwriting into production — applying the same discipline to product bets.
-
----
+The idea comes from credit underwriting, where I shipped AI underwriting into production: make the assumptions explicit, rate on evidence, and keep re-checking. Here that discipline is applied to roadmap bets.
 
 ## The problem
 
 | What tools do today | What actually goes wrong |
 |---|---|
-| Attach feedback/evidence when an idea is created | Evidence goes stale; nobody re-checks it |
-| Score items once (RICE, ICE, etc.) | Scores are frozen at planning time |
-| Sync delivery status from Jira | Delivery *risk* to the original business case is invisible |
-| Generate roadmaps with AI | Assumptions behind each item are implicit and never stated |
+| Attach feedback or evidence when an idea is created | Evidence goes stale and nobody re-checks it |
+| Score items once (RICE, ICE and so on) | Scores are frozen at planning time |
+| Sync delivery status from Jira | Risk to the original business case is invisible |
+| Generate roadmaps with AI | The assumptions behind each item are never stated |
 
 The hidden failure isn't a lack of evidence. It's **unstated assumptions that quietly stop being true.**
 
 ## Who it's for
 
-- **Heads of Product / CPOs** who need to defend a roadmap to leadership and want to know which bets are weakening *before* the quarterly review.
+- **Heads of product** who need to defend a roadmap and want to know which bets are weakening before the quarterly review.
 - **PMs** inheriting a roadmap who need to see what it was actually betting on.
-- **Small product teams** without a research ops function.
+- **Small product teams** without a research function.
 
 ## How it works
 
 ```
- Existing artefacts            Connectors (MCP)
- (roadmap, PRDs, notes)        Jira · GitHub · Tavily (web) · ...
-        │                              │
-        ▼                              ▼
- ┌──────────────┐   assumptions   ┌──────────────┐
- │  Underwriter │ ──────────────► │   Monitor    │  re-tests assumptions
- │  agent       │                 │   agents     │  on a schedule
- └──────────────┘                 └──────────────┘
-        │                                │
-        ▼                                ▼
-   The Book: every roadmap bet with its case, assumptions,
-   risk rating, confidence, and a full evidence trail
-        │
-        ▼
-   Flags: "case weakened / strengthened" + why + sources
+ Your roadmap and documents          Evidence sources
+ (written in, or uploaded)           Web (Tavily), Hacker News, your own notes
+            |                                   |
+            v                                   v
+   Bets and their assumptions  <---  quotes checked against each source
+            |
+            v
+   Rating per bet (A-E, or not rated), by fixed rules
+            |
+            v
+   Competitor map, flags when a bet changes, executive summary
 ```
 
-### Core concepts
+### Terms used in the app
 
-- **Bet** — a roadmap item, treated as an investment of team capacity.
-- **Case** — the argument for the bet, built from cited evidence.
-- **Assumption** — an explicit, testable statement the case depends on (e.g. *"No major competitor offers X"*, *"Effort ≈ 6 weeks"*, *"Demand from SMB segment is growing"*). Each has a type (demand, competitive, effort, strategic) and a monitor.
-- **Signal** — a piece of evidence from a source, linked to the assumptions it supports or contradicts.
-- **Confidence** — recalculated as signals arrive; changes are always explained.
-- **The Book** — the whole roadmap viewed as a portfolio of bets, with exposure and risk.
+- **Bet:** a roadmap item, treated as an investment of team time.
+- **Assumption:** a testable statement the bet depends on, typed as demand, competitive, effort or strategic. Each is holding, weakly supported, not holding, or untested.
+- **Evidence:** a quoted passage from a document, web page, Hacker News thread or your own note, linked to the assumption it supports or goes against. Notes carry a trust level you choose.
+- **Rating:** A to E from the evidence, or NR (not rated) until at least half a bet's assumptions have been tested.
 
-## v1 scope
+## What it does today, and what's next
 
-See [`docs/v1-scope.md`](docs/v1-scope.md). In short:
+**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; notes with trust levels; executive summaries; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
 
-- ✅ Ingest an existing roadmap + PRDs (Markdown/PDF) and extract bets and their implicit assumptions
-- ✅ Three connectors via MCP: **Jira**, **GitHub Issues**, **Tavily** (competitor/market signals)
-- ✅ Underwriting report per bet, with citations
-- ✅ Scheduled monitoring and "case weakened" flags
-- ✅ Seeded demo product so anyone can try it without accounts
-- ❌ Not in v1: feedback portals, voting, Gantt charts, database connectors, multi-tenant auth
-
-## Quality: evals, not vibes
-
-An underwriter that hallucinates evidence is worse than none. The repo includes an eval suite (`evals/`) that checks:
-
-- **Citation faithfulness** — every claim in a case links to a real signal that supports it
-- **Assumption extraction** — recall against hand-labelled PRDs
-- **Flag precision** — on the seeded demo timeline, does it flag the bets that *should* weaken, and only those?
-
-## Status
-
-🚧 Early development — see the [decision log](docs/decision-log.md) and the project's own roadmap, which (eventually) is underwritten by the tool itself.
+**Not yet:** scheduled re-checks (checks run when you ask); Jira and GitHub connectors; importing a roadmap from the tools where it already lives; and an evaluation suite measuring citation accuracy and assumption extraction against labelled examples. [`docs/v1-scope.md`](docs/v1-scope.md) has the full scope.
 
 ## See it
 
@@ -93,7 +69,7 @@ In the demo, the *Now* bet rates **E**: the PRD's own risks section contradicts 
 
 Then a web check finds that a competitor has just shipped the same feature. The "no competitor will launch first" assumption stops holding, and the bet is flagged with the page that caused it. (The demo product, its competitor and their web pages are fictional.)
 
-A competitor map then finds who else does what each bet plans. Every competitor is quoted from a page it was found on, and each bet shows where it might stand out and where it doesn't.
+A competitor map then shows who else does what each bet plans. Every competitor is quoted from a page it was found on, and each bet shows where it might stand out and where it doesn't.
 
 ![The competitor map](docs/img/competitors.png)
 
@@ -105,13 +81,13 @@ Every number comes from a rule in [`underwriter.py`](src/roadmap_underwriter/und
 
 ## Run it yourself
 
-It runs on your own computer. Your documents are sent only to the model provider (Anthropic) when you underwrite them, and the results are saved in a local `books/` folder.
+It runs on your own computer. Your documents are sent only to the model provider (Anthropic) when you assess them, and the results are saved in a local `books/` folder.
 
 ### 1. What you need
 
 - **Python 3.11 or later.** Check with `python3 --version` (on Windows, `python --version`). If it's missing, install it from [python.org](https://www.python.org/downloads/).
 - **Git**, to download the code. Or use **Code → Download ZIP** on this page and unzip it.
-- **An Anthropic API key**, but only to underwrite your own documents. The demo works without one. Create a key at [console.anthropic.com](https://console.anthropic.com/). Underwriting a typical roadmap and a few PRDs costs a few pence.
+- **An Anthropic API key**, but only to assess your own roadmap. The demo works without one. Create a key at [console.anthropic.com](https://console.anthropic.com/). Underwriting a typical roadmap and a few PRDs costs a few pence.
 
 ### 2. Install
 
@@ -145,7 +121,7 @@ The `.venv` step keeps the app's packages separate from the rest of your compute
 roadmap-underwriter serve
 ```
 
-Then go to **http://127.0.0.1:8000** in your browser. The Ledgerly demo book always opens first; your own books are in the **Book** menu. Stop the app with `Ctrl+C`.
+Then go to **http://127.0.0.1:8000** in your browser. The Ledgerly demo always opens first; your own roadmaps are in the **Roadmap** menu. Stop the app with `Ctrl+C`.
 
 ### 4. Add your keys
 
@@ -155,25 +131,41 @@ Keys take effect straight away, with no restart. They're saved in the `.env` fil
 
 ![Settings](docs/img/settings.png)
 
-### 5. Underwrite your own roadmap
+### 5. Assess your own roadmap
 
-1. Select **Underwrite a roadmap**. Then either:
-   - **Write it here:** describe the product and add each roadmap item with Now, Next or Later and what you know about it: customer evidence, estimates, risks, competitors. The more you write, the more the underwriter has to cite.
+1. Select **New roadmap**. Then either:
+   - **Write it here:** describe the product and add each roadmap item with Now, Next or Later and what you know about it: customer evidence, estimates, risks, competitors. The more you write, the more evidence there is to cite.
    - **Upload documents:** Markdown (`.md`), plain text (`.txt`) or PDF. A roadmap plus the PRDs or briefs behind its main items works best. Headings help, because each section becomes a citable source.
 
 Most runs take under a minute.
 
 ### 6. Check the web
 
-With a Tavily key added in **Settings**, open a book and select **Check the web**.
+With a Tavily key added in **Settings**, open a roadmap and select **Check the web**.
 
-The underwriter writes searches for each demand, competitive and strategic assumption, reads the results, and adds any it can quote as evidence. Bets are re-scored with the same rules. If a bet's rating changes or an assumption stops (or starts) holding, the bet is flagged with the reason and the page behind it. Checking the demo saves a copy, so the demo itself never changes.
+The model writes searches for each demand, competitive and strategic assumption, reads the results, and adds any it can quote as evidence. Bets are re-scored with the same rules. If a bet's rating changes or an assumption stops (or starts) holding, the bet is flagged with the reason and the page behind it. Checking the demo saves a copy, so the demo itself never changes.
 
 A check makes a few Tavily searches per assumption and two model calls.
 
+### Hacker News
+
+Hacker News search is on by default and needs no key. The web check and competitor map search it alongside Tavily, so you can run both with Hacker News alone if you don't have a Tavily key. Comments are included, because that's often where people describe a problem in their own words. Turn it off in **Settings**.
+
+### Add evidence from your own conversations
+
+Open an assumption and select **Add evidence from a conversation**. Write what was said, where it came from (for example, "Customer calls, December") and when. Say whether it supports the assumption or goes against it, and how much you trust it:
+
+| Trust | Use it for | What it does |
+|---|---|---|
+| **Low** | One person, or second-hand | Counts as some support, but can't make an assumption hold on its own. Against an assumption: takes off 5 points. |
+| **Medium** | First-hand, from a few people | Counts as support. Against: takes off 10 points. |
+| **High** | Consistent across many conversations, or backed by data | Counts like a document or web page. Against: takes off 20 points. |
+
+You can change a note's trust or remove it at any time, and the bet is re-scored immediately. Notes appear in the executive summary as team notes, with their trust level.
+
 ### 7. Map competitors
 
-Open a book and select **Map competitors** (it uses the same two keys). The underwriter searches for products that do what your product and each bet do, then:
+Open a roadmap and select **Map competitors** (it needs the Anthropic key and a search source). It searches for products that do what your product and each bet do, then:
 
 - lists each competitor with a quote from a page showing what it does (any it can't quote is dropped)
 - marks which bets each one overlaps with, as **direct** or **partial**
@@ -187,25 +179,25 @@ Select **Competitors** in the list to see the whole map. Mapping again replaces 
 
 Each assumption is **holding**, **weakly supported** (real support, not enough to hold), **not holding** (the evidence goes against it) or **untested**. A bet is rated A–E only once at least half its assumptions have been tested; until then it shows **NR** (not rated), rather than a low rating. Mapping competitors and checking the web are the quickest ways to give them evidence.
 
-Your books appear in the **Book** menu and are saved as JSON in `books/`. Delete a file there to remove it.
+Your roadmaps appear in the **Roadmap** menu and are saved as JSON in `books/`. Delete a file there to remove it.
 
 ### 8. Executive summary
 
-Select **Executive summary** at the top of the list, then **Write summary**. It needs only the Anthropic key. The model writes a one-page read of the whole book: the headline conclusion, where it stands out, where it's exposed, what's untested, next steps that would produce evidence, and the limits of the analysis.
+Select **Executive summary** at the top of the list, then **Write summary**. It needs only the Anthropic key. The model writes a one-page read of the whole roadmap: the headline conclusion, where it stands out, where it's exposed, what's untested, next steps that would produce evidence, and the limits of the analysis.
 
-It writes only from the book, adding nothing of its own, and any reference to a bet or source that isn't in the book is removed. The numbers at the top (bets by rating, untested assumptions, flags, competitors) are counted from the book, not written by the model. If you check the web or map competitors afterwards, the summary is marked out of date.
+It writes only from the roadmap's assessment, adding nothing of its own, and any reference to a bet or source that isn't there is removed. The numbers at the top (bets by rating, untested assumptions, flags, competitors) are counted, not written by the model. If you check the web or map competitors afterwards, the summary is marked out of date.
 
 ### Command line
 
 The same features work without the browser:
 
 ```bash
-roadmap-underwriter demo                                       # print the demo book
-roadmap-underwriter underwrite ./my-docs --project "My product" # underwrite a folder
-roadmap-underwriter check book.json                            # check a saved book against the web
-roadmap-underwriter competitors book.json                      # map a saved book's competitors
+roadmap-underwriter demo                                       # print the demo roadmap
+roadmap-underwriter underwrite ./my-docs --project "My product" # assess a folder of documents
+roadmap-underwriter check book.json                            # check a saved roadmap against the web
+roadmap-underwriter competitors book.json                      # map a saved roadmap's competitors
 roadmap-underwriter summary book.json                          # write an executive summary
-roadmap-underwriter show book.json                             # print a saved book
+roadmap-underwriter show book.json                             # print a saved roadmap
 ```
 
 ### If something goes wrong
@@ -214,7 +206,7 @@ roadmap-underwriter show book.json                             # print a saved b
 |---|---|
 | `command not found: roadmap-underwriter`, or on Windows `'roadmap-underwriter' is not recognized` | The virtual environment isn't active. It only lasts for one terminal window, so run `source .venv/bin/activate` (Windows: `.venv\Scripts\Activate.ps1`) in each new window. You'll see `(.venv)` in the prompt. |
 | Windows: `running scripts is disabled on this system` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again. |
-| **Underwrite** is greyed out | The app has no Anthropic key. Add one in **Settings**. If you edited `.env` by hand, check it's named `.env` (Windows can hide a `.txt` ending) and in the folder you ran `serve` from, then restart. |
+| **Assess roadmap** is greyed out | The app has no Anthropic key. Add one in **Settings**. If you edited `.env` by hand, check it's named `.env` (Windows can hide a `.txt` ending) and in the folder you ran `serve` from, then restart. |
 | Settings says a key is "from your system environment" | It's set outside the app, which takes priority over `.env`. Change or remove it in your system settings. |
 | `Roadmap Underwriter only accepts requests to this computer` | The app only answers at `127.0.0.1` or `localhost`. To open it from another device, add that host name to `ROADMAP_UNDERWRITER_ALLOWED_HOSTS` in `.env` and start it with `--host 0.0.0.0`. Anyone who can reach it can then use your keys. |
 | `pip` fails on an old Python | Install Python 3.11 or later and recreate `.venv`. |

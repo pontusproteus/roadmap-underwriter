@@ -17,22 +17,29 @@ SETTINGS: dict[str, dict] = {
     "ANTHROPIC_API_KEY": {"label": "Anthropic API key", "secret": True, "prefix": "sk-ant-"},
     "TAVILY_API_KEY": {"label": "Tavily API key", "secret": True, "prefix": "tvly-"},
     "ROADMAP_UNDERWRITER_MODEL": {"label": "Model", "secret": False, "default": DEFAULT_MODEL},
+    "ROADMAP_UNDERWRITER_HACKER_NEWS": {"label": "Hacker News search", "secret": False, "default": "on", "choices": ["on", "off"]},
 }
 
 CONNECTORS = [
     {
         "id": "anthropic",
         "name": "Anthropic",
-        "purpose": "Reads your documents, underwrites bets, writes summaries.",
+        "purpose": "Reads your roadmap, assesses each bet and writes summaries.",
         "settings": ["ANTHROPIC_API_KEY", "ROADMAP_UNDERWRITER_MODEL"],
         "get_key": "https://console.anthropic.com/settings/keys",
     },
     {
         "id": "tavily",
         "name": "Tavily",
-        "purpose": "Web search, for checking the web and mapping competitors.",
+        "purpose": "Web search, for checking evidence and mapping competitors.",
         "settings": ["TAVILY_API_KEY"],
         "get_key": "https://app.tavily.com",
+    },
+    {
+        "id": "hackernews",
+        "name": "Hacker News",
+        "purpose": "Searches stories and comments, used alongside Tavily. Free, no key needed.",
+        "settings": ["ROADMAP_UNDERWRITER_HACKER_NEWS"],
     },
     {"id": "jira", "name": "Jira", "purpose": "Epics, estimates and status as evidence.", "planned": True},
     {"id": "github", "name": "GitHub", "purpose": "Issues and pull requests as evidence.", "planned": True},
@@ -80,6 +87,11 @@ def validate(key: str, value: str) -> str:
     value = value.strip()
     if not value:
         raise ValueError("Enter a value, or use Remove.")
+    choices = SETTINGS[key].get("choices")
+    if choices and value.lower() not in choices:
+        raise ValueError(f"Choose one of: {', '.join(choices)}.")
+    if choices:
+        return value.lower()
     if len(value) > 500 or re.search(r"[\s\"'#]", value) or any(ord(ch) < 32 for ch in value):
         raise ValueError("That doesn't look right: it should be a single value with no spaces or quotes.")
     return value
@@ -122,5 +134,7 @@ def status() -> dict:
             item["looks_right"] = not prefix or value.startswith(prefix)
         if "default" in meta:
             item["default"] = meta["default"]
+        if "choices" in meta:
+            item["choices"] = meta["choices"]
         settings.append(item)
     return {"env_file": str(env_path().resolve()), "settings": settings, "connectors": CONNECTORS}
