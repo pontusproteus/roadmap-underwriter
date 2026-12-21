@@ -4,6 +4,17 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 019 — Weigh evidence by how direct it is; keep bet identity through re-assessment
+
+**Date:** 2026-12-21
+**Decision:**
+- Every piece of evidence is marked **direct** (about this market, kind of product or exact claim) or **indirect** (general advice, opinion, another industry, a vendor's marketing). Indirect evidence counts like a low-trust note: some support, never enough on its own, and only 5 points off when against.
+- The team's own answers and context count as medium trust, and the model is told to cite them only for facts about the team and product, never as evidence of what customers or the market want.
+- Each web check re-judges earlier web evidence for the assumptions it searches, so old evidence meets current rules and stale evidence drops out. Assumptions it doesn't search keep their evidence.
+- Re-assessment matches each revised bet to an existing one by its id, then by the bets its kept assumptions came from, then by title.
+
+**Why:** Found by re-assessing this project's own roadmap. Generic blog advice ("the biggest mistake startups make is building on one provider") was weighted the same as a competitor shipping the exact feature, which pushed every bet to E. The author's own answer was cited as evidence that other PMs want the tool. And the model returned new bet ids while keeping assumption ids, which detached every competitor link, positioning and flag from the bets.
+
 ## 018 — The first reading isn't final: questions, corrections and re-assessment
 
 **Date:** 2026-12-20

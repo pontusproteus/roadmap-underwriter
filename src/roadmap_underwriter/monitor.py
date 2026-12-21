@@ -14,11 +14,12 @@ from datetime import datetime, timezone
 
 from roadmap_underwriter.llm import LLM
 from roadmap_underwriter.models import AssumptionType, Book, Flag, Signal, SignalLink, Stance
-from roadmap_underwriter.underwriter import score_bet, verify_quote
+from roadmap_underwriter.underwriter import STRENGTH_RULE, _strength, score_bet, verify_quote
 
 Search = Callable[[str, int], list[Signal]]
 
 # Effort assumptions depend on the team, not the outside world.
+WEB_SOURCES = ("web", "hackernews")
 CHECKABLE = {AssumptionType.DEMAND, AssumptionType.COMPETITIVE, AssumptionType.STRATEGIC}
 RATING_ORDER = "ABCDE"
 
@@ -68,7 +69,9 @@ Assumptions, with the results found for each:
 
 For each result that bears on its assumption, give: assumption_id, signal_id, a quote \
 of at most 30 words copied character-for-character from that result, the stance \
-(supports, contradicts or neutral), and a one-sentence rationale."""
+(supports, contradicts or neutral), the strength, and a one-sentence rationale.
+
+{strength_rule}"""
 
 ASSESS_SCHEMA = {
     "type": "object",
@@ -82,9 +85,10 @@ ASSESS_SCHEMA = {
                     "signal_id": {"type": "string"},
                     "quote": {"type": "string"},
                     "stance": {"type": "string", "enum": [s.value for s in Stance]},
+                    "strength": {"type": "string", "enum": ["direct", "indirect"]},
                     "rationale": {"type": "string"},
                 },
-                "required": ["assumption_id", "signal_id", "quote", "stance", "rationale"],
+                "required": ["assumption_id", "signal_id", "quote", "stance", "strength", "rationale"],
             },
         }
     },
@@ -132,6 +136,20 @@ def check_web(
                 if signal.id not in ids:
                     ids.append(signal.id)
 
+    # Re-judge earlier web evidence too, so it's held to the current rules and evidence
+    # that no longer bears on the assumption drops out.
+    # Only for assumptions searched in this check: one the model skipped keeps its evidence.
+    searched = {item.get("assumption_id") for item in plan.get("searches", []) if item.get("queries")}
+    previous: dict[str, list[SignalLink]] = {}
+    for a_id, (_, assumption) in targets.items():
+        if a_id not in searched:
+            continue
+        old = [l for l in assumption.links if known.get(l.signal_id) and known[l.signal_id].source in WEB_SOURCES]
+        if old:
+            previous[a_id] = old
+            ids = found.setdefault(a_id, [])
+            ids += [l.signal_id for l in old if l.signal_id not in ids]
+
     if not found:
         return []
 
@@ -144,10 +162,15 @@ def check_web(
         f"- {a_id}: {targets[a_id][1].statement} (results: {', '.join(ids)})" for a_id, ids in found.items()
     )
     assessment = llm.complete_json(
-        ASSESS_SYSTEM, ASSESS_PROMPT.format(sources=sources, assumptions=per_assumption), ASSESS_SCHEMA
+        ASSESS_SYSTEM,
+        ASSESS_PROMPT.format(sources=sources, assumptions=per_assumption, strength_rule=STRENGTH_RULE),
+        ASSESS_SCHEMA,
     )
 
     before = {bet.id: (bet.risk_rating, {a.id: a.holding for a in bet.assumptions}) for bet in book.bets}
+    for a_id, old in previous.items():  # replaced by this check's judgement of them
+        assumption = targets[a_id][1]
+        assumption.links = [l for l in assumption.links if l not in old]
     added: dict[str, list[SignalLink]] = {}
     for raw in assessment.get("links", []):
         a_id, sid = raw.get("assumption_id"), raw.get("signal_id")
@@ -160,6 +183,7 @@ def check_web(
             signal_id=sid,
             quote=raw["quote"],
             stance=Stance(raw["stance"].lower()),
+            strength=_strength(raw.get("strength")),
             rationale=raw["rationale"],
             verified=verify_quote(raw["quote"], known[sid]),
         )

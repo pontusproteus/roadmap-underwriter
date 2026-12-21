@@ -93,3 +93,33 @@ def test_tavily_needs_a_key(monkeypatch):
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="Tavily key"):
         TavilyConnector()
+
+
+def test_a_check_rejudges_earlier_web_evidence():
+    book = build_demo_book()  # includes an earlier web check: a competitor launch against bet-1's competitive assumption
+    a_id = competitive_id(book)
+    assumption = next(a for b in book.bets for a in b.assumptions if a.id == a_id)
+    old = [l for l in assumption.links if l.signal_id.startswith("web:")]
+    assert len(old) == 1 and old[0].strength is None
+
+    # Nothing new is found, but the model now judges the old page as indirect.
+    plan = {"searches": [{"assumption_id": a_id, "queries": ["q"]}]}
+    rejudged = {"links": [{"assumption_id": a_id, "signal_id": old[0].signal_id, "quote": old[0].quote,
+                           "stance": "contradicts", "strength": "indirect", "rationale": "r"}]}
+    check_web(book, RecordedLLM(plan, rejudged), fake_search({}), now=NOW)
+    web = [l for l in assumption.links if l.signal_id.startswith("web:")]
+    assert len(web) == 1 and web[0].strength == "indirect"  # replaced, not duplicated
+
+    # And if the model no longer thinks it bears on the assumption, it drops out.
+    check_web(book, RecordedLLM(plan, {"links": []}), fake_search({}), now=NOW)
+    assert not [l for l in assumption.links if l.signal_id.startswith("web:")]
+    assert any(l.signal_id.startswith("doc:") for l in assumption.links)  # document evidence untouched
+
+
+def test_assumptions_not_searched_keep_their_evidence():
+    book = build_demo_book()
+    a_id = competitive_id(book)
+    assumption = next(a for b in book.bets for a in b.assumptions if a.id == a_id)
+    before = list(assumption.links)
+    check_web(book, RecordedLLM({"searches": []}, {"links": []}), fake_search({}), now=NOW)
+    assert assumption.links == before

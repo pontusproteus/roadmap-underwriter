@@ -14,18 +14,18 @@ ones. Answers and context ("clar:" sources) take precedence over the documents.
 from __future__ import annotations
 
 import copy
+import re
 from datetime import datetime, timezone
 
 from roadmap_underwriter.llm import LLM
 from roadmap_underwriter.models import Bet, Book, Horizon
 from roadmap_underwriter.underwriter import (
-    PROMPT,
     SCHEMA,
     SYSTEM,
     build_assumption,
     build_questions,
+    format_prompt,
     score_bet,
-    sources_block,
 )
 
 CARRIED = ("note", "web", "hackernews")  # evidence the model didn't produce from the documents
@@ -61,6 +61,10 @@ def _current(book: Book) -> str:
     return "\n".join(lines) or "(no bets)"
 
 
+def _norm(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(title).lower()).strip()
+
+
 def _schema_with_ids() -> dict:
     schema = copy.deepcopy(SCHEMA)
     bet = schema["properties"]["bets"]["items"]
@@ -76,7 +80,7 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
     """Revise `book` in place. Returns it."""
     sources = [s for s in book.signals if s.source in ("document", "clarification")]
     by_id = {s.id: s for s in book.signals}
-    prompt = PROMPT.format(sources=sources_block(sources)) + REVISE.format(current=_current(book))
+    prompt = format_prompt(sources) + REVISE.format(current=_current(book))
     result = llm.complete_json(SYSTEM, prompt, _schema_with_ids())
 
     old_bets = {b.id: b for b in book.bets}
@@ -91,10 +95,28 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
             n += 1
         return f"bet-{n}"
 
+    owner = {a.id: b.id for b in book.bets for a in b.assumptions}
+
+    def match_old_bet(raw: dict) -> Bet | None:
+        """Which existing bet is this? The model's id, else the bet most of its kept
+        assumptions came from, else a bet with the same title. Losing a bet's id would
+        detach its competitor links, positioning and flags."""
+        candidates = [old_bets.get(str(raw.get("id", "")).strip())]
+        votes: dict[str, int] = {}
+        for ra in raw.get("assumptions", []):
+            bet_of = owner.get(str(ra.get("id", "")).strip())
+            if bet_of:
+                votes[bet_of] = votes.get(bet_of, 0) + 1
+        if votes:
+            candidates.append(old_bets[max(votes, key=votes.get)])
+        title = _norm(raw.get("title", ""))
+        candidates.append(next((b for b in book.bets if _norm(b.title) == title), None))
+        return next((c for c in candidates if c and c.id not in used_bets), None)
+
     bets: list[Bet] = []
     for raw in result.get("bets", []):
-        old = old_bets.get(raw.get("id", ""))
-        bet_id = old.id if old and old.id not in used_bets else new_bet_id()
+        old = match_old_bet(raw)
+        bet_id = old.id if old else new_bet_id()
         used_bets.add(bet_id)
         bet = Bet(
             id=bet_id,

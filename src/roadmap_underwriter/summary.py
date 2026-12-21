@@ -86,7 +86,10 @@ def digest(book: Book) -> str:
         for a in bet.assumptions:
             cites = [link for link in a.links if link.verified and link.stance != Stance.NEUTRAL]
             ev = "; ".join(
-                f"{link.stance.value} by {link.signal_id}" + (f" (a team note, {link.trust} trust)" if link.trust else "")
+                f"{link.stance.value} by {link.signal_id}"
+                + (f" (a team note, {link.trust} trust)" if link.trust else "")
+                + (" (the team's own answer)" if link.signal_id.startswith("clar:") else "")
+                + (" (indirect: general advice or opinion)" if link.strength == "indirect" else "")
                 for link in cites
             ) or "no evidence"
             lines.append(f"    - {a.type.value}, {_state(a)}{', unstated' if a.unstated else ''}: {a.statement} ({ev})")

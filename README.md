@@ -174,7 +174,11 @@ Open an assumption and select **Add evidence from a conversation**. Write what w
 | **Medium** | First-hand, from a few people | Counts as support. Against: takes off 10 points. |
 | **High** | Consistent across many conversations, or backed by data | Counts like a document or web page. Against: takes off 20 points. |
 
-You can change a note's trust or remove it at any time, and the bet is re-scored immediately. Notes appear in the executive summary as team notes, with their trust level.
+You can change a note's trust or remove it at any time, and the bet is re-scored immediately.
+
+The same weighting applies to other evidence. Evidence the model marks as **indirect** (general advice, opinion, another market, or a vendor's claim about itself) counts like a low-trust note, and is labelled in the app. **Your own answers and context** count as medium trust, and only for facts about you and your product, never as proof that customers want something. Documents and direct web evidence count in full.
+
+Each **Check the web** also re-judges the earlier web and Hacker News evidence for the assumptions it searches, so old evidence is held to the current rules, and evidence that no longer bears on an assumption drops out. Notes appear in the executive summary as team notes, with their trust level.
 
 ### 7. Map competitors
 

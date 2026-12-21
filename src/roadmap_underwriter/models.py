@@ -47,6 +47,7 @@ class SignalLink(BaseModel):
     quote: str = ""              # verbatim text from the signal backing this link
     verified: bool = False       # True only if the quote was found in the signal
     trust: str | None = None     # for your own notes: "low", "medium" or "high"; None for documents and the web
+    strength: str | None = None  # "direct" (about this market or product) or "indirect" (general advice, opinion, elsewhere)
 
 
 class Assumption(BaseModel):

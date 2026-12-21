@@ -702,7 +702,7 @@ function renderEvidence(l) {
     <div class="ev ${esc(l.stance)}">
       <blockquote>${esc(l.quote)}</blockquote>
       <p class="why">${esc(l.rationale)}</p>
-      <p class="meta"><span>${STANCE[l.stance]}</span>${where}</p>
+      <p class="meta"><span>${STANCE[l.stance]}</span>${l.strength === "indirect" ? `<span class="tag" title="General advice, opinion, another market or a vendor's own claim. Counts for less: it can't make an assumption hold on its own.">Indirect evidence</span>` : ""}${s?.source === "clarification" ? `<span class="tag" title="Your own answer or context. Counts as medium trust.">Your answer</span>` : ""}${where}</p>
     </div>`;
 }
 

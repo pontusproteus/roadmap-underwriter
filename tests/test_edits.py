@@ -174,3 +174,21 @@ def test_editing_api(monkeypatch, tmp_path):
 
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     assert client.post(f"/api/books/{book_id}/reassess").status_code == 400
+
+
+def test_reassess_keeps_bet_ids_even_when_the_model_loses_them():
+    """Seen in real use: the model returned new bet ids but kept assumption ids,
+    which detached competitor links, positioning and flags."""
+    book = demo()
+    overlaps_before = sum(len(c.overlaps) for c in book.competitors)
+    response = revised()
+    response["bets"][0]["id"] = ""            # lost, but its assumptions are bet-1's
+    response["bets"][1]["id"] = "bet-77"      # unknown, but its assumption is bet-2's
+    response["bets"].append({"id": "", "title": "Multi-currency invoicing", "horizon": "later", "inferred": False,
+                             "case": "c", "assumptions": []})  # matched by title
+    reassess(book, RecordedLLM(response), now=NOW)
+
+    assert [b.id for b in book.bets] == ["bet-1", "bet-2", "bet-4", "bet-3"]
+    assert sum(len(c.overlaps) for c in book.competitors) == overlaps_before
+    assert {p.bet_id for p in book.positioning} == {"bet-1", "bet-2", "bet-3"}
+    assert any(f.bet_id == "bet-1" for f in book.flags)

@@ -59,6 +59,10 @@ must be copied character-for-character from the section with that id, at most 30
 words. Don't cite a passage that only restates the assumption or the plan itself; \
 that is not evidence. If nothing in the documents bears on it, give an empty list.
 
+{strength_rule}
+
+{context_rule}
+
 Also give questions: up to five things you were unsure about or had to guess while \
 reading, that the team could answer and that would change this assessment. For \
 example what a term means, who the customer is, whether an item is committed, or \
@@ -73,10 +77,22 @@ _LINK = {
         "signal_id": {"type": "string"},
         "quote": {"type": "string"},
         "stance": {"type": "string", "enum": [s.value for s in Stance]},
+        "strength": {"type": "string", "enum": ["direct", "indirect"]},
         "rationale": {"type": "string"},
     },
-    "required": ["signal_id", "quote", "stance", "rationale"],
+    "required": ["signal_id", "quote", "stance", "strength", "rationale"],
 }
+
+STRENGTH_RULE = """For each piece of evidence, "strength" is "direct" when it is specifically \
+about this market, this kind of product or this exact claim (a competitor shipping \
+the feature, data from these customers, a measured result), and "indirect" when it \
+is general advice, opinion, a trend in another industry or a vendor's marketing \
+claim. Leave out evidence that has no real bearing on the assumption."""
+
+CONTEXT_RULE = """The team's own answers and context ("clar:" sections) tell you what \
+the team intends and knows about its own product. Cite them as evidence only for \
+facts about the team and the product, never as evidence that customers, other \
+people or the market want or will do something."""
 
 SCHEMA = {
     "type": "object",
@@ -144,6 +160,22 @@ def verify_quote(quote: str, signal: Signal | None) -> bool:
     return bool(signal) and bool(quote.strip()) and _norm(quote) in _norm(signal.excerpt)
 
 
+def effective_trust(link: SignalLink) -> str:
+    """How much a piece of evidence counts (see TRUST and decision 019).
+
+    Your notes: the trust you gave them. Your own answers and context: medium, since
+    they're the team's word. Indirect evidence (general advice, opinion, other
+    markets): low. Everything else, direct documents and web evidence: high.
+    """
+    if link.trust in TRUST:
+        return link.trust
+    if link.signal_id.startswith("clar:"):
+        return "medium"
+    if link.strength == "indirect":
+        return "low"
+    return "high"
+
+
 def score_assumption(a: Assumption) -> None:
     if a.statement.strip().lower().startswith("unstated"):  # older books kept this as a text prefix
         a.unstated, a.statement = True, _clean_statement(a.statement)
@@ -154,11 +186,11 @@ def score_assumption(a: Assumption) -> None:
 
     supports = [link for link in verified if link.stance == Stance.SUPPORTS]
     against = [link for link in verified if link.stance == Stance.CONTRADICTS]
-    # Low-trust notes count as some support, but can't carry an assumption on their own.
-    if not any(link.trust not in TRUST or TRUST[link.trust][0] for link in supports):
+    # Low-trust evidence counts as some support, but can't carry an assumption on its own.
+    if not any(TRUST[effective_trust(link)][0] for link in supports):
         conf = min(conf, UNSUPPORTED_CAP)
     if against:
-        penalty = max(TRUST[link.trust][1] if link.trust in TRUST else CONTRADICTION_PENALTY for link in against)
+        penalty = max(TRUST[effective_trust(link)][1] for link in against)
         conf = max(0.05, conf - penalty)
     a.confidence = round(conf, 2)
     a.holding = a.confidence >= HOLDING_THRESHOLD
@@ -207,12 +239,22 @@ def _clean_statement(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+def format_prompt(signals: list[Signal]) -> str:
+    return PROMPT.format(sources=sources_block(signals), strength_rule=STRENGTH_RULE, context_rule=CONTEXT_RULE)
+
+
+def _strength(value) -> str | None:
+    value = str(value or "").lower()
+    return value if value in ("direct", "indirect") else None
+
+
 def build_links(raw_evidence: list[dict], by_id: dict[str, Signal]) -> list[SignalLink]:
     return [
         SignalLink(
             signal_id=e["signal_id"],
             quote=e["quote"],
             stance=Stance(e["stance"].lower()),
+            strength=_strength(e.get("strength")),
             rationale=e["rationale"],
             verified=verify_quote(e["quote"], by_id.get(e["signal_id"])),
         )
@@ -251,7 +293,7 @@ def sources_block(signals: list[Signal]) -> str:
 
 def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project") -> Book:
     by_id = {s.id: s for s in signals}
-    result = llm.complete_json(SYSTEM, PROMPT.format(sources=sources_block(signals)), SCHEMA)
+    result = llm.complete_json(SYSTEM, format_prompt(signals), SCHEMA)
 
     bets: list[Bet] = []
     for i, raw in enumerate(result.get("bets", []), start=1):

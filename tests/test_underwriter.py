@@ -230,3 +230,18 @@ def test_bets_need_evidence_on_half_their_assumptions_to_be_rated():
     assert thin.risk_rating == "NR" and "only 1 of its 5 assumptions has been tested" in thin.confidence_note
     assert thin.assumptions[0].unstated and thin.assumptions[0].statement == "X"
     assert bet(3, 5).risk_rating != "NR" and bet(2, 4).risk_rating != "NR"
+
+
+@pytest.mark.parametrize("signal_id, strength, stance, confidence, status", [
+    ("web:1", "direct", "supports", 0.7, "holding"),
+    ("web:1", "indirect", "supports", 0.35, "weak"),        # general advice can't carry an assumption
+    ("web:1", None, "contradicts", 0.15, "contradicted"),   # older evidence without a strength counts as direct
+    ("web:1", "indirect", "contradicts", 0.30, "contradicted"),  # capped at 0.35, then only -0.05
+    ("clar:1", None, "supports", 0.7, "holding"),           # your own answers count as medium
+    ("clar:1", None, "contradicts", 0.25, "contradicted"),  # capped, then -0.10
+])
+def test_evidence_strength_and_your_context(signal_id, strength, stance, confidence, status):
+    link = SignalLink(signal_id=signal_id, stance=Stance(stance), rationale="r", quote="q", verified=True, strength=strength)
+    a = Assumption(id="a", statement="x", type=AssumptionType.DEMAND, confidence=0.7, base_confidence=0.7, links=[link])
+    score_assumption(a)
+    assert (a.confidence, a.status) == (confidence, status)
