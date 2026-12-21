@@ -91,5 +91,5 @@ def test_tavily_errors_are_readable(status, message):
 
 def test_tavily_needs_a_key(monkeypatch):
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
-    with pytest.raises(RuntimeError, match="TAVILY_API_KEY"):
+    with pytest.raises(RuntimeError, match="Tavily key"):
         TavilyConnector()

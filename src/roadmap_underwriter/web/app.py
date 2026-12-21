@@ -293,6 +293,91 @@ def delete_book_note(book_id: str, note_id: str) -> dict:
     return _edit_notes(book_id, lambda n, book: n.remove_note(book, note_id))
 
 
+# --- Editing: bets, assumptions, context and documents --------------------------------
+
+
+def _change_book(book_id: str, change) -> dict:
+    """Apply a quick, model-free change under the same per-roadmap lock as jobs."""
+    with _one_job_per_book(book_id):
+        book = get_book(book_id).model_copy(deep=True)
+        try:
+            extra = change(book) or {}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"id": _save_book(book_id, book), **extra}
+
+
+@app.patch("/api/books/{book_id}/bets/{bet_id}")
+def patch_bet(book_id: str, bet_id: str, title: str | None = Body(None), horizon: str | None = Body(None)) -> dict:
+    from roadmap_underwriter import edits
+
+    return _change_book(book_id, lambda b: edits.edit_bet(b, bet_id, title, horizon))
+
+
+@app.delete("/api/books/{book_id}/bets/{bet_id}")
+def delete_bet(book_id: str, bet_id: str) -> dict:
+    from roadmap_underwriter import edits
+
+    return _change_book(book_id, lambda b: edits.remove_bet(b, bet_id))
+
+
+@app.post("/api/books/{book_id}/bets/{bet_id}/assumptions")
+def post_assumption(book_id: str, bet_id: str, statement: str = Body(...), type: str = Body(...)) -> dict:
+    from roadmap_underwriter import edits
+
+    return _change_book(book_id, lambda b: {"assumption_id": edits.add_assumption(b, bet_id, statement, type).id})
+
+
+@app.patch("/api/books/{book_id}/assumptions/{assumption_id}")
+def patch_assumption(book_id: str, assumption_id: str, statement: str | None = Body(None), type: str | None = Body(None)) -> dict:
+    from roadmap_underwriter import edits
+
+    return _change_book(book_id, lambda b: edits.edit_assumption(b, assumption_id, statement, type))
+
+
+@app.delete("/api/books/{book_id}/assumptions/{assumption_id}")
+def delete_assumption(book_id: str, assumption_id: str) -> dict:
+    from roadmap_underwriter import edits
+
+    return _change_book(book_id, lambda b: edits.remove_assumption(b, assumption_id))
+
+
+@app.post("/api/books/{book_id}/context")
+def post_context(book_id: str, text: str = Body(...), question_id: str | None = Body(None)) -> dict:
+    from roadmap_underwriter import edits
+
+    return _change_book(book_id, lambda b: {"context_id": edits.add_context(b, text, question_id).id})
+
+
+@app.delete("/api/books/{book_id}/context/{context_id}")
+def delete_context(book_id: str, context_id: str) -> dict:
+    from roadmap_underwriter import edits
+
+    return _change_book(book_id, lambda b: edits.remove_context(b, context_id))
+
+
+@app.get("/api/books/{book_id}/documents")
+def get_documents(book_id: str) -> list[dict]:
+    from roadmap_underwriter import edits
+
+    return edits.documents(get_book(book_id))
+
+
+@app.put("/api/books/{book_id}/documents/{name}")
+def put_document(book_id: str, name: str, text: str = Body(..., embed=True)) -> dict:
+    from roadmap_underwriter import edits
+
+    return _change_book(book_id, lambda b: {"quotes_lost": edits.edit_document(b, name, text)})
+
+
+@app.post("/api/books/{book_id}/reassess")
+def reassess_book(book_id: str) -> dict:
+    from roadmap_underwriter.reassess import reassess
+
+    new_id, book, _ = _run_web_job(book_id, reassess, needs_web=False)
+    return {"id": new_id, "questions": sum(1 for q in book.questions if not q.answer_id)}
+
+
 # --- Settings: API keys and connectors -------------------------------------------------
 
 

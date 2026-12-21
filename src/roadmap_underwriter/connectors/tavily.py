@@ -51,7 +51,7 @@ class TavilyConnector:
     def __init__(self, api_key: str | None = None, client: httpx.Client | None = None) -> None:
         self.api_key = api_key or os.environ.get("TAVILY_API_KEY")
         if not self.api_key:
-            raise RuntimeError("Set TAVILY_API_KEY in .env to check the web.")
+            raise RuntimeError("Add a Tavily key in Settings to search the web.")
         self.client = client or httpx.Client(timeout=30)
 
     def search(self, query: str, max_results: int = 4) -> list[Signal]:
@@ -64,7 +64,7 @@ class TavilyConnector:
         except httpx.HTTPError as exc:
             raise RuntimeError("Couldn't reach Tavily. Check your internet connection and try again.") from exc
         if response.status_code == 401:
-            raise RuntimeError("Tavily rejected the API key. Check TAVILY_API_KEY in .env, then restart the app.")
+            raise RuntimeError("Tavily rejected the API key. Check it in Settings.")
         if response.status_code in (429, 432, 433):
             raise RuntimeError("Tavily's usage limit was reached. Check your plan at tavily.com, or try again later.")
         if response.status_code >= 400:

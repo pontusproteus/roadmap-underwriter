@@ -186,5 +186,22 @@
       ],
       "inferred": false
     }
+  ],
+  "questions": [
+    {
+      "bet": 1,
+      "question": "Is Pay by bank committed for this quarter, or is it still the leading option?",
+      "why": "The roadmap lists it under Now, but the PRD's risks are unresolved. I treated it as committed, which makes the payer-trust risk more urgent."
+    },
+    {
+      "bet": 0,
+      "question": "Who pays your customers' invoices: individuals, or other businesses with a finance team?",
+      "why": "I assumed mostly other businesses. That affects whether payers will trust an open-banking screen and whether reminders reach the right person."
+    },
+    {
+      "bet": 3,
+      "question": "How many customers have asked for multi-currency invoicing, and over what period?",
+      "why": "'Several customers' was the only evidence, so I treated demand as anecdotal."
+    }
   ]
 }

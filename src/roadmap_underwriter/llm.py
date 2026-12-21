@@ -20,13 +20,13 @@ def describe_error(exc: Exception) -> str:
         return str(exc)
     name = type(exc).__name__
     if "Authentication" in name or "PermissionDenied" in name:
-        return "Anthropic rejected the API key. Check ANTHROPIC_API_KEY in .env, then restart the app."
+        return "Anthropic rejected the API key. Check it in Settings."
     if "RateLimit" in name:
         return "Anthropic's rate limit was reached. Wait a minute and try again."
     if "Connection" in name or "Timeout" in name:
         return "Couldn't reach Anthropic. Check your internet connection and try again."
     if "NotFound" in name:
-        return "The model name wasn't recognised. Set ROADMAP_UNDERWRITER_MODEL in .env to a current Claude model."
+        return "The model name wasn't recognised. Set a current Claude model in Settings, or reset it to the default."
     return f"The model call failed: {exc}"
 
 

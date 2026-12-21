@@ -57,7 +57,7 @@ The hidden failure isn't a lack of evidence. It's **unstated assumptions that qu
 
 ## What it does today, and what's next
 
-**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; notes with trust levels; executive summaries; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
+**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); questions from the model, your answers and corrections, and re-assessment; editing bets and assumptions; quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; notes with trust levels; executive summaries; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
 
 **Not yet:** scheduled re-checks (checks run when you ask); Jira and GitHub connectors; importing a roadmap from the tools where it already lives; and an evaluation suite measuring citation accuracy and assumption extraction against labelled examples. [`docs/v1-scope.md`](docs/v1-scope.md) has the full scope.
 
@@ -146,6 +146,19 @@ With a Tavily key added in **Settings**, open a roadmap and select **Check the w
 The model writes searches for each demand, competitive and strategic assumption, reads the results, and adds any it can quote as evidence. Bets are re-scored with the same rules. If a bet's rating changes or an assumption stops (or starts) holding, the bet is flagged with the reason and the page behind it. Checking the demo saves a copy, so the demo itself never changes.
 
 A check makes a few Tavily searches per assumption and two model calls.
+
+### Correct what the model got wrong
+
+The first assessment is only as good as the model's reading of your roadmap, so you can correct it:
+
+- **Answer its questions.** Each assessment lists what the model was unsure about or had to guess, such as what a term means or whether an item is committed. Open questions show on the bet they're about, and all of them are under **Questions and context**.
+- **Add context or corrections** in your own words, for example "by 'agents' we mean scheduled checks".
+- **Edit the original text** you wrote or uploaded. Quotes are re-checked against the new text, and any that can no longer be found stop counting as evidence.
+- **Edit bets and assumptions directly:** rename a bet or change when it's planned, reword or retype an assumption, add one the model missed, or remove anything that's wrong. Your edits are labelled and kept.
+
+Answers and context become sources the model can cite, and they take priority over the original documents. Select **Re-assess roadmap** to apply them. It revises the current assessment rather than starting again, so bets and assumptions keep their identity: your notes, web evidence, competitor links and edits all carry across.
+
+![Questions and context](docs/img/context.png)
 
 ### Hacker News
 

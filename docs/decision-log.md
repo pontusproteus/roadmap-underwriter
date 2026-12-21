@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 018 — The first reading isn't final: questions, corrections and re-assessment
+
+**Date:** 2026-12-20
+**Decision:** Every assessment includes the model's questions about what it was unsure of. You can answer them, add context or corrections, edit the original text, and edit or add bets and assumptions directly. Answers and context are stored as sources the model can cite ("clar:") and take precedence over the original documents. Re-assessment revises the existing assessment instead of starting again: the model sees current bets and assumptions with their ids and keeps the id of anything it keeps. Your notes, web and Hacker News evidence, competitor links and flags stay attached, and anything you edited keeps your wording.
+**Why:** The tool assumed its first input would be complete and read perfectly. In practice, roadmaps use team shorthand, leave out context everyone in the room knows, and contain mistakes. Without a way to correct the reading, the only fix was starting over and losing the evidence trail. Asking questions also makes the model's guesses visible instead of silently baked into the ratings.
+
 ## 017 — Plain language over the credit analogy
 
 **Date:** 2026-12-20

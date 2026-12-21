@@ -9,6 +9,8 @@ and risk ratings come from explicit rules, so every score can be explained.
 from __future__ import annotations
 
 import re
+import uuid
+from datetime import datetime, timezone
 from statistics import mean
 
 from roadmap_underwriter.llm import LLM
@@ -18,6 +20,7 @@ from roadmap_underwriter.models import (
     Bet,
     Book,
     Horizon,
+    Question,
     Signal,
     SignalLink,
     Stance,
@@ -37,6 +40,9 @@ PROMPT = """Below are sections of the documents, each with an id.
 
 {sources}
 
+Sections with ids starting "clar:" are the team's own answers and clarifications. \
+Where they conflict with the original documents, they take precedence.
+
 Identify every roadmap item (bet). Prefer items the documents list as roadmap items. You may also propose items that a vision or goal statement clearly implies, but set "inferred" to true for those, and false for items the documents list. For each bet:
 - title, and horizon (now / next / later; use "later" if unclear or inferred)
 - case: 2-4 sentences making the argument for the bet as the documents make it, \
@@ -51,7 +57,15 @@ Asserted with no supporting data: at most 0.35.
 - for each assumption, evidence: passages that support or contradict it. "quote" \
 must be copied character-for-character from the section with that id, at most 30 \
 words. Don't cite a passage that only restates the assumption or the plan itself; \
-that is not evidence. If nothing in the documents bears on it, give an empty list."""
+that is not evidence. If nothing in the documents bears on it, give an empty list.
+
+Also give questions: up to five things you were unsure about or had to guess while \
+reading, that the team could answer and that would change this assessment. For \
+example what a term means, who the customer is, whether an item is committed, or \
+what was meant by a vague claim. For each: "bet", the number of the bet it's about \
+in your list (1 for the first), or 0 for the product as a whole; the question, \
+plainly; and "why": what you assumed instead and why the answer matters. Don't ask \
+about anything already answered in a "clar:" section."""
 
 _LINK = {
     "type": "object",
@@ -93,9 +107,21 @@ SCHEMA = {
                 },
                 "required": ["title", "horizon", "inferred", "case", "assumptions"],
             },
-        }
+        },
+        "questions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "bet": {"type": "integer"},
+                    "question": {"type": "string"},
+                    "why": {"type": "string"},
+                },
+                "required": ["bet", "question", "why"],
+            },
+        },
     },
-    "required": ["bets"],
+    "required": ["bets", "questions"],
 }
 
 # Scoring rules (see docs/decision-log.md, 005 and 015)
@@ -181,49 +207,75 @@ def _clean_statement(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+def build_links(raw_evidence: list[dict], by_id: dict[str, Signal]) -> list[SignalLink]:
+    return [
+        SignalLink(
+            signal_id=e["signal_id"],
+            quote=e["quote"],
+            stance=Stance(e["stance"].lower()),
+            rationale=e["rationale"],
+            verified=verify_quote(e["quote"], by_id.get(e["signal_id"])),
+        )
+        for e in raw_evidence
+    ]
+
+
+def build_assumption(ra: dict, assumption_id: str, by_id: dict[str, Signal]) -> Assumption:
+    confidence = max(0.0, min(1.0, float(ra["confidence"])))
+    return Assumption(
+        id=assumption_id,
+        statement=_clean_statement(ra["statement"]),
+        unstated=bool(ra.get("unstated")) or ra["statement"].strip().lower().startswith("unstated"),
+        type=AssumptionType(ra["type"].lower()),
+        confidence=confidence,
+        base_confidence=confidence,
+        links=build_links(ra.get("evidence", []), by_id),
+    )
+
+
+def build_questions(raw: list[dict], bets: list[Bet]) -> list[Question]:
+    questions = []
+    for q in raw[:5]:
+        text = str(q.get("question", "")).strip()
+        if not text:
+            continue
+        n = q.get("bet") or 0
+        bet_id = bets[n - 1].id if isinstance(n, int) and 1 <= n <= len(bets) else None
+        questions.append(Question(id=f"q-{uuid.uuid4().hex[:8]}", bet_id=bet_id, question=text, why=str(q.get("why", "")).strip()))
+    return questions
+
+
+def sources_block(signals: list[Signal]) -> str:
+    return "\n\n".join(f'<source id="{s.id}" title="{s.title}">\n{s.excerpt}\n</source>' for s in signals)
+
+
 def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project") -> Book:
     by_id = {s.id: s for s in signals}
-    sources = "\n\n".join(f'<source id="{s.id}" title="{s.title}">\n{s.excerpt}\n</source>' for s in signals)
-    result = llm.complete_json(SYSTEM, PROMPT.format(sources=sources), SCHEMA)
+    result = llm.complete_json(SYSTEM, PROMPT.format(sources=sources_block(signals)), SCHEMA)
 
     bets: list[Bet] = []
     for i, raw in enumerate(result.get("bets", []), start=1):
         bet_id = f"bet-{i}"
-        assumptions = []
-        for j, ra in enumerate(raw.get("assumptions", []), start=1):
-            links = [
-                SignalLink(
-                    signal_id=e["signal_id"],
-                    quote=e["quote"],
-                    stance=Stance(e["stance"].lower()),
-                    rationale=e["rationale"],
-                    verified=verify_quote(e["quote"], by_id.get(e["signal_id"])),
-                )
-                for e in ra.get("evidence", [])
-            ]
-            assumptions.append(
-                Assumption(
-                    id=f"{bet_id}-a{j}",
-                    statement=_clean_statement(ra["statement"]),
-                    unstated=bool(ra.get("unstated")) or ra["statement"].strip().lower().startswith("unstated"),
-                    type=AssumptionType(ra["type"].lower()),
-                    confidence=max(0.0, min(1.0, float(ra["confidence"]))),
-                    base_confidence=max(0.0, min(1.0, float(ra["confidence"]))),
-                    links=links,
-                )
-            )
         bet = Bet(
             id=bet_id,
             title=raw["title"],
             horizon=Horizon(str(raw.get("horizon") or "later").lower()),
             inferred=bool(raw.get("inferred")),
             case=raw.get("case", ""),
-            assumptions=assumptions,
+            assumptions=[
+                build_assumption(ra, f"{bet_id}-a{j}", by_id) for j, ra in enumerate(raw.get("assumptions", []), start=1)
+            ],
         )
         score_bet(bet)
         bets.append(bet)
 
-    return Book(project=project, bets=bets, signals=signals)
+    return Book(
+        project=project,
+        bets=bets,
+        signals=signals,
+        questions=build_questions(result.get("questions", []), bets),
+        assessed_at=datetime.now(timezone.utc),
+    )
 
 
 def citation_report(book: Book) -> tuple[int, int]:

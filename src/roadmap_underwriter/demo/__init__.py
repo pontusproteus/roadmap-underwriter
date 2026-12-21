@@ -38,6 +38,9 @@ class RecordedLLM:
 
 def build_demo_book(with_web_check: bool = True) -> Book:
     book = underwrite(ingest([DOCS]), RecordedLLM(json.loads(EXTRACTION.read_text(encoding="utf-8"))), project="Ledgerly (demo)")
+    book.assessed_at = CHECKED_AT
+    for i, q in enumerate(book.questions, start=1):  # stable ids, so the static demo doesn't change on every build
+        q.id = f"q-demo{i}"
     if not with_web_check:
         return book
 

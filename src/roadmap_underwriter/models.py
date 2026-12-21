@@ -60,6 +60,7 @@ class Assumption(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0, default=0.5)
     base_confidence: float | None = None  # the model's judgement, before scoring rules
     unstated: bool = False                # relied on by the documents but never said
+    edited: bool = False                  # changed or added by you; re-assessment keeps your wording
     links: list[SignalLink] = []
 
 
@@ -73,6 +74,7 @@ class Bet(BaseModel):
     assumptions: list[Assumption] = []
     risk_rating: str | None = None   # "A".."E", or "NR" when nothing tests it yet
     inferred: bool = False           # proposed from a vision or goal, not listed on the roadmap
+    edited: bool = False             # title or horizon changed by you; re-assessment keeps them
     confidence: float = Field(ge=0.0, le=1.0, default=0.5)
     confidence_note: str = ""        # plain-English explanation of the score
 
@@ -119,6 +121,16 @@ class Positioning(BaseModel):
     exposure: str
 
 
+class Question(BaseModel):
+    """Something the model was unsure about when reading the roadmap, for the team to answer."""
+
+    id: str
+    bet_id: str | None = None    # None when it's about the product as a whole
+    question: str
+    why: str                     # what the model had to guess, and why the answer matters
+    answer_id: str | None = None # the clarification signal holding the answer
+
+
 class SummarySection(BaseModel):
     title: str
     body: str
@@ -147,3 +159,6 @@ class Book(BaseModel):
     positioning: list[Positioning] = []
     competitors_mapped: datetime | None = None
     summary: Summary | None = None
+    questions: list[Question] = []
+    assessed_at: datetime | None = None
+    needs_reassessment: bool = False      # context or sources changed since the last assessment
