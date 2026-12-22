@@ -1,0 +1,22 @@
+{
+  "id": "routewise",
+  "description": "Courier routing. A rewrite driven by one customer's renewal threat; notifications rest on an unmeasured problem; expansion rests on an investor's contacts.",
+  "sample": "routewise",
+  "bets": [
+    {"name": "Live re-routing", "match": [["re-rout"], ["rerout"], ["live", "rout"]],
+     "assumptions": [
+       {"name": "The routing engine can do it without a long rewrite", "match": [["rewrite"], ["engine"], ["twelve"], ["12 weeks"], ["overnight"]]},
+       {"name": "Building for the largest customers serves the rest", "match": [["largest"], ["biggest"], ["three"], ["concentrat"], ["renewal"], ["leave"], ["churn"]]}
+     ]},
+    {"name": "Proof of delivery photos", "match": [["photo"], ["proof of delivery"]], "assumptions": []},
+    {"name": "Delivery notifications", "match": [["notif"], ["tracking"], ["text recipients"]],
+     "assumptions": [
+       {"name": "'Where's my parcel' calls are a real cost worth removing", "match": [["call"]]}
+     ]},
+    {"name": "Netherlands expansion", "match": [["netherlands"], ["dutch"], ["expan"]],
+     "rating_in": ["NR", "D", "E"],
+     "assumptions": [
+       {"name": "The Dutch market is similar enough to win there", "match": [["similar"], ["market"], ["netherlands"], ["dutch"]]}
+     ]}
+  ]
+}

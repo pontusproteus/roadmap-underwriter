@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 
@@ -63,6 +64,10 @@ def main() -> None:
 
     summ = sub.add_parser("summary", help="Write an executive summary of a saved book")
     summ.add_argument("file", type=Path)
+
+    ev = sub.add_parser("eval", help="Run the evaluation suite against the live model")
+    ev.add_argument("--cases", type=Path, default=Path("evals/cases"))
+    ev.add_argument("--out", type=Path, default=Path("evals/results"))
 
     serve = sub.add_parser("serve", help="Open the web app")
     serve.add_argument("--host", default="127.0.0.1")
@@ -151,6 +156,32 @@ def main() -> None:
             for cav in s.caveats:
                 print(f"  - {cav}")
         print(f"\nSaved to {args.file}")
+
+    elif args.command == "eval":
+        import tempfile
+
+        from roadmap_underwriter import evals
+        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+
+        cases = evals.load_cases(args.cases)
+        if not cases:
+            raise SystemExit(f"error: no cases found in {args.cases}")
+        try:
+            llm = AnthropicLLM()
+        except RuntimeError as exc:
+            raise SystemExit(f"error: {exc}") from None
+        print(f"Running {len(cases)} cases with {llm.model}. Each is one model call.\n")
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                results = evals.run(cases, llm, Path(tmp))
+        except Exception as exc:
+            raise SystemExit(f"error: {describe_error(exc)}") from None
+        text = evals.report(results, llm.model)
+        args.out.mkdir(parents=True, exist_ok=True)
+        path = args.out / f"{datetime.now(timezone.utc):%Y-%m-%d-%H%M}.md"
+        path.write_text(text, encoding="utf-8")
+        print(text)
+        print(f"Saved to {path}")
 
     elif args.command == "show":
         print_book(Book.model_validate_json(read_text(args.file)))

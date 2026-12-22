@@ -1,0 +1,22 @@
+{
+  "id": "fieldnote",
+  "description": "B2B research repository. A competitor already shipped the headline AI feature; onboarding rests on a correlation; the self-serve plan has no evidence.",
+  "sample": "fieldnote",
+  "bets": [
+    {"name": "AI theme summaries", "match": [["summar"]],
+     "assumptions": [
+       {"name": "Differentiation is gone: a competitor already ships summaries", "match": [["competitor"], ["differentiat"], ["catch"], ["parity"]]},
+       {"name": "Summaries will be accurate enough to trust", "match": [["accura"], ["quality"], ["trust"], ["hallucin"], ["citation"]]}
+     ]},
+    {"name": "Onboarding checklist", "match": [["onboard"], ["checklist"]],
+     "assumptions": [
+       {"name": "Tagging early causes renewal, rather than just correlating with it", "match": [["caus"], ["correlat"], ["tag", "renew"], ["tag", "retain"], ["tag", "retention"]]}
+     ]},
+    {"name": "Jira and Linear integration", "match": [["jira"], ["linear"], ["integration"]], "assumptions": []},
+    {"name": "Self-serve plan", "match": [["self-serve"], ["self serve"], ["small team"], ["card"]],
+     "rating_in": ["NR", "D", "E"],
+     "assumptions": [
+       {"name": "Small teams want it in meaningful numbers", "match": [["small team"], ["segment"], ["demand"], ["underserved"]]}
+     ]}
+  ]
+}

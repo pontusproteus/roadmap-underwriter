@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 020 — Measure it against roadmaps with known answers
+
+**Date:** 2026-12-21
+**Decision:** An evaluation suite runs the real assessment on labelled roadmaps (the three samples, the demo product, and a roadmap with no evidence) and reports citation faithfulness, bet recall, assumption recall, rating sanity and unstated coverage. Labels are matched by keyword, deliberately: it's transparent and cheap, and every miss is listed so paraphrases can be told apart from real gaps. There's no model-graded judging.
+**Why:** Outside feedback summed the project up as "good enough to take seriously, not yet good enough to trust", and named the missing evaluation suite as the reason. The v1 scope had a 95% citation target that nothing measured. Using a model to grade a model would add cost and its own errors; keyword labels are cruder but can be checked by eye.
+
 ## 019 — Weigh evidence by how direct it is; keep bet identity through re-assessment
 
 **Date:** 2026-12-21

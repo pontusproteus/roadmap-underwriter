@@ -41,4 +41,4 @@ A PM can load an existing roadmap, see every item underwritten with explicit ass
 3. **Connectors** — ✅ Tavily (web). Next: Jira, GitHub
 4. **Monitor + flag** — ✅ on-demand web check with explained flags. Next: scheduled re-checks
 5. ✅ **Web UI** — The Book and bet detail views (brought forward: a clickable demo matters more than connectors for early feedback)
-6. **Evals + public demo** — eval suite, hosted demo, walkthrough video
+6. **Evals + public demo** — ✅ eval suite (`roadmap-underwriter eval`), ✅ hosted demo. Next: first published eval results, walkthrough video

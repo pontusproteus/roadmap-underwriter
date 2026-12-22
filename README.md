@@ -59,7 +59,9 @@ The hidden failure isn't a lack of evidence. It's **unstated assumptions that qu
 
 **Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); questions from the model, your answers and corrections, and re-assessment; editing bets and assumptions; quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; notes with trust levels; executive summaries; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
 
-**Not yet:** scheduled re-checks (checks run when you ask); Jira and GitHub connectors; importing a roadmap from the tools where it already lives; and an evaluation suite measuring citation accuracy and assumption extraction against labelled examples. [`docs/v1-scope.md`](docs/v1-scope.md) has the full scope.
+**Not yet:** scheduled re-checks (checks run when you ask); Jira and GitHub connectors; and importing a roadmap from the tools where it already lives.
+
+**Measuring it:** an [evaluation suite](evals/README.md) runs the assessment on five labelled roadmaps and reports citation faithfulness (target 95%), bet and assumption recall, and rating sanity. Run it with `roadmap-underwriter eval`. [`docs/v1-scope.md`](docs/v1-scope.md) has the full scope.
 
 ## See it
 
@@ -231,6 +233,7 @@ roadmap-underwriter underwrite ./my-docs --project "My product" # assess a folde
 roadmap-underwriter check book.json                            # check a saved roadmap against the web
 roadmap-underwriter competitors book.json                      # map a saved roadmap's competitors
 roadmap-underwriter summary book.json                          # write an executive summary
+roadmap-underwriter eval                                       # run the evaluation suite
 roadmap-underwriter show book.json                             # print a saved roadmap
 ```
 

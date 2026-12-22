@@ -1,0 +1,21 @@
+{
+  "id": "pebble",
+  "description": "Consumer habit app. Social features are meant to fix week-one drop-off; the AI coach rests on eight users.",
+  "sample": "pebble",
+  "bets": [
+    {"name": "Social accountability", "match": [["social"], ["friend"], ["accountab"]],
+     "assumptions": [
+       {"name": "Friends and nudges will improve retention", "match": [["retention"], ["retain"], ["stick"], ["drop"], ["stop"]]},
+       {"name": "Users will invite friends at all", "match": [["invite"], ["share", "friend"], ["willing"]]}
+     ]},
+    {"name": "Annual plan", "match": [["annual"], ["yearly"]],
+     "assumptions": [
+       {"name": "Users will pay a year upfront", "match": [["annual"], ["upfront"], ["year"]]}
+     ]},
+    {"name": "AI habit coach", "match": [["coach"]],
+     "assumptions": [
+       {"name": "The eight-user prototype result holds at scale", "match": [["eight"], ["8 "], ["small sample"], ["prototype"], ["weekly"]]}
+     ]},
+    {"name": "Apple Watch app", "match": [["watch"]], "assumptions": []}
+  ]
+}

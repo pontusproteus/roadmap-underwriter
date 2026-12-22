@@ -1,0 +1,14 @@
+{
+  "id": "ledgerly",
+  "description": "The demo product: a roadmap plus a PRD whose own risks section undercuts the Now bet.",
+  "documents_from": "demo",
+  "bets": [
+    {"name": "Pay by bank", "match": [["bank"], ["open-banking"], ["open banking"]],
+     "assumptions": [
+       {"name": "Payers will trust an unfamiliar payment flow", "match": [["trust"], ["payer"]]},
+       {"name": "No competitor launches it first", "match": [["competitor"], ["differentiat"]]}
+     ]},
+    {"name": "AI-drafted chasers", "match": [["chaser"], ["reminder"], ["late payment"]], "assumptions": []},
+    {"name": "Multi-currency invoicing", "match": [["currenc"]], "rating_in": ["NR", "C", "D", "E"], "assumptions": []}
+  ]
+}

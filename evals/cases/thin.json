@@ -1,0 +1,9 @@
+{
+  "id": "thin",
+  "description": "A roadmap with no evidence at all. Nothing should get a confident rating.",
+  "text": "# Tasklet roadmap\n\nTasklet is a to-do list app.\n\n## Now\n\n### Dark mode\n\nPeople like dark mode.\n\n## Next\n\n### Calendar sync\n\nSync tasks with Google Calendar.\n",
+  "bets": [
+    {"name": "Dark mode", "match": [["dark"]], "rating_in": ["NR", "D", "E"], "assumptions": []},
+    {"name": "Calendar sync", "match": [["calendar"]], "rating_in": ["NR", "D", "E"], "assumptions": []}
+  ]
+}
