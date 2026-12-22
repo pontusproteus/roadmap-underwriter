@@ -378,6 +378,28 @@ def reassess_book(book_id: str) -> dict:
     return {"id": new_id, "questions": sum(1 for q in book.questions if not q.answer_id)}
 
 
+# --- Sample roadmaps -------------------------------------------------------------------
+
+SAMPLES = {
+    "fieldnote": ("Fieldnote (sample)", "B2B research repository: an AI feature a competitor already shipped, and a small-team plan nobody has sized."),
+    "pebble": ("Pebble (sample)", "Consumer habit app: a social feature to fix retention, built on a review-site complaint."),
+    "routewise": ("Routewise (sample)", "Courier routing software: a big rewrite driven by one customer's renewal threat."),
+}
+SAMPLE_DIR = Path(__file__).parents[1] / "demo" / "samples"
+
+
+@app.get("/api/samples")
+def list_samples() -> list[dict]:
+    return [{"id": k, "name": name, "summary": summary} for k, (name, summary) in SAMPLES.items()]
+
+
+@app.get("/api/samples/{sample_id}")
+def get_sample(sample_id: str) -> dict:
+    if sample_id not in SAMPLES:
+        raise HTTPException(404, "No sample with that name")
+    return {"id": sample_id, "name": SAMPLES[sample_id][0], "text": (SAMPLE_DIR / f"{sample_id}.md").read_text(encoding="utf-8")}
+
+
 # --- Export ---------------------------------------------------------------------------
 
 

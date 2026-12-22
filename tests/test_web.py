@@ -166,3 +166,20 @@ def test_a_second_job_on_the_same_book_is_refused(monkeypatch, tmp_path):
     finally:
         web_app._running.discard("demo")
     assert "demo" not in web_app._running
+
+
+def test_samples_are_listed_and_readable():
+    samples = client.get("/api/samples").json()
+    assert {x["id"] for x in samples} == {"fieldnote", "pebble", "routewise"}
+    for x in samples:
+        text = client.get(f"/api/samples/{x['id']}").json()["text"]
+        assert text.startswith("# ") and "## Now" in text and "## Later" in text
+    assert client.get("/api/samples/nope").status_code == 404
+
+
+def test_assessing_a_sample_uses_the_normal_path(monkeypatch, tmp_path):
+    captured = []
+    _live(monkeypatch, tmp_path, captured)
+    text = client.get("/api/samples/routewise").json()["text"]
+    res = client.post("/api/underwrite", data={"project": "Routewise (sample)", "roadmap": text})
+    assert res.status_code == 200 and "Live re-routing" in captured[0]

@@ -137,6 +137,8 @@ Keys take effect straight away, with no restart. They're saved in the `.env` fil
    - **Write it here:** describe the product and add each roadmap item with Now, Next or Later and what you know about it: customer evidence, estimates, risks, competitors. The more you write, the more evidence there is to cite.
    - **Upload documents:** Markdown (`.md`), plain text (`.txt`) or PDF. A roadmap plus the PRDs or briefs behind its main items works best. Headings help, because each section becomes a citable source.
 
+   - **Try a sample:** three fictional roadmaps (a B2B research tool, a consumer habit app and courier routing software), each written to read like a real one, with a weak spot or two. One click, no documents needed.
+
 Most runs take under a minute.
 
 ### 6. Check the web

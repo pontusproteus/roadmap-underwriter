@@ -158,6 +158,13 @@
   body.card-full .card-frame { position: fixed; inset: 0; max-width: none; height: 100vh !important; z-index: 10;
     background: var(--paper); display: grid; place-items: center; overflow: auto; }
   body.card-full .card { position: relative; transform: none !important; box-shadow: 0 0 0 1px var(--rule); }
+  .samples { display: grid; gap: 0.5rem; margin: 0.5rem 0 0.75rem; }
+  form.sheet .samples label.sample { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; margin: 0; padding: 0.6rem 0.75rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; cursor: pointer; }
+  form.sheet .samples label.sample:has(input:checked) { border-color: var(--ink); box-shadow: inset 3px 0 0 var(--ink); }
+  .samples label.sample input { grid-row: span 2; margin-top: 0.25rem; }
+  .samples label.sample span { color: var(--ink-soft); font-size: 0.9rem; }
+  .sample-preview summary { cursor: pointer; }
+  .sample-preview pre { white-space: pre-wrap; font: 0.88rem/1.5 var(--sans); background: #fff; border: 1px solid var(--rule); padding: 0.75rem; max-height: 16rem; overflow: auto; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .failing { color: var(--bad); }
 
@@ -342,6 +349,12 @@
       <div class="modes" role="radiogroup" aria-label="How to add your roadmap">
         <label><input type="radio" name="mode" value="write" checked> Write it here</label>
         <label><input type="radio" name="mode" value="upload"> Upload documents</label>
+        <label><input type="radio" name="mode" value="sample"> Try a sample</label>
+      </div>
+      <div id="mode-sample" hidden>
+        <p class="note">Fictional roadmaps, written to read like real ones. Each has a weak spot or two.</p>
+        <div id="samples" class="samples" role="radiogroup" aria-label="Sample roadmaps"></div>
+        <details class="sample-preview"><summary>Read the sample</summary><pre id="sample-text"></pre></details>
       </div>
       <div id="mode-write">
         <label>About the product
@@ -1335,10 +1348,28 @@ function addItem() {
 addItem();
 $("#add-item").addEventListener("click", () => addItem().querySelector(".item-title").focus());
 
+let samples = null, sample = null;
+async function chooseSample(id) {
+  sample = await api(`/api/samples/${encodeURIComponent(id)}`);
+  $("#project").value = sample.name;
+  $("#sample-text").textContent = sample.text;
+  document.querySelectorAll("#samples input").forEach((r) => (r.checked = r.value === id));
+}
+async function showSamples() {
+  if (!samples) samples = await api("/api/samples");
+  $("#samples").innerHTML = samples.map((x) => `
+    <label class="sample"><input type="radio" name="sample" value="${esc(x.id)}"> <strong>${esc(x.name)}</strong><span>${esc(x.summary)}</span></label>`).join("");
+  $("#samples").querySelectorAll("input").forEach((r) => r.addEventListener("change", () => chooseSample(r.value)));
+  if (!sample) await chooseSample(samples[0].id);
+  else document.querySelectorAll("#samples input").forEach((r) => (r.checked = r.value === sample.id));
+}
 document.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListener("change", () => {
-  const write = $('input[name="mode"]:checked').value === "write";
-  $("#mode-write").hidden = !write;
-  $("#mode-upload").hidden = write;
+  const mode = $('input[name="mode"]:checked').value;
+  $("#mode-write").hidden = mode !== "write";
+  $("#mode-upload").hidden = mode !== "upload";
+  $("#mode-sample").hidden = mode !== "sample";
+  $("#upload-go").textContent = mode === "sample" ? "Assess sample" : "Assess roadmap";
+  if (mode === "sample") showSamples().catch((err) => ($("#upload-error").textContent = err.message));
 }));
 
 // Turn the form into a Markdown roadmap, so it's ingested and cited like any document.
@@ -1366,7 +1397,11 @@ $("#upload-form").addEventListener("submit", async (e) => {
   const project = $("#project").value.trim();
   const body = new FormData();
   body.append("project", project);
-  if ($('input[name="mode"]:checked').value === "write") {
+  const mode = $('input[name="mode"]:checked').value;
+  if (mode === "sample") {
+    if (!sample) { $("#upload-error").textContent = "Choose a sample."; return; }
+    body.append("roadmap", sample.text);
+  } else if (mode === "write") {
     const md = roadmapMarkdown(project);
     if (!md) { $("#upload-error").textContent = "Add at least one roadmap item with a name."; return; }
     body.append("roadmap", md);
@@ -1382,7 +1417,8 @@ $("#upload-form").addEventListener("submit", async (e) => {
       $("#upload").close();
       e.target.reset();
       $("#items").innerHTML = ""; addItem();
-      $("#mode-write").hidden = false; $("#mode-upload").hidden = true;
+      $("#mode-write").hidden = false; $("#mode-upload").hidden = true; $("#mode-sample").hidden = true;
+    $("#upload-go").textContent = "Assess roadmap";
       await loadBooks(id);
     } catch (err) {
       $("#upload-error").textContent = err.message;

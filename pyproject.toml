@@ -24,4 +24,4 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-roadmap_underwriter = ["demo/*.json", "demo/docs/*.md", "web/static/*"]
+roadmap_underwriter = ["demo/*.json", "demo/docs/*.md", "demo/samples/*.md", "web/static/*"]
