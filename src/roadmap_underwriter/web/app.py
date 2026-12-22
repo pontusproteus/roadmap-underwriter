@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from roadmap_underwriter.demo import build_demo_book
 from roadmap_underwriter.ingest import SUPPORTED, ingest, read_text
@@ -376,6 +376,23 @@ def reassess_book(book_id: str) -> dict:
 
     new_id, book, _ = _run_web_job(book_id, reassess, needs_web=False)
     return {"id": new_id, "questions": sum(1 for q in book.questions if not q.answer_id)}
+
+
+# --- Export ---------------------------------------------------------------------------
+
+
+@app.get("/api/books/{book_id}/export")
+def export_book(book_id: str, scope: str = "roadmap", bet: str | None = None, include_sources: bool = False) -> Response:
+    from roadmap_underwriter.export import export_page
+
+    book = get_book(book_id)
+    try:
+        html = export_page(book, scope, bet, include_sources)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    name = _slug(book.project) + ("" if scope == "roadmap" else f"-{bet}") + ("-card" if scope == "card" else "")
+    return Response(html, media_type="text/html; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{name}.html"'})
 
 
 # --- Settings: API keys and connectors -------------------------------------------------

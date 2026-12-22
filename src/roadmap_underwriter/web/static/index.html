@@ -123,6 +123,41 @@
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
   .doc-edit textarea { font: 0.92rem/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  .share-links { margin: 0.15rem 0 0.5rem !important; display: flex; gap: 1rem; font-size: 0.9rem; }
+  .fragile { margin: 1rem 0 0; max-width: 68ch; }
+  .share-what { border: 0; padding: 0; margin: 0 0 1rem; }
+  .share-what legend { margin-bottom: 0.4rem; }
+  .share-what label.inline { display: block; margin: 0.3rem 0; }
+  label.check { display: flex; gap: 0.5rem; align-items: baseline; margin: 0 0 0.3rem; }
+  .exported #open-settings, .exported #compete, .exported #check, .exported #new, .exported .edit-links,
+  .exported .add-note, .exported [data-view="context"], .exported [data-share] { display: none !important; }
+  #export-note { padding: 1.25rem 1.5rem 2rem; color: var(--ink-soft); font-size: 0.9rem; border-top: 1px solid var(--rule); }
+  #export-note a { color: var(--ink); }
+
+  /* The card: a fixed 1200 x 627 canvas, scaled to fit */
+  .card-frame { width: 100%; max-width: 1200px; position: relative; overflow: hidden; }
+  .card { width: 1200px; height: 627px; transform-origin: top left; position: absolute; top: 0; left: 0;
+    background: var(--sheet); border: 1px solid var(--rule); padding: 56px 64px 44px; display: grid; grid-template-rows: auto 1fr auto; gap: 30px; }
+  .card-top { display: grid; grid-template-columns: 150px 1fr; gap: 40px; align-items: start; }
+  .card-top .rating { width: 150px; height: 150px; font-size: 126px; }
+  .card-top .rating.r-NR { font-size: 70px; }
+  .card-kicker { margin: 0 0 6px; font-size: 19px; color: var(--ink-soft); }
+  .card h2 { font: 600 42px/1.12 var(--serif); margin: 0 0 14px; }
+  .card-lede { font-size: 21px; line-height: 1.4; margin: 0; }
+  .card-body { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; border-top: 2px solid var(--ink); padding-top: 22px; min-height: 0; }
+  .card h3 { font: 600 17px var(--sans); margin: 0 0 10px; color: var(--ink-soft); }
+  .card ul { list-style: none; margin: 0; padding: 0; }
+  .card li { display: grid; grid-template-columns: 26px 1fr; font-size: 19px; line-height: 1.35; margin: 0 0 9px; }
+  .card li .mark { font-weight: 700; }
+  .card blockquote { font: italic 400 23px/1.4 var(--serif); margin: 0 0 10px; }
+  .card-src { font-size: 16px; color: var(--ink-soft); margin: 0; }
+  .card-foot { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; color: var(--ink-soft); }
+  .card .wordmark { font: 600 22px var(--serif); color: var(--ink); }
+  .card-help { margin-top: 1rem; }
+  /* Full size: the card at 1:1 on its own, for a clean screenshot. Escape or a click outside closes it. */
+  body.card-full .card-frame { position: fixed; inset: 0; max-width: none; height: 100vh !important; z-index: 10;
+    background: var(--paper); display: grid; place-items: center; overflow: auto; }
+  body.card-full .card { position: relative; transform: none !important; box-shadow: 0 0 0 1px var(--rule); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .failing { color: var(--bad); }
 
@@ -279,6 +314,17 @@
   </div>
 </dialog>
 
+<dialog id="share" aria-labelledby="share-title">
+  <form class="sheet" id="share-form">
+    <h2 id="share-title">Share as a page</h2>
+    <p class="note">Downloads a single page that opens in any browser, with no server or account. Nothing is published: you decide where it goes.</p>
+    <fieldset class="share-what"><legend>What to share</legend><div id="share-what"></div></fieldset>
+    <label class="check"><input type="checkbox" id="share-sources"> Include the full text of my documents, notes and answers</label>
+    <p class="note">Left unticked, the page keeps only the passages quoted as evidence, so citations still work. Questions, answers and your original documents are never included. Web pages are public and are kept.</p>
+    <footer><button type="button" class="btn quiet" id="share-cancel">Cancel</button><button type="submit" class="btn">Download page</button></footer>
+  </form>
+</dialog>
+
 <dialog id="notice">
   <div class="sheet">
     <h2 id="notice-title"></h2>
@@ -343,11 +389,13 @@ if (STATIC) {
   document.body.classList.add("static");
   $("#upload-cancel").textContent = "Close";
 }
+const EXPORTED = Boolean(window.EXPORTED);
+if (EXPORTED) document.body.classList.add("exported");
 
 async function api(path, opts) {
   if (STATIC) {
     if (path === "/api/status") return { live: false };
-    const demo = await fetch("demo-book.json").then((r) => r.json());
+    const demo = window.EMBEDDED_BOOK || await fetch("demo-book.json").then((r) => r.json());
     return path === "/api/books" ? [{ id: "demo", project: demo.project }] : demo;
   }
   // Every change carries this header; the server refuses changes without it, so other
@@ -372,7 +420,14 @@ async function openBook(id) {
   book = await api(`/api/books/${encodeURIComponent(id)}`);
   signals = Object.fromEntries(book.signals.map((s) => [s.id, s]));
   renderLedger();
-  if (book.summary) openSummary(); else openBet(book.bets[0]?.id);
+  const view = window.OPEN_VIEW;
+  if (view?.card) openCard(view.card);
+  else if (view?.bet) openBet(view.bet);
+  else if (book.summary) openSummary();
+  else openBet(book.bets[0]?.id);
+  if (EXPORTED && !$("#export-note")) {
+    document.body.insertAdjacentHTML("beforeend", `<footer id="export-note">Exported from <a href="https://github.com/pontusproteus/roadmap-underwriter">Roadmap Underwriter</a>. Every claim is quoted from a source; select a citation to see it.</footer>`);
+  }
 }
 
 const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -462,6 +517,7 @@ function openBet(id, openAssumption) {
       <div>
         <h2>${esc(bet.title)}${bet.edited ? `<span class="tag">Edited by you</span>` : ""}</h2>
         <p class="edit-links"><button class="link" id="edit-bet">Edit</button> <button class="link" id="remove-bet">Remove bet</button></p>
+        <p class="share-links"><button class="link" data-card="${esc(bet.id)}">Card</button> <button class="link" data-share="bet" data-bet-id="${esc(bet.id)}">Share</button></p>
         <form class="edit-form" id="bet-form" hidden>
           <label>Name <input type="text" name="title" value="${esc(bet.title)}" maxlength="200" required></label>
           <label>When
@@ -552,6 +608,126 @@ function wire(root) {
   root.querySelectorAll("[data-source]").forEach((el) =>
     el.addEventListener("click", () => showSource(el.dataset.source, el.dataset.quote)));
   root.querySelectorAll("[data-goto]").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.goto)));
+  root.querySelectorAll("[data-card]").forEach((el) => el.addEventListener("click", () => openCard(el.dataset.card)));
+  root.querySelectorAll("[data-share]").forEach((el) => el.addEventListener("click", () => openShare(el.dataset.share, el.dataset.betId)));
+}
+
+// --- Sharing: the most fragile bet, its card, and exporting a page -------------------
+
+const GRADE = { A: 0, B: 1, C: 2, D: 3, E: 4 };
+
+// Weakened in the last check first, then the lowest-rated, lowest-confidence rated bet.
+function fragileBet() {
+  const rated = book.bets.filter((b) => b.risk_rating in GRADE);
+  if (!rated.length) return null;
+  return [...rated].sort((a, b) =>
+    (latestFlag(b.id)?.direction === "weakened") - (latestFlag(a.id)?.direction === "weakened")
+    || GRADE[b.risk_rating] - GRADE[a.risk_rating]
+    || a.confidence - b.confidence)[0];
+}
+
+const ORDER = { contradicted: 0, weak: 1, untested: 2, holding: 3 };
+const MARK = { contradicted: "✗", weak: "~", untested: "?", holding: "✓" };
+const clip = (text, n) => text.length > n ? text.slice(0, n - 1).trimEnd() + "…" : text;
+
+// The single piece of evidence that best explains the rating.
+function decisiveEvidence(bet) {
+  // What a recent flag points to tells the story best, then direct evidence over indirect.
+  const flagged = new Set(latestFlag(bet.id)?.assumption_ids || []);
+  const weight = (l, a) => (flagged.has(a.id) ? 4 : 0) + (l.strength === "indirect" ? 0 : 2) + (l.signal_id.startsWith("clar:") ? 0 : 1);
+  const links = bet.assumptions
+    .slice().sort((a, b) => ORDER[a.status] - ORDER[b.status])
+    .flatMap((a) => a.links.filter((l) => l.verified && l.stance !== "neutral").map((l) => ({ a, l })));
+  const against = links.filter(({ l }) => l.stance === "contradicts").sort((x, y) => weight(y.l, y.a) - weight(x.l, x.a));
+  const support = links.filter(({ l }) => l.stance === "supports").sort((x, y) => weight(y.l, y.a) - weight(x.l, x.a));
+  return (bet.risk_rating in { D: 1, E: 1 } ? against[0] || support[0] : support[0] || against[0]) || null;
+}
+
+function openCard(betId) {
+  const bet = book.bets.find((b) => b.id === betId);
+  if (!bet) return;
+  current = null;
+  document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.bet === betId));
+  const flag = latestFlag(bet.id);
+  const tested = bet.assumptions.filter((a) => a.status !== "untested").length;
+  const lede = flag ? flag.explanation
+    : bet.risk_rating === "NR" ? `Not rated yet: ${tested} of ${bet.assumptions.length} assumptions have evidence.`
+    : bet.confidence_note;
+  const top = bet.assumptions.slice().sort((a, b) => ORDER[a.status] - ORDER[b.status]).slice(0, 4);
+  const why = decisiveEvidence(bet);
+  const src = why && signals[why.l.signal_id];
+  const used = new Set(bet.assumptions.flatMap((a) => a.links.filter((l) => l.verified).map((l) => l.signal_id)));
+  const horizon = Object.fromEntries(HORIZONS)[bet.horizon];
+
+  $("#file").innerHTML = `
+    <div class="card-frame" id="card-frame" tabindex="-1" aria-label="Card. Press Escape to close full size.">
+      <div class="card" id="card" role="img" aria-label="Card: ${esc(bet.title)}, ${RATING_LABEL(bet.risk_rating)}">
+        <div class="card-top">
+          <div class="rating r-${esc(bet.risk_rating)}">${esc(bet.risk_rating)}</div>
+          <div>
+            <p class="card-kicker">${esc(book.project)}: a roadmap bet planned for ${esc(horizon.toLowerCase())}</p>
+            <h2>${esc(clip(bet.title, 90))}</h2>
+            <p class="card-lede">${esc(clip(lede, 230))}</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div>
+            <h3>What it depends on</h3>
+            <ul>${top.map((a) => `<li><span class="mark ${a.status === "contradicted" ? "failing" : a.status}">${MARK[a.status]}</span>${esc(clip(a.statement, 105))}</li>`).join("")}</ul>
+          </div>
+          <div>
+            <h3>${why ? (why.l.stance === "contradicts" ? "The evidence against it" : "The evidence for it") : "Evidence"}</h3>
+            ${why ? `<blockquote>${esc(clip(why.l.quote, 190))}</blockquote><p class="card-src">${esc(clip(src ? (external(src) ? `${src.title}, ${sourceName(src)}` : sourceName(src)) : why.l.signal_id, 90))}</p>`
+                  : `<p class="card-src">No evidence for or against it yet.</p>`}
+          </div>
+        </div>
+        <div class="card-foot">
+          <span>${used.size} ${used.size === 1 ? "source" : "sources"} checked, every claim quoted.${book.assessed_at ? ` Assessed ${day(book.assessed_at)}.` : ""}</span>
+          <span class="wordmark">Roadmap Underwriter</span>
+        </div>
+      </div>
+    </div>
+    <p class="note card-help">For a post, open it at full size (1200 × 627, the size LinkedIn uses for images) and screenshot it.</p>
+    <p class="share-links"><button class="link" id="card-full">Full size</button> <button class="link" data-goto="${esc(bet.id)}">Back to the bet</button> <button class="link" data-share="card" data-bet-id="${esc(bet.id)}">Download the card as a page</button></p>`;
+  wire($("#file"));
+  fitCard();
+  $("#card-full").addEventListener("click", () => {
+    document.body.classList.add("card-full");
+    fitCard();
+    $("#card-frame").focus();
+  });
+}
+
+function closeFullCard() {
+  if (!document.body.classList.contains("card-full")) return;
+  document.body.classList.remove("card-full");
+  fitCard();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeFullCard(); });
+document.addEventListener("click", (e) => { if (e.target.id === "card-frame") closeFullCard(); });
+
+function fitCard() {
+  const frame = $("#card-frame"), card = $("#card");
+  if (!frame || !card) return;
+  const scale = document.body.classList.contains("card-full") ? 1 : Math.min(1, frame.clientWidth / 1200);
+  card.style.transform = `scale(${scale})`;
+  frame.style.height = `${627 * scale}px`;
+}
+window.addEventListener("resize", fitCard);
+
+function openShare(scope, betId) {
+  if (STATIC) return notice("Share", EXPORTED
+    ? "This is an exported page. Share the file itself, or a screenshot of the card."
+    : `In the app you can download a roadmap, a bet or a card as a single page to share. Here, you can screenshot what you see, or link to this demo.`);
+  const bet = betId && book.bets.find((b) => b.id === betId);
+  $("#share-what").innerHTML = [
+    bet ? `<label class="inline"><input type="radio" name="scope" value="bet" ${scope === "bet" ? "checked" : ""}> This bet: ${esc(clip(bet.title, 60))}</label>` : "",
+    bet ? `<label class="inline"><input type="radio" name="scope" value="card" ${scope === "card" ? "checked" : ""}> Its card</label>` : "",
+    `<label class="inline"><input type="radio" name="scope" value="roadmap" ${!bet || scope === "roadmap" ? "checked" : ""}> The whole roadmap</label>`,
+  ].join("");
+  $("#share-form").dataset.bet = betId || "";
+  $("#share-sources").checked = false;
+  $("#share").showModal();
 }
 
 function openSummary() {
@@ -571,7 +747,8 @@ function openSummary() {
     <div class="file-head" style="grid-template-columns: 1fr">
       <div>
         <h2>Executive summary</h2>
-        <p>${esc(book.project)}${s ? `. Written ${day(s.written_at)} from this book alone.` : ""}</p>
+        <p>${esc(book.project)}${s ? `. Written ${day(s.written_at)} from this roadmap's assessment alone.` : ""}</p>
+        <p class="share-links"><button class="link" data-share="roadmap">Share this roadmap</button></p>
       </div>
     </div>
     <dl class="glance">
@@ -580,6 +757,7 @@ function openSummary() {
       <div><dt>Flagged</dt><dd>${book.last_checked ? flags.length : "–"}<small>${book.last_checked ? `In the web check on ${day(book.last_checked)}` : "Web not checked yet"}</small></dd></div>
       <div><dt>Competitors</dt><dd>${book.competitors_mapped ? book.competitors.length : "–"}<small>${book.competitors_mapped ? `${direct} with a direct overlap` : "Not mapped yet"}</small></dd></div>
     </dl>
+    ${fragileBet() ? `<p class="fragile">Most fragile bet: <button class="link" data-goto="${esc(fragileBet().id)}">${esc(fragileBet().title)}</button> <span class="r-${esc(fragileBet().risk_rating)}">${RATING_LABEL(fragileBet().risk_rating)}</span>. <button class="link" data-card="${esc(fragileBet().id)}">See its card</button></p>` : ""}
     ${!s ? `
       <p class="note" style="margin-top:2rem">No summary yet. The summary is written from this roadmap&#39;s assessment alone: its ratings, assumptions, evidence, flags and competitor map.</p>
       <p><button class="btn" id="write-summary">Write summary</button></p>`
@@ -980,6 +1158,15 @@ function showSource(id, quote) {
 
 $("#source-close").addEventListener("click", () => $("#source").close());
 $("#notice-close").addEventListener("click", () => $("#notice").close());
+$("#share-cancel").addEventListener("click", () => $("#share").close());
+$("#share-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const scope = $('#share-form input[name="scope"]:checked').value;
+  const q = new URLSearchParams({ scope, include_sources: $("#share-sources").checked ? "true" : "false" });
+  if (scope !== "roadmap") q.set("bet", e.target.dataset.bet);
+  window.location.href = `/api/books/${encodeURIComponent($("#books").value)}/export?${q}`;  // a download, so the page stays put
+  $("#share").close();
+});
 
 function notice(title, text) {
   $("#notice-title").textContent = title;

@@ -160,6 +160,13 @@ Answers and context become sources the model can cite, and they take priority ov
 
 ![Questions and context](docs/img/context.png)
 
+### Share a result
+
+- **Card:** every bet has a **Card**: its rating, what it depends on, and the single piece of evidence that best explains the rating. Select **Full size** for a 1200 × 627 version, the size LinkedIn uses for images in posts, ready to screenshot. The executive summary links to the card for your **most fragile bet**.
+- **Share as a page:** download a whole roadmap, one bet or a card as a single page that opens in any browser with no server. Nothing is published; you decide where the file goes. By default your documents, notes and answers are reduced to the passages quoted as evidence, so citations still work without sharing the full text. Questions, answers and your original documents are never included.
+
+![A bet's card](docs/img/card.png)
+
 ### Hacker News
 
 Hacker News search is on by default and needs no key. The web check and competitor map search it alongside Tavily, so you can run both with Hacker News alone if you don't have a Tavily key. Comments are included, because that's often where people describe a problem in their own words. Turn it off in **Settings**.
