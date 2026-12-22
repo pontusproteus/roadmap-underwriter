@@ -81,7 +81,15 @@ Every number comes from a rule in [`underwriter.py`](src/roadmap_underwriter/und
 
 ## Run it yourself
 
-It runs on your own computer. Your documents are sent only to the model provider (Anthropic) when you assess them, and the results are saved in a local `books/` folder.
+It runs on your own computer. **What leaves it:**
+
+| Where | What, and when |
+|---|---|
+| Anthropic | When you assess or re-assess a roadmap, check the web, map competitors or write a summary: the text of your roadmap and documents, your answers and context, and your notes. Sent under your own API account. |
+| Tavily and Hacker News | When you check the web or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents. |
+| Google Fonts | The page loads its typefaces from Google, which sees that request. |
+
+Nothing else: no accounts and no analytics. Roadmaps are saved in a local `books/` folder and keys in `.env`. Exported pages contain only what you choose. The same summary is in the app, under **Settings**.
 
 ### 1. What you need
 

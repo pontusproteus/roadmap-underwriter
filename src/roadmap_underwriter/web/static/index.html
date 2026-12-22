@@ -165,6 +165,12 @@
   .samples label.sample span { color: var(--ink-soft); font-size: 0.9rem; }
   .sample-preview summary { cursor: pointer; }
   .sample-preview pre { white-space: pre-wrap; font: 0.88rem/1.5 var(--sans); background: #fff; border: 1px solid var(--rule); padding: 0.75rem; max-height: 16rem; overflow: auto; }
+  .privacy { margin: 0 0 1rem; padding: 0.75rem 1rem; background: #fff; border: 1px solid var(--rule); border-radius: 3px; }
+  .privacy summary { cursor: pointer; font-weight: 600; }
+  .privacy dl { margin: 0.75rem 0 0; display: grid; grid-template-columns: 11rem 1fr; gap: 0.5rem 1rem; }
+  .privacy dt { font-weight: 600; }
+  .privacy dd { margin: 0; color: var(--ink-soft); }
+  @media (max-width: 760px) { .privacy dl { grid-template-columns: 1fr; } }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .failing { color: var(--bad); }
 
@@ -266,7 +272,7 @@
   @media (max-width: 760px) { .positioning { grid-template-columns: 1fr; } }
 
   /* Executive summary */
-  .glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0 0; max-width: 68ch; }
+  .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1rem; margin: 1.5rem 0 0; max-width: 80ch; }
   .glance div { border-top: 2px solid var(--ink); padding-top: 0.5rem; }
   .glance dt { color: var(--ink-soft); font-size: 0.85rem; }
   .glance dd { margin: 0.15rem 0 0; font: 600 1.35rem/1.2 var(--serif); }
@@ -316,6 +322,19 @@
 <dialog id="settings" aria-labelledby="settings-title">
   <div class="sheet">
     <h2 id="settings-title">Settings</h2>
+    <details class="privacy" id="privacy">
+      <summary>What leaves your computer</summary>
+      <dl>
+        <dt>Anthropic</dt>
+        <dd>When you assess or re-assess a roadmap, check the web, map competitors or write a summary: the text of your roadmap and documents, your answers and context, and your notes. Sent under your own API account.</dd>
+        <dt>Tavily and Hacker News</dt>
+        <dd>When you check the web or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents.</dd>
+        <dt>Google Fonts</dt>
+        <dd>The page loads its typefaces from Google, which sees that request.</dd>
+        <dt>Nothing else</dt>
+        <dd>No accounts and no analytics. Roadmaps are saved in the <code>books</code> folder and keys in <code>.env</code>, both on this computer. Exported pages contain only what you choose when you export them.</dd>
+      </dl>
+    </details>
     <div id="settings-body"></div>
     <footer><span class="note" id="settings-file"></span><button class="btn quiet" id="settings-close">Close</button></footer>
   </div>
@@ -344,6 +363,7 @@
   <form class="sheet" id="upload-form">
     <h2>Add a roadmap</h2>
     <p class="note" id="live-note"></p>
+    <p class="note">Your roadmap is sent to Anthropic to be assessed, and saved on this computer. <button type="button" class="link" id="privacy-link">What leaves your computer</button></p>
     <div class="fields">
       <label>Product name <input type="text" id="project" required placeholder="e.g. Ledgerly"></label>
       <div class="modes" role="radiogroup" aria-label="How to add your roadmap">
@@ -743,6 +763,21 @@ function openShare(scope, betId) {
   $("#share").showModal();
 }
 
+// How current the evidence is: when the web was last checked, and how much dated web evidence is recent.
+function freshness() {
+  const ago = (iso) => {
+    const days = Math.floor((Date.now() - new Date(iso)) / 86400000);
+    return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 60 ? `${days} days ago` : `${Math.round(days / 30)} months ago`;
+  };
+  const cited = new Set(book.bets.flatMap((b) => b.assumptions.flatMap((a) => a.links.filter((l) => l.verified).map((l) => l.signal_id))));
+  const web = book.signals.filter((s) => external(s) && cited.has(s.id));
+  const recent = web.filter((s) => Date.now() - new Date(s.observed_at) < 365 * 86400000).length;
+  return {
+    headline: book.last_checked ? ago(book.last_checked) : "Not checked",
+    detail: web.length ? `Web last checked. ${recent} of ${web.length} web sources from the past year` : book.last_checked ? "Web last checked" : "Check the web to add current evidence",
+  };
+}
+
 function openSummary() {
   current = null;
   document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.view === "summary"));
@@ -768,6 +803,7 @@ function openSummary() {
       <div><dt>Bets</dt><dd>${book.bets.length}<small>${esc(ratingText)}</small></dd></div>
       <div><dt>Assumptions untested</dt><dd>${untested} of ${all.length}<small>No evidence for or against yet</small></dd></div>
       <div><dt>Flagged</dt><dd>${book.last_checked ? flags.length : "–"}<small>${book.last_checked ? `In the web check on ${day(book.last_checked)}` : "Web not checked yet"}</small></dd></div>
+      <div><dt>Evidence freshness</dt><dd>${freshness().headline}<small>${freshness().detail}</small></dd></div>
       <div><dt>Competitors</dt><dd>${book.competitors_mapped ? book.competitors.length : "–"}<small>${book.competitors_mapped ? `${direct} with a direct overlap` : "Not mapped yet"}</small></dd></div>
     </dl>
     ${fragileBet() ? `<p class="fragile">Most fragile bet: <button class="link" data-goto="${esc(fragileBet().id)}">${esc(fragileBet().title)}</button> <span class="r-${esc(fragileBet().risk_rating)}">${RATING_LABEL(fragileBet().risk_rating)}</span>. <button class="link" data-card="${esc(fragileBet().id)}">See its card</button></p>` : ""}
@@ -1190,11 +1226,16 @@ function notice(title, text) {
 // --- Settings ------------------------------------------------------------------------
 
 $("#open-settings").addEventListener("click", openSettings);
+$("#privacy-link").addEventListener("click", async () => {
+  $("#upload").close();
+  await openSettings();
+  $("#privacy").open = true;
+});
 $("#settings-close").addEventListener("click", () => $("#settings").close());
 
 async function openSettings() {
   if (STATIC) {
-    $("#settings-body").innerHTML = `<p class="note">This online demo doesn't use any keys. When you <a href="${REPO}">run it on your computer</a>, this is where you add, check and remove your Anthropic and Tavily keys.</p>`;
+    $("#settings-body").innerHTML = `<p class="note">This online demo doesn't use any keys and sends nothing anywhere except the font request. When you <a href="${REPO}">run it on your computer</a>, this is where you add, check and remove your Anthropic and Tavily keys.</p>`;
     $("#settings-file").textContent = "";
     return $("#settings").showModal();
   }
