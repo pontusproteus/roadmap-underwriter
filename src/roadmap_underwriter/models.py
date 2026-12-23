@@ -148,6 +148,29 @@ class Summary(BaseModel):
     written_at: datetime
 
 
+class Stage(str, Enum):
+    EXPLORING = "exploring"    # working out whether there's a real problem and what might be useful
+    VALIDATING = "validating"  # testing whether people want it and will use or pay for it
+    SCALING = "scaling"        # an established product deciding where to invest next
+
+
+class Idea(BaseModel):
+    """A possible direction for the product: something to consider, not a finding."""
+
+    angle: str          # one of directions.ANGLES
+    title: str
+    idea: str           # may contain [bet-n] and source references
+    prompted_by: str    # what in the evidence suggested it, with references
+    first_test: str     # the cheapest way to find out if it's worth pursuing
+    cites: list[str] = []
+
+
+class Directions(BaseModel):
+    ideas: list[Idea] = []
+    written_at: datetime
+    stage: Stage = Stage.VALIDATING
+
+
 class Book(BaseModel):
     """The whole roadmap viewed as a portfolio of bets."""
 
@@ -163,3 +186,6 @@ class Book(BaseModel):
     questions: list[Question] = []
     assessed_at: datetime | None = None
     needs_reassessment: bool = False      # context or sources changed since the last assessment
+    stage: Stage = Stage.VALIDATING       # how mature the product is; shapes what the review asks
+    learning_goal: str = ""               # what the team is trying to find out right now
+    directions: Directions | None = None

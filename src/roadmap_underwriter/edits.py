@@ -221,3 +221,26 @@ def edit_document(book: Book, name: str, text: str) -> int:
     book.needs_reassessment = True
     rescore(book)
     return lost
+
+
+def set_stage(book: Book, stage: str | None = None, goal: str | None = None) -> None:
+    """Change the product's stage or what the team is trying to find out.
+
+    Both shape what the review asks, so a change marks the roadmap for re-assessment.
+    """
+    from roadmap_underwriter.models import Stage
+
+    changed = False
+    if stage is not None:
+        try:
+            new = Stage(stage.lower())
+        except ValueError:
+            raise ValueError("Stage must be exploring, validating or scaling.") from None
+        changed |= new != book.stage
+        book.stage = new
+    if goal is not None:
+        goal = goal.strip()[:500]
+        changed |= goal != book.learning_goal
+        book.learning_goal = goal
+    if changed and book.assessed_at:
+        book.needs_reassessment = True

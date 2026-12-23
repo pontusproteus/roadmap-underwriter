@@ -59,7 +59,7 @@ SCHEMA = {
     "required": ["headline", "verdict", "sections", "next_steps", "caveats"],
 }
 
-_REF = re.compile(r"\[((?:bet-\d+)|(?:web|doc|hn|note):[^\]]+)\]")
+_REF = re.compile(r"\[((?:bet-\d+)|(?:web|doc|hn|note|clar):[^\]]+)\]")
 
 
 def _state(assumption) -> str:
@@ -74,7 +74,9 @@ def digest(book: Book) -> str:
     """A compact, factual description of the book for the model to summarise."""
     titles = {b.id: b.title for b in book.bets}
     sources = {s.id: s for s in book.signals}
-    lines = [f"Product: {book.project}"]
+    from roadmap_underwriter.stage import summary_rule
+
+    lines = [f"Product: {book.project}", summary_rule(book)]
     docs = [s for s in book.signals if s.source == "document"]
     if docs:
         lines.append(f"Description: {docs[0].excerpt[:600]}")
@@ -150,8 +152,8 @@ def write_summary(book: Book, llm: LLM, now: datetime | None = None) -> Summary:
 
 
 def is_stale(book: Book) -> bool:
-    """True when the book has a web check or competitor map newer than its summary."""
+    """True when the book has an assessment, web check or competitor map newer than its summary."""
     if not book.summary:
         return False
-    newer = [t for t in (book.last_checked, book.competitors_mapped) if t]
+    newer = [t for t in (book.assessed_at, book.last_checked, book.competitors_mapped) if t]
     return any(t > book.summary.written_at for t in newer)

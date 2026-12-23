@@ -4,6 +4,18 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 022 — Directions are a separate step, from fixed angles
+
+**Date:** 2026-12-23
+**Decision:** Suggested directions for the product come from their own prompt, not the review. The model gets the same digest of the evidence and must give at most one idea from each of five angles (a different user, a different job, turning a finding round, starting narrower, using what's already there). Each idea must cite a bet or source in the roadmap, or it's dropped. Ideas are never scored.
+**Why:** The review is set up to be sceptical, and asking a sceptic for ideas gets the obvious ones. On the project's own roadmap, the review scored strong evidence about alert fatigue only against continuous monitoring; it didn't see that the same evidence argues for building the quiet version. Fixed angles force the ideas apart, and required citations stop them drifting away from the evidence.
+
+## 021 — Product stage shapes the review, not the rules
+
+**Date:** 2026-12-23
+**Decision:** Each roadmap has a stage (exploring, validating, scaling) and an optional "what are you trying to find out". The stage changes what the model is asked to look for and how next steps are framed. The scoring rules don't change. Exploring roadmaps hide letter ratings by default, with a button to show them. Changing the stage marks the roadmap for re-assessment.
+**Why:** The project's own roadmap, an exploratory portfolio piece, got E on every bet for lacking evidence of a paying market, which isn't the question at that stage. Changing the thresholds per stage would make a C mean different things on different roadmaps; changing what's asked, and hiding a grade that isn't useful yet, keeps ratings comparable.
+
 ## 020 — Measure it against roadmaps with known answers
 
 **Date:** 2026-12-21

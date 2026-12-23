@@ -23,6 +23,7 @@ from roadmap_underwriter.models import (
     Question,
     Signal,
     SignalLink,
+    Stage,
     Stance,
 )
 
@@ -64,6 +65,8 @@ that is not evidence. If nothing in the documents bears on it, give an empty lis
 {strength_rule}
 
 {context_rule}
+
+{stage_rule}
 
 Also give questions: up to five things you were unsure about or had to guess while \
 reading, that the team could answer and that would change this assessment. For \
@@ -241,8 +244,13 @@ def _clean_statement(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-def format_prompt(signals: list[Signal]) -> str:
-    return PROMPT.format(sources=sources_block(signals), strength_rule=STRENGTH_RULE, context_rule=CONTEXT_RULE)
+def format_prompt(signals: list[Signal], stage: Stage = Stage.VALIDATING, goal: str = "") -> str:
+    from roadmap_underwriter.stage import review_rule
+
+    return PROMPT.format(
+        sources=sources_block(signals), strength_rule=STRENGTH_RULE, context_rule=CONTEXT_RULE,
+        stage_rule=review_rule(stage, goal),
+    )
 
 
 def _strength(value) -> str | None:
@@ -293,9 +301,12 @@ def sources_block(signals: list[Signal]) -> str:
     return "\n\n".join(f'<source id="{s.id}" title="{s.title}">\n{s.excerpt}\n</source>' for s in signals)
 
 
-def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project") -> Book:
+def underwrite(
+    signals: list[Signal], llm: LLM, project: str = "Untitled project",
+    stage: Stage = Stage.VALIDATING, goal: str = "",
+) -> Book:
     by_id = {s.id: s for s in signals}
-    result = llm.complete_json(SYSTEM, format_prompt(signals), SCHEMA)
+    result = llm.complete_json(SYSTEM, format_prompt(signals, stage, goal), SCHEMA)
 
     bets: list[Bet] = []
     for i, raw in enumerate(result.get("bets", []), start=1):
@@ -319,6 +330,8 @@ def underwrite(signals: list[Signal], llm: LLM, project: str = "Untitled project
         signals=signals,
         questions=build_questions(result.get("questions", []), bets),
         assessed_at=datetime.now(timezone.utc),
+        stage=stage,
+        learning_goal=goal.strip(),
     )
 
 

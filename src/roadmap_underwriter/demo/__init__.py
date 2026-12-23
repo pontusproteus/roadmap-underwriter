@@ -15,6 +15,7 @@ from roadmap_underwriter.landscape import map_competitors
 from roadmap_underwriter.models import Book
 from roadmap_underwriter.monitor import check_web
 from roadmap_underwriter.summary import write_summary
+from roadmap_underwriter.directions import write_directions
 from roadmap_underwriter.underwriter import underwrite
 
 HERE = Path(__file__).parent
@@ -23,6 +24,7 @@ EXTRACTION = HERE / "extraction.json"
 WEB = HERE / "web.json"
 COMPETITORS = HERE / "competitors.json"
 SUMMARY = HERE / "summary.json"
+DIRECTIONS = HERE / "directions.json"
 CHECKED_AT = datetime(2026, 12, 18, 9, 0, tzinfo=timezone.utc)
 
 
@@ -57,6 +59,7 @@ def build_demo_book(with_web_check: bool = True) -> Book:
     check_web(book, RecordedLLM(web["plan"], {"links": links}), search, now=CHECKED_AT)
     _map_demo_competitors(book)
     _summarise_demo(book)
+    _demo_directions(book)
     return book
 
 
@@ -75,6 +78,14 @@ def _summarise_demo(book: Book) -> None:
         "next_steps": [cite(x) for x in raw["next_steps"]],
     }
     write_summary(book, RecordedLLM(raw), now=CHECKED_AT)
+
+
+def _demo_directions(book: Book) -> None:
+    ids = _web_ids(book)
+    cite = lambda text: re.sub(r"\[\[(.+?)\]\]", lambda m: f"[{ids[m.group(1)]}]", text)  # noqa: E731
+    raw = json.loads(DIRECTIONS.read_text(encoding="utf-8"))["directions"]
+    raw = {"ideas": [{k: cite(v) for k, v in idea.items()} for idea in raw["ideas"]]}
+    write_directions(book, RecordedLLM(raw), now=CHECKED_AT)
 
 
 def _map_demo_competitors(book: Book) -> None:

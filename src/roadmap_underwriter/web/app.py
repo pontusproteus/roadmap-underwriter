@@ -129,6 +129,8 @@ def get_book(book_id: str) -> Book:
 def underwrite_documents(
     project: str = Form(...),
     roadmap: str = Form(""),
+    stage: str = Form("validating"),
+    goal: str = Form(""),
     files: list[UploadFile] | None = File(None),
 ) -> dict:
     if not live_enabled():
@@ -156,7 +158,10 @@ def underwrite_documents(
         if not signals:
             raise HTTPException(400, "Those files contain no readable text.")
         try:
-            book = underwrite(signals, AnthropicLLM(), project=project.strip() or "Untitled project")
+            book = underwrite(
+                signals, AnthropicLLM(), project=project.strip() or "Untitled project",
+                stage=_stage(stage), goal=goal[:500],
+            )
         except Exception as exc:  # surface model failures in plain English
             raise HTTPException(502, describe_error(exc)) from exc
 
@@ -166,6 +171,15 @@ def underwrite_documents(
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
     return {"id": book_id}
+
+
+def _stage(value: str):
+    from roadmap_underwriter.models import Stage
+
+    try:
+        return Stage((value or "validating").lower())
+    except ValueError:
+        raise HTTPException(400, "Stage must be exploring, validating or scaling.") from None
 
 
 # Books with a job in progress. Jobs read a book, call paid APIs, then save it, so two at
@@ -238,6 +252,21 @@ def summarise_book(book_id: str) -> dict:
 
     new_id, _, _ = _run_web_job(book_id, write_summary, needs_web=False)
     return {"id": new_id}
+
+
+@app.post("/api/books/{book_id}/directions")
+def suggest_directions(book_id: str) -> dict:
+    from roadmap_underwriter.directions import write_directions
+
+    new_id, _, directions = _run_web_job(book_id, write_directions, needs_web=False)
+    return {"id": new_id, "ideas": len(directions.ideas)}
+
+
+@app.patch("/api/books/{book_id}/stage")
+def patch_stage(book_id: str, stage: str | None = Body(None), goal: str | None = Body(None)) -> dict:
+    from roadmap_underwriter import edits
+
+    return _change_book(book_id, lambda b: edits.set_stage(b, stage, goal))
 
 
 # --- Your own evidence: notes with a trust level ---------------------------------------

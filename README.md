@@ -57,7 +57,7 @@ The hidden failure isn't a lack of evidence. It's **unstated assumptions that qu
 
 ## What it does today, and what's next
 
-**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); questions from the model, your answers and corrections, and re-assessment; editing bets and assumptions; quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; notes with trust levels; executive summaries; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
+**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); questions from the model, your answers and corrections, and re-assessment; editing bets and assumptions; quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; notes with trust levels; executive summaries; product stage (exploring, validating, scaling); directions, a separate step that suggests where the product could go; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
 
 **Not yet:** scheduled re-checks (checks run when you ask); Jira and GitHub connectors; and importing a roadmap from the tools where it already lives.
 
@@ -149,6 +149,10 @@ Keys take effect straight away, with no restart. They're saved in the `.env` fil
 
    - **Try a sample:** three fictional roadmaps (a B2B research tool, a consumer habit app and courier routing software), each written to read like a real one, with a weak spot or two. One click, no documents needed.
 
+2. Say how far along the product is. **Exploring** means you're still working out whether there's a real problem and what might be useful; **validating** means you're testing whether people want it and will use or pay for it; **scaling** means it's established and you're deciding where to invest. Optionally, say what you're trying to find out right now.
+
+   The stage changes what the review looks for. An exploring product is judged on signs of a real problem, not on market size, and its next steps are the cheapest tests rather than research projects. Ratings use the same rules at every stage, so a rating always means the same thing, but exploring roadmaps hide them by default: at that stage most assumptions are untested, and an E says more about the stage than the idea. **Show ratings anyway** brings them back. You can change the stage later in **Questions and context**.
+
 Most runs take under a minute.
 
 ### 6. Check the web
@@ -221,7 +225,19 @@ Your roadmaps appear in the **Roadmap** menu and are saved as JSON in `books/`. 
 
 Select **Executive summary** at the top of the list, then **Write summary**. It needs only the Anthropic key. The model writes a one-page read of the whole roadmap: the headline conclusion, where it stands out, where it's exposed, what's untested, next steps that would produce evidence, and the limits of the analysis.
 
-It writes only from the roadmap's assessment, adding nothing of its own, and any reference to a bet or source that isn't there is removed. The numbers at the top (bets by rating, untested assumptions, flags, competitors) are counted, not written by the model. If you check the web or map competitors afterwards, the summary is marked out of date.
+It writes only from the roadmap's assessment, adding nothing of its own, and any reference to a bet or source that isn't there is removed. The numbers at the top (bets by rating, untested assumptions, flags, competitors) are counted, not written by the model. If you re-assess, check the web or map competitors afterwards, the summary is marked out of date.
+
+### 9. Directions
+
+The review is deliberately sceptical: it asks whether each bet will pay off. That's the wrong frame of mind for new ideas, so **Directions** is a separate step. It looks at the same assessment from five fixed angles, so the ideas spread out instead of all being the obvious next feature:
+
+- **A different user:** someone else with the same problem, or a sharper version of it
+- **A different job:** something else people could use what you've built for
+- **Turn a finding round:** what product the strongest evidence against you is asking for (if people abandon tools because they're noisy, the opening may be the quiet one)
+- **Start narrower:** the smallest version one kind of person would want badly
+- **Use what's there:** something your existing work makes easy that isn't on the roadmap
+
+Each idea says what prompted it, with links to the bets and sources behind it, and the cheapest first test. Ideas that don't point at anything real in the roadmap are dropped. They're ideas to consider, not findings, and they never change a rating.
 
 ### Command line
 
@@ -230,9 +246,11 @@ The same features work without the browser:
 ```bash
 roadmap-underwriter demo                                       # print the demo roadmap
 roadmap-underwriter underwrite ./my-docs --project "My product" # assess a folder of documents
+  # add --stage exploring|validating|scaling and --goal "what you're trying to find out"
 roadmap-underwriter check book.json                            # check a saved roadmap against the web
 roadmap-underwriter competitors book.json                      # map a saved roadmap's competitors
 roadmap-underwriter summary book.json                          # write an executive summary
+roadmap-underwriter directions book.json                       # suggest directions to take the product
 roadmap-underwriter eval                                       # run the evaluation suite
 roadmap-underwriter show book.json                             # print a saved roadmap
 ```

@@ -52,6 +52,9 @@ def main() -> None:
     uw.add_argument("paths", nargs="*", help="Files or folders (.md, .txt, .pdf). Default: demo docs")
     uw.add_argument("--project", default=None)
     uw.add_argument("--out", type=Path, default=Path("book.json"))
+    uw.add_argument("--stage", choices=["exploring", "validating", "scaling"], default="validating",
+                    help="How mature the product is; shapes what the review asks")
+    uw.add_argument("--goal", default="", help="What you're trying to find out right now")
 
     show = sub.add_parser("show", help="Print a saved book")
     show.add_argument("file", type=Path)
@@ -64,6 +67,9 @@ def main() -> None:
 
     summ = sub.add_parser("summary", help="Write an executive summary of a saved book")
     summ.add_argument("file", type=Path)
+
+    dirs = sub.add_parser("directions", help="Suggest directions to take the product, from a saved book")
+    dirs.add_argument("file", type=Path)
 
     ev = sub.add_parser("eval", help="Run the evaluation suite against the live model")
     ev.add_argument("--cases", type=Path, default=Path("evals/cases"))
@@ -133,6 +139,22 @@ def main() -> None:
             print(f"\n{titles[p.bet_id]}\n  Might stand out: {p.advantage}\n  Exposed: {p.exposure}")
         print(f"\nSaved to {args.file}")
 
+    elif args.command == "directions":
+        from roadmap_underwriter.directions import ANGLES, write_directions
+        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+
+        book = Book.model_validate_json(read_text(args.file))
+        try:
+            d = write_directions(book, AnthropicLLM())
+        except RuntimeError as exc:
+            raise SystemExit(f"error: {exc}") from None
+        except Exception as exc:
+            raise SystemExit(f"error: {describe_error(exc)}") from None
+        args.file.write_text(book.model_dump_json(indent=2), encoding="utf-8")
+        for idea in d.ideas:
+            print(f"{ANGLES[idea.angle][0]}: {idea.title}\n  {idea.idea}\n  Prompted by: {idea.prompted_by}\n  First test: {idea.first_test}\n")
+        print("Ideas to consider, not findings.")
+
     elif args.command == "summary":
         from roadmap_underwriter.llm import AnthropicLLM, describe_error
         from roadmap_underwriter.summary import write_summary
@@ -200,7 +222,9 @@ def main() -> None:
             raise SystemExit(f"error: {exc}") from None
         print(f"Ingested {len(signals)} sections. Underwriting…\n")
         try:
-            book = underwrite(signals, llm, project=project)
+            from roadmap_underwriter.models import Stage
+
+            book = underwrite(signals, llm, project=project, stage=Stage(args.stage), goal=args.goal)
         except Exception as exc:
             from roadmap_underwriter.llm import describe_error
 

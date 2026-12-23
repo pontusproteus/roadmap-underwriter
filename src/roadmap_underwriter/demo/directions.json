@@ -1,0 +1,35 @@
+{
+  "note": "Recorded directions for the fictional Ledgerly demo. [[url]] is replaced by that page's id.",
+  "directions": {
+    "ideas": [
+      {
+        "angle": "different_user",
+        "title": "Chasers for bookkeepers",
+        "idea": "Offer the AI chasers to bookkeepers who chase payments for many small clients at once. One person sending dozens of awkward reminders a week has the same problem as a single business owner, only sharper.",
+        "prompted_by": "The chasers bet [bet-2] rests on reminders being awkward to write rather than forgotten, which applies even more to someone writing them on other people's behalf.",
+        "first_test": "Ask five bookkeepers how they chase late invoices today and show them three drafted chasers for one of their real clients."
+      },
+      {
+        "angle": "different_job",
+        "title": "Know who will pay late",
+        "idea": "Use the payment history Ledgerly already holds to warn a business which customers are likely to pay late, before the invoice goes out, so they can ask for a deposit or shorter terms.",
+        "prompted_by": "Late payment is the users' most pressing problem [bet-2], and chasing only helps after the fact.",
+        "first_test": "Pull six months of invoices for ten customers and check by hand whether past lateness predicts the next late payment."
+      },
+      {
+        "angle": "flip_a_finding",
+        "title": "Make pay by bank about getting paid",
+        "idea": "Instead of offering pay by bank as a feature, which a competitor now gives away free, put the payment link inside the chaser emails, where the payer is already being asked to act.",
+        "prompted_by": "Invoicr launching pay by bank on every plan [[https://example.com/invoicr-pay-by-bank]] removes it as a reason to choose Ledgerly [bet-1], but the chasers [bet-2] are the moment a payer is most likely to pay.",
+        "first_test": "In the chaser beta, add a plain bank-transfer link to half the reminders and compare how quickly those invoices are paid."
+      },
+      {
+        "angle": "narrower_start",
+        "title": "One currency, one corridor",
+        "idea": "Rather than full multi-currency invoicing, support euro invoices only, for UK businesses with clients in Ireland and the euro area, and see whether anyone asks for more.",
+        "prompted_by": "Demand for multi-currency [bet-3] is unsized, and a specialist already offers 30 currencies [[https://example.net/tallyflow]], so matching it is the expensive route.",
+        "first_test": "Count how many current customers have sent any invoice to a client outside the UK in the past year."
+      }
+    ]
+  }
+}

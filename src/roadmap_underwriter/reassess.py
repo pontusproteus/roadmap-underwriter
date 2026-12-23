@@ -80,7 +80,7 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
     """Revise `book` in place. Returns it."""
     sources = [s for s in book.signals if s.source in ("document", "clarification")]
     by_id = {s.id: s for s in book.signals}
-    prompt = format_prompt(sources) + REVISE.format(current=_current(book))
+    prompt = format_prompt(sources, book.stage, book.learning_goal) + REVISE.format(current=_current(book))
     result = llm.complete_json(SYSTEM, prompt, _schema_with_ids())
 
     old_bets = {b.id: b for b in book.bets}

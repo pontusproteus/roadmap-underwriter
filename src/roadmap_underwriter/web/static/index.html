@@ -120,6 +120,16 @@
   .question-card .q-text { margin: 0.15rem 0 0.25rem; font: 600 1.05rem/1.45 var(--serif); }
   .question-card .note { margin: 0 0 0.6rem; }
   .answer-form textarea { display: block; width: 100%; padding: 0.4rem 0.5rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; font: inherit; margin-bottom: 0.5rem; }
+  .stage-line { margin: 0.25rem 0 0; color: var(--ink-soft); }
+  .stage-form { max-width: 68ch; margin: 0.5rem 0 1rem; display: grid; gap: 0.6rem; }
+  .stage-form label { display: grid; gap: 0.25rem; }
+  .stage-form .hint, form.sheet .hint { color: var(--ink-soft); font-size: 0.88rem; }
+  .r-early { color: var(--ink-soft); }
+  .idea { padding: 1rem 0; border-top: 1px solid var(--rule); max-width: 68ch; }
+  .idea .angle { margin: 0; font-size: 0.85rem; color: var(--ink-soft); }
+  .idea h3 { margin: 0.15rem 0 0.4rem; font: 600 1.15rem/1.4 var(--serif); }
+  .idea p { margin: 0.35rem 0; }
+  .idea .label { font-weight: 600; }
   .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
@@ -131,7 +141,7 @@
   .share-what label.inline { display: block; margin: 0.3rem 0; }
   label.check { display: flex; gap: 0.5rem; align-items: baseline; margin: 0 0 0.3rem; }
   .exported #open-settings, .exported #compete, .exported #check, .exported #new, .exported .edit-links,
-  .exported .add-note, .exported [data-view="context"], .exported [data-share] { display: none !important; }
+  .exported .add-note, .exported [data-view="context"], .exported [data-share], .exported #write-directions, .exported #show-grades, .exported .stage-change { display: none !important; }
   #export-note { padding: 1.25rem 1.5rem 2rem; color: var(--ink-soft); font-size: 0.9rem; border-top: 1px solid var(--rule); }
   #export-note a { color: var(--ink); }
 
@@ -367,6 +377,17 @@
     <p class="note">Your roadmap is sent to Anthropic to be assessed, and saved on this computer. <button type="button" class="link" id="privacy-link">What leaves your computer</button></p>
     <div class="fields">
       <label>Product name <input type="text" id="project" required placeholder="e.g. Ledgerly"></label>
+      <label>How far along is it?
+        <span class="hint">This changes what the review looks for. Exploring products aren't judged like funded ones.</span>
+        <select id="stage">
+          <option value="exploring">Exploring: working out whether there's a real problem and what might be useful</option>
+          <option value="validating" selected>Validating: testing whether people want it and will use or pay for it</option>
+          <option value="scaling">Scaling: an established product deciding where to invest next</option>
+        </select>
+      </label>
+      <label>What are you trying to find out right now? <span class="hint">Optional. The review will focus on it.</span>
+        <input type="text" id="goal" maxlength="500" placeholder="e.g. Would PMs use this instead of a chat with an AI?">
+      </label>
       <div class="modes" role="radiogroup" aria-label="How to add your roadmap">
         <label><input type="radio" name="mode" value="write" checked> Write it here</label>
         <label><input type="radio" name="mode" value="upload"> Upload documents</label>
@@ -412,9 +433,17 @@ const TYPE = { demand: "Demand", competitive: "Competitive", effort: "Effort", s
 // An assumption is tested once verified evidence supports or contradicts it.
 const tested = (a) => a.links.some((l) => l.verified && l.stance !== "neutral");
 const RATING_LABEL = (r) => r === "NR" ? "Not rated" : `Rating ${r}`;
+// Exploring products hide letter ratings by default: at that stage most assumptions are
+// untested, and an E says more about the stage than the idea. The rules don't change.
+let showGrades = false;
+const STAGES = { exploring: "Exploring", validating: "Validating", scaling: "Scaling" };
+const gradesHidden = () => book.stage === "exploring" && !showGrades;
+const gLetter = (r) => gradesHidden() ? "–" : r;
+const gClass = (r) => gradesHidden() ? "r-early" : `r-${r}`;
+const gLabel = (r) => gradesHidden() ? "Too early to rate" : RATING_LABEL(r);
 const STANCE = { supports: "Supports", contradicts: "Contradicts", neutral: "Neutral" };
 
-let book = null, signals = {}, current = null;
+let book = null, signals = {}, current = null, openBookId = null;
 
 // On GitHub Pages there is no server: serve the pre-built demo book read-only.
 const STATIC = Boolean(window.STATIC_DEMO);
@@ -451,6 +480,8 @@ async function loadBooks(selectId) {
 }
 
 async function openBook(id) {
+  if (openBookId !== id) showGrades = false;
+  openBookId = id;
   book = await api(`/api/books/${encodeURIComponent(id)}`);
   signals = Object.fromEntries(book.signals.map((s) => [s.id, s]));
   renderLedger();
@@ -489,14 +520,19 @@ function renderLedger() {
       <span class="letter" aria-hidden="true">?</span>
       <span>Questions and context${book.needs_reassessment ? `<span class="flag-note" style="color:var(--watch)">Re-assess to apply your changes</span>` : ""}</span>
       <span class="pct">${openQuestions().length || ""}</span>
+    </button>
+    <button class="bet-row market-row" data-view="directions">
+      <span class="letter" aria-hidden="true">↗</span>
+      <span>Directions${book.directions && directionsStale() ? `<span class="flag-note" style="color:var(--watch)">Out of date</span>` : ""}</span>
+      <span class="pct">${book.directions ? book.directions.ideas.length : ""}</span>
     </button>` + HORIZONS.map(([key, label]) => {
     const bets = book.bets.filter((b) => b.horizon === key);
     if (!bets.length) return "";
     return `<h2>${label}</h2>` + bets.map((b) => `
       <button class="bet-row" data-bet="${esc(b.id)}">
-        <span class="letter r-${esc(b.risk_rating)}" aria-label="${RATING_LABEL(b.risk_rating)}">${esc(b.risk_rating)}</span>
+        <span class="letter ${gClass(b.risk_rating)}" aria-label="${gLabel(b.risk_rating)}">${esc(gLetter(b.risk_rating))}</span>
         <span>${esc(b.title)}${b.inferred ? `<span class="inferred-note">Inferred, not on your roadmap</span>` : ""}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last web check</span>` : ""}</span>
-        <span class="pct">${b.risk_rating === "NR" ? "" : pct(b.confidence)}</span>
+        <span class="pct">${b.risk_rating === "NR" || gradesHidden() ? "" : pct(b.confidence)}</span>
       </button>`).join("");
   }).join("") + `
     <h2>Market</h2>
@@ -509,6 +545,7 @@ function renderLedger() {
   nav.querySelector("[data-view=competitors]").addEventListener("click", openCompetitors);
   nav.querySelector("[data-view=summary]").addEventListener("click", openSummary);
   nav.querySelector("[data-view=context]").addEventListener("click", () => openContext());
+  nav.querySelector("[data-view=directions]").addEventListener("click", openDirections);
 }
 
 const openQuestions = (betId) => (book.questions || []).filter((q) => !q.answer_id && (betId === undefined || q.bet_id === betId));
@@ -516,7 +553,7 @@ const openQuestions = (betId) => (book.questions || []).filter((q) => !q.answer_
 function renderCase(text) {
   return esc(text).replace(/\[(bet-\d+)\]/g, (_, id) => {
     const b = book.bets.find((x) => x.id === id);
-    return b ? `<button class="cite r-${esc(b.risk_rating)}" data-goto="${id}" title="Open: ${esc(b.title)}" aria-label="Open bet: ${esc(b.title)}, ${RATING_LABEL(b.risk_rating)}">${esc(clip(b.title, 48))} <span class="cite-rating">${esc(b.risk_rating)}</span></button>` : "";
+    return b ? `<button class="cite ${gClass(b.risk_rating)}" data-goto="${id}" title="Open: ${esc(b.title)}" aria-label="Open bet: ${esc(b.title)}, ${gLabel(b.risk_rating)}">${esc(clip(b.title, 48))}${gradesHidden() ? "" : ` <span class="cite-rating">${esc(b.risk_rating)}</span>`}</button>` : "";
   }).replace(/\[((?:doc|web|hn|note|clar):[^\]]+)\]/g, (_, id) => {
     const s = signals[id];
     if (!s) return "";
@@ -547,7 +584,7 @@ function openBet(id, openAssumption) {
 
   $("#file").innerHTML = `
     <div class="file-head">
-      <div class="rating r-${esc(bet.risk_rating)}" aria-label="${RATING_LABEL(bet.risk_rating)}">${esc(bet.risk_rating)}</div>
+      <div class="rating ${gClass(bet.risk_rating)}" aria-label="${gLabel(bet.risk_rating)}">${esc(gLetter(bet.risk_rating))}</div>
       <div>
         <h2>${esc(bet.title)}${bet.edited ? `<span class="tag">Edited by you</span>` : ""}</h2>
         <p class="edit-links"><button class="link" id="edit-bet">Edit</button> <button class="link" id="remove-bet">Remove bet</button></p>
@@ -561,8 +598,8 @@ function openBet(id, openAssumption) {
           <button class="btn" type="submit">Save</button> <button class="btn quiet" type="button" data-cancel>Cancel</button>
         </form>
         ${bet.inferred ? `<p>Inferred from your product description. It isn't on your roadmap; the model proposed it. Edit it to keep it, or remove it.</p>` : ""}
-        <p>${bet.risk_rating === "NR"
-          ? `${stateCounts(bet)}.`
+        <p>${bet.risk_rating === "NR" || gradesHidden()
+          ? `${gradesHidden() ? "Too early to rate: this product is exploring. " : ""}${stateCounts(bet)}.`
           : `Confidence ${pct(bet.confidence)}. ${stateCounts(bet)}.`}${checked}</p>
         <p class="weakest">${esc(bet.confidence_note)}</p>
       </div>
@@ -635,7 +672,7 @@ const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, "
 function isStale() {
   if (!book.summary) return false;
   const written = new Date(book.summary.written_at);
-  return [book.last_checked, book.competitors_mapped].some((t) => t && new Date(t) > written);
+  return [book.assessed_at, book.last_checked, book.competitors_mapped].some((t) => t && new Date(t) > written);
 }
 
 function wire(root) {
@@ -695,9 +732,9 @@ function openCard(betId) {
 
   $("#file").innerHTML = `
     <div class="card-frame" id="card-frame" tabindex="-1" aria-label="Card. Press Escape to close full size.">
-      <div class="card" id="card" role="img" aria-label="Card: ${esc(bet.title)}, ${RATING_LABEL(bet.risk_rating)}">
+      <div class="card" id="card" role="img" aria-label="Card: ${esc(bet.title)}, ${gLabel(bet.risk_rating)}">
         <div class="card-top">
-          <div class="rating r-${esc(bet.risk_rating)}">${esc(bet.risk_rating)}</div>
+          <div class="rating ${gClass(bet.risk_rating)}">${esc(gLetter(bet.risk_rating))}</div>
           <div>
             <p class="card-kicker">${esc(book.project)}: a roadmap bet planned for ${esc(horizon.toLowerCase())}</p>
             <h2>${esc(clip(bet.title, 90))}</h2>
@@ -785,7 +822,7 @@ function openSummary() {
   // Everything in "at a glance" is counted from the book, never written by the model.
   const ratings = {};
   book.bets.forEach((b) => (ratings[b.risk_rating] = (ratings[b.risk_rating] || 0) + 1));
-  const ratingText = ["A", "B", "C", "D", "E", "NR"].filter((r) => ratings[r]).map((r) => `${ratings[r]} ${r === "NR" ? "not rated" : r}`).join(", ");
+  const ratingText = gradesHidden() ? "Too early to rate" : ["A", "B", "C", "D", "E", "NR"].filter((r) => ratings[r]).map((r) => `${ratings[r]} ${r === "NR" ? "not rated" : r}`).join(", ");
   const all = book.bets.flatMap((b) => b.assumptions);
   const untested = all.filter((a) => !tested(a)).length;
   const flags = book.bets.filter((b) => latestFlag(b.id));
@@ -797,6 +834,7 @@ function openSummary() {
       <div>
         <h2>Executive summary</h2>
         <p>${esc(book.project)}${s ? `. Written ${day(s.written_at)} from this roadmap's assessment alone.` : ""}</p>
+        ${stageLine()}
         <p class="share-links"><button class="link" data-share="roadmap">Share this roadmap</button></p>
       </div>
     </div>
@@ -807,12 +845,12 @@ function openSummary() {
       <div><dt>Evidence freshness</dt><dd>${freshness().headline}<small>${freshness().detail}</small></dd></div>
       <div><dt>Competitors</dt><dd>${book.competitors_mapped ? book.competitors.length : "–"}<small>${book.competitors_mapped ? `${direct} with a direct overlap` : "Not mapped yet"}</small></dd></div>
     </dl>
-    ${fragileBet() ? `<p class="fragile">Most fragile bet: <button class="link" data-goto="${esc(fragileBet().id)}">${esc(fragileBet().title)}</button> <span class="r-${esc(fragileBet().risk_rating)}">${RATING_LABEL(fragileBet().risk_rating)}</span>. <button class="link" data-card="${esc(fragileBet().id)}">See its card</button></p>` : ""}
+    ${fragileBet() ? `<p class="fragile">Most fragile bet: <button class="link" data-goto="${esc(fragileBet().id)}">${esc(fragileBet().title)}</button>${gradesHidden() ? "" : ` <span class="r-${esc(fragileBet().risk_rating)}">${RATING_LABEL(fragileBet().risk_rating)}</span>`}. <button class="link" data-card="${esc(fragileBet().id)}">See its card</button></p>` : ""}
     ${!s ? `
       <p class="note" style="margin-top:2rem">No summary yet. The summary is written from this roadmap&#39;s assessment alone: its ratings, assumptions, evidence, flags and competitor map.</p>
       <p><button class="btn" id="write-summary">Write summary</button></p>`
     : `
-      ${isStale() ? `<div class="stale"><span>This summary was written before the latest web check or competitor map.</span><button class="btn quiet" id="write-summary">Rewrite summary</button></div>` : ""}
+      ${isStale() ? `<div class="stale"><span>This summary was written before the latest assessment, web check or competitor map.</span><button class="btn quiet" id="write-summary">Rewrite summary</button></div>` : ""}
       <p class="headline">${renderCase(s.headline)}</p>
       <p class="verdict">${renderCase(s.verdict)}</p>
       ${s.sections.map((x) => `<div class="summary-section"><h3>${esc(x.title)}</h3><p>${renderCase(x.body)}</p></div>`).join("")}
@@ -820,13 +858,94 @@ function openSummary() {
       ${s.caveats.length ? `<h3>Limits of this analysis</h3><ul class="summary-list">${s.caveats.map((x) => `<li>${renderCase(x)}</li>`).join("")}</ul>` : ""}
       ${isStale() ? "" : `<p style="margin-top:2rem"><button class="btn quiet" id="write-summary">Rewrite summary</button></p>`}`}`;
   wire($("#file"));
+  wireStage();
   $("#write-summary")?.addEventListener("click", writeSummary);
+}
+
+function stageLine() {
+  const stage = STAGES[book.stage || "validating"];
+  return `<p class="stage-line">Stage: ${esc(stage)}.${book.learning_goal ? ` Trying to find out: ${esc(book.learning_goal)}` : ""}
+    <button class="link stage-change" data-stage-change>Change</button>
+    ${book.stage === "exploring" ? `<button class="link" id="show-grades">${showGrades ? "Hide ratings" : "Show ratings anyway"}</button>` : ""}</p>`;
+}
+
+function wireStage() {
+  $("#file").querySelector("[data-stage-change]")?.addEventListener("click", () => openContext("stage"));
+  $("#show-grades")?.addEventListener("click", () => {
+    showGrades = !showGrades;
+    renderLedger();
+    openSummary();
+  });
+}
+
+// --- Directions ---------------------------------------------------------------------------
+
+const ANGLES = {
+  different_user: "A different user",
+  different_job: "A different job",
+  flip_a_finding: "Turn a finding round",
+  narrower_start: "Start narrower",
+  adjacent_use: "Use what's there",
+};
+
+function directionsStale() {
+  const d = book.directions;
+  if (!d) return false;
+  const written = new Date(d.written_at);
+  return d.stage !== book.stage || [book.assessed_at, book.last_checked, book.competitors_mapped].some((t) => t && new Date(t) > written);
+}
+
+function openDirections() {
+  current = null;
+  document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.view === "directions"));
+  const d = book.directions;
+  $("#file").innerHTML = `
+    <div class="file-head" style="grid-template-columns: 1fr">
+      <div>
+        <h2>Directions</h2>
+        <p>Ideas for where you could take the product, each prompted by something in the evidence. They're for you to consider, not findings, and they don't change any rating.${d ? ` Written ${day(d.written_at)}.` : ""}</p>
+        ${stageLine()}
+      </div>
+    </div>
+    ${!d ? `
+      <p class="note" style="margin-top:1.5rem">No directions yet. The model looks at this roadmap's assessment from five angles: a different user, a different job, turning a finding round, starting narrower, and using what's already there.</p>
+      <p><button class="btn" id="write-directions">Suggest directions</button></p>`
+    : `
+      ${directionsStale() ? `<div class="stale"><span>These were written before the latest assessment, web check, competitor map or stage change.</span><button class="btn quiet" id="write-directions">Suggest again</button></div>` : ""}
+      ${d.ideas.length ? d.ideas.map((i) => `
+        <article class="idea">
+          <p class="angle">${esc(ANGLES[i.angle] || i.angle)}</p>
+          <h3>${esc(i.title)}</h3>
+          <p>${renderCase(i.idea)}</p>
+          <p><span class="label">Prompted by:</span> ${renderCase(i.prompted_by)}</p>
+          <p><span class="label">First test:</span> ${renderCase(i.first_test)}</p>
+        </article>`).join("") : `<p class="note">The model found nothing in the evidence to build ideas on. Add notes or check the web, then try again.</p>`}
+      ${directionsStale() ? "" : `<p style="margin-top:2rem"><button class="btn quiet" id="write-directions">Suggest again</button></p>`}`}`;
+  wire($("#file"));
+  wireStage();
+  $("#write-directions")?.addEventListener("click", writeDirections);
+}
+
+function writeDirections() {
+  const bookId = $("#books").value;
+  return runJob($("#write-directions"), "Thinking…", async () => {
+    if (STATIC) return notice("Suggest directions", `This online demo is read-only. To get directions for your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
+    const { live } = await api("/api/status");
+    if (!live) return notice("Suggest directions", "This needs an Anthropic key. Add it in Settings.");
+    try {
+      const { id } = await api(`/api/books/${encodeURIComponent(bookId)}/directions`, { method: "POST" });
+      await loadBooks(id);
+      openDirections();
+    } catch (err) {
+      notice("No directions were written", esc(err.message));
+    }
+  });
 }
 
 // Jobs that call paid APIs. The button locks the moment it's clicked, before any
 // other request, and every job button stays locked until the job ends, so a
 // double-click can't start a second search. The server refuses overlapping jobs too.
-const JOB_BUTTONS = ["#compete", "#check", "#write-summary", "#new", "#upload-go", "#reassess"];
+const JOB_BUTTONS = ["#compete", "#check", "#write-summary", "#write-directions", "#new", "#upload-go", "#reassess"];
 let jobRunning = false;
 
 async function runJob(btn, busyText, work) {
@@ -1049,9 +1168,22 @@ async function openContext(focusQuestion) {
       </div>
     </div>
     <div class="${book.needs_reassessment ? "stale" : "reassess-row"}">
-      <span>${book.needs_reassessment ? "You've changed the context or documents since the last assessment. Re-assess to apply your changes." : "Re-assessing revises the current assessment. Your notes, web evidence and edits are kept."}</span>
+      <span>${book.needs_reassessment ? "You've changed the context, documents or stage since the last assessment. Re-assess to apply your changes." : "Re-assessing revises the current assessment. Your notes, web evidence and edits are kept."}</span>
       <button class="btn ${book.needs_reassessment ? "" : "quiet"}" id="reassess">Re-assess roadmap</button>
     </div>
+
+    <h3 id="stage-heading">Product stage</h3>
+    <form class="stage-form" id="stage-form">
+      <label>How far along is it?
+        <span class="hint">Changes what the review looks for. Ratings use the same rules at every stage; exploring products just don't show them by default.</span>
+        <select name="stage">${Object.entries(STAGES).map(([k, l]) => `<option value="${k}" ${k === (book.stage || "validating") ? "selected" : ""}>${l}</option>`).join("")}</select>
+      </label>
+      <label>What are you trying to find out right now? <span class="hint">Optional.</span>
+        <input type="text" name="goal" maxlength="500" value="${esc(book.learning_goal || "")}">
+      </label>
+      <p class="error" role="alert"></p>
+      <p><button class="btn quiet" type="submit">Save stage</button></p>
+    </form>
 
     <h3>Questions from the model</h3>
     ${book.questions.length ? book.questions.map((q) => {
@@ -1124,7 +1256,16 @@ async function openContext(focusQuestion) {
       .catch((err) => formError(form, err));
   }));
   $("#reassess").addEventListener("click", reassessBook);
-  if (focusQuestion) {
+  $("#stage-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const d = new FormData(e.target);
+    editBook("/stage", "PATCH", { stage: d.get("stage"), goal: d.get("goal") }, () => openContext("stage"))
+      .catch((err) => formError(e.target, err));
+  });
+  if (focusQuestion === "stage") {
+    $("#stage-heading").scrollIntoView({ block: "start" });
+    $("#stage-form select").focus();
+  } else if (focusQuestion) {
     const card = document.getElementById(`q-${focusQuestion}`);
     card?.scrollIntoView({ block: "center" });
     card?.querySelector("textarea:not([hidden])")?.focus();
@@ -1439,6 +1580,8 @@ $("#upload-form").addEventListener("submit", async (e) => {
   const project = $("#project").value.trim();
   const body = new FormData();
   body.append("project", project);
+  body.append("stage", $("#stage").value);
+  body.append("goal", $("#goal").value.trim());
   const mode = $('input[name="mode"]:checked').value;
   if (mode === "sample") {
     if (!sample) { $("#upload-error").textContent = "Choose a sample."; return; }
