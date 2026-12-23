@@ -81,6 +81,7 @@
     border: 1px solid var(--rule); background: var(--sheet); border-radius: 2px; cursor: pointer; vertical-align: 0.1em;
   }
   .cite:hover { border-color: var(--ink); }
+  .cite-rating { font-weight: 600; margin-left: .15em; }
 
   .assumption { border-top: 1px solid var(--rule); }
   .assumption:last-child { border-bottom: 1px solid var(--rule); }
@@ -515,7 +516,7 @@ const openQuestions = (betId) => (book.questions || []).filter((q) => !q.answer_
 function renderCase(text) {
   return esc(text).replace(/\[(bet-\d+)\]/g, (_, id) => {
     const b = book.bets.find((x) => x.id === id);
-    return b ? `<button class="cite r-${esc(b.risk_rating)}" data-goto="${id}" title="Open: ${esc(b.title)}" aria-label="Open bet: ${esc(b.title)}, ${RATING_LABEL(b.risk_rating)}">${esc(b.risk_rating)}</button>` : "";
+    return b ? `<button class="cite r-${esc(b.risk_rating)}" data-goto="${id}" title="Open: ${esc(b.title)}" aria-label="Open bet: ${esc(b.title)}, ${RATING_LABEL(b.risk_rating)}">${esc(clip(b.title, 48))} <span class="cite-rating">${esc(b.risk_rating)}</span></button>` : "";
   }).replace(/\[((?:doc|web|hn|note|clar):[^\]]+)\]/g, (_, id) => {
     const s = signals[id];
     if (!s) return "";

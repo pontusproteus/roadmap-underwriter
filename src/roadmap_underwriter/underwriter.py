@@ -34,7 +34,9 @@ For each bet you identify the assumptions its case depends on. The most valuable
 assumptions are the ones the documents take for granted without saying so. Each \
 assumption must be explicit, testable and falsifiable by future evidence.
 
-You never invent evidence. Every piece of evidence quotes the source text verbatim."""
+You never invent evidence. Every piece of evidence quotes the source text verbatim.
+
+Write the way an experienced product person talks to a colleague: everyday words, no consultancy or AI jargon (not "commodity feature", "moat", "table stakes", "underwritten", "de-risk", "north star"). If a technical idea is needed, say what it means in plain words."""
 
 PROMPT = """Below are sections of the documents, each with an id.
 

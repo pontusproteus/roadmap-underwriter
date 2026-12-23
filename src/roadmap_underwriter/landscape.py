@@ -51,7 +51,7 @@ given. You never name a product that isn't in the results, and every quote is \
 copied verbatim from the result it cites. Many results are vendors writing \
 about their own market, often ranking themselves first: treat their claims about \
 themselves and their rivals as marketing. When the results don't show an \
-advantage, you say so plainly instead of guessing."""
+advantage, you say so plainly instead of guessing. Write the way an experienced product person talks to a colleague: everyday words, no consultancy or AI jargon (not "commodity feature", "moat", "table stakes", "underwritten", "de-risk", "north star"). If a technical idea is needed, say what it means in plain words."""
 
 ANALYSE_PROMPT = """Search results:
 
