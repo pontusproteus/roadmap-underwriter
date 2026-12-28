@@ -348,6 +348,87 @@ def patch_economics(
     return _change_book(book_id, lambda b: set_economics(b, bet_id, value_per_year, cost_weeks, delay_per_month, basis))
 
 
+@app.post("/api/books/{book_id}/customer-evidence")
+async def upload_customer_evidence(
+    book_id: str, kind: str = Form(...), trust: str = Form(...), files: list[UploadFile] = File(...),
+) -> dict:
+    """Read customer files against the roadmap's assumptions; what's found waits for review."""
+    from roadmap_underwriter.customer import MAX_FILES, add_customer_evidence, sections_from
+
+    if len(files) > MAX_FILES:
+        raise HTTPException(400, f"Choose up to {MAX_FILES} files.")
+    parsed = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for f in files:
+            name = Path(f.filename or "file.txt").name
+            if not name.lower().endswith((".txt", ".md", ".markdown", ".pdf", ".csv")):
+                raise HTTPException(400, f"{name}: use text, Markdown, PDF or CSV files.")
+            data = await f.read()
+            path = Path(tmp) / name
+            path.write_bytes(data)
+            try:
+                parsed.append((name, sections_from(name, data, None if name.lower().endswith(".csv") else path)))
+            except Exception:
+                raise HTTPException(400, f"{name} couldn't be read.") from None
+
+    def run(book, llm):
+        try:
+            return add_customer_evidence(book, parsed, kind, trust, llm)
+        except ValueError as exc:
+            raise RuntimeError(str(exc)) from None
+
+    new_id, _, counts = _run_web_job(book_id, run, needs_web=False)
+    return {"id": new_id, **counts}
+
+
+@app.post("/api/books/{book_id}/customer-evidence/review")
+def review_customer_evidence(book_id: str, accept: list[str] = Body([]), reject: list[str] = Body([])) -> dict:
+    from roadmap_underwriter.customer import review
+
+    holder = {}
+
+    def change(book):
+        holder.update(review(book, accept, reject))
+
+    result = _change_book(book_id, change)
+    return {**result, **holder}
+
+
+@app.get("/api/books/{book_id}/bets/{bet_id}/jira-comment")
+def jira_comment_draft(book_id: str, bet_id: str) -> dict:
+    from roadmap_underwriter.jira_post import draft_comment, suggested_keys
+
+    book = get_book(book_id)
+    try:
+        return {"text": draft_comment(book, bet_id), "keys": suggested_keys(book, bet_id)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+
+
+@app.post("/api/books/{book_id}/bets/{bet_id}/jira-comment")
+def post_jira_comment(book_id: str, bet_id: str, key: str = Body(...), text: str = Body(...)) -> dict:
+    """Send the comment the user has seen and approved, then record it on the roadmap."""
+    from roadmap_underwriter.connectors.boards import BoardError
+    from roadmap_underwriter.connectors.jira import JiraConnector
+
+    text = text.strip()
+    if not text or len(text) > 5000:
+        raise HTTPException(400, "Write a comment of up to 5,000 characters.")
+    if not any(b.id == bet_id for b in get_book(book_id).bets):
+        raise HTTPException(400, "That bet isn't on this roadmap.")
+    try:
+        url = JiraConnector().post_comment(key.strip().upper(), text)
+    except BoardError as exc:
+        raise HTTPException(400, str(exc)) from None
+
+    def record(book):
+        book.jira_posts.append({"bet_id": bet_id, "key": key.strip().upper(), "url": url,
+                                "posted_at": datetime.now(timezone.utc).isoformat()})
+
+    result = _change_book(book_id, record)
+    return {**result, "url": url}
+
+
 @app.patch("/api/books/{book_id}/currency")
 def patch_currency(book_id: str, currency: str = Body(..., embed=True)) -> dict:
     def change(b):

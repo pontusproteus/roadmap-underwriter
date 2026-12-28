@@ -230,6 +230,8 @@ class Book(BaseModel):
     learning_goal: str = ""               # what the team is trying to find out right now
     directions: Directions | None = None
     imports: list[ImportRecord] = []      # Jira and GitHub sources, for updating later
+    pending_evidence: list[dict] = []     # customer evidence the model found, waiting for a person to accept
+    jira_posts: list[dict] = []           # assessments posted to Jira tickets: bet_id, key, url, posted_at
     currency: str = "£"                   # for value and cost of delay
     portfolio: list[dict] = []            # derived by economics.portfolio() whenever the book is loaded
     code_repo: str = ""                   # repository Check the code may read source files from; empty: off

@@ -220,6 +220,10 @@
   .update-all p { margin: 0.3rem 0; }
   .recent { max-width: 72ch; margin: 1.5rem 0 0; }
   .recent ul { padding-left: 1.1rem; }
+  .review-group { padding: 0.6rem 0; border-top: 1px solid var(--rule); }
+  .review-item { display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.4rem; margin: 0.4rem 0; cursor: pointer; }
+  .review-item blockquote { margin: 0; font-style: italic; }
+  .review-item .meta { display: block; font-size: 0.86rem; color: var(--ink-soft); margin-top: 0.15rem; }
   .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
@@ -440,6 +444,23 @@
     <div id="settings-body"></div>
     <footer><span class="note" id="settings-file"></span><button class="btn quiet" id="settings-close">Close</button></footer>
   </div>
+</dialog>
+
+<dialog id="jira-post" aria-labelledby="jira-post-title">
+  <form method="dialog" id="jira-post-form" class="sheet">
+    <h2 id="jira-post-title">Post to Jira</h2>
+    <p class="hint">Adds this as a comment on a Jira ticket, so the team sees the conclusion where they work. Nothing is sent until you select Post comment, and nothing else in Jira changes.</p>
+    <label>Ticket
+      <input id="jira-post-key" list="jira-post-keys" required autocomplete="off" spellcheck="false" placeholder="KAN-12">
+      <datalist id="jira-post-keys"></datalist>
+    </label>
+    <p class="hint" id="jira-post-suggest"></p>
+    <label>Comment <span class="hint">Edit it if you like. This is exactly what will be posted.</span>
+      <textarea id="jira-post-text" rows="9" maxlength="5000" required></textarea>
+    </label>
+    <p class="error" role="alert" id="jira-post-error"></p>
+    <p><button class="btn" type="submit" id="jira-post-go">Post comment</button> <button class="btn quiet" type="button" id="jira-post-cancel">Cancel</button></p>
+  </form>
 </dialog>
 
 <dialog id="share" aria-labelledby="share-title">
@@ -771,7 +792,8 @@ function openBet(id, openAssumption) {
       <div>
         <h2>${esc(bet.title)}${bet.edited ? `<span class="tag">Edited by you</span>` : ""}</h2>
         <p class="edit-links"><button class="link" id="edit-bet">Edit</button> <button class="link" id="remove-bet">Remove bet</button></p>
-        <p class="share-links"><button class="link" data-card="${esc(bet.id)}">Card</button> <button class="link" data-share="bet" data-bet-id="${esc(bet.id)}">Share</button></p>
+        <p class="share-links"><button class="link" data-card="${esc(bet.id)}">Card</button> <button class="link" data-share="bet" data-bet-id="${esc(bet.id)}">Share</button>${!STATIC && !EXPORTED && (book.imports || []).some((r) => r.kind === "jira") ? ` <button class="link" data-jira-post="${esc(bet.id)}">Post to Jira</button>` : ""}</p>
+        ${(book.jira_posts || []).filter((x) => x.bet_id === bet.id).slice(-1).map((x) => `<p class="note">Posted to <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.key)}</a> on ${day(x.posted_at)}.</p>`).join("")}
         <form class="edit-form" id="bet-form" hidden>
           <label>Name <input type="text" name="title" value="${esc(bet.title)}" maxlength="200" required></label>
           <label>When
@@ -862,10 +884,12 @@ function isStale() {
 }
 
 function wire(root) {
+  if (root === $("#file")) delete root.dataset.view;  // drawSteps sets it again after wiring
   root.querySelectorAll("[data-source]").forEach((el) =>
     el.addEventListener("click", () => showSource(el.dataset.source, el.dataset.quote)));
   root.querySelectorAll("[data-goto]").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.goto)));
   root.querySelectorAll("[data-card]").forEach((el) => el.addEventListener("click", () => openCard(el.dataset.card)));
+  root.querySelectorAll("[data-jira-post]").forEach((el) => el.addEventListener("click", () => openJiraPost(el.dataset.jiraPost)));
   root.querySelectorAll("[data-share]").forEach((el) => el.addEventListener("click", () => openShare(el.dataset.share, el.dataset.betId)));
 }
 
@@ -1094,6 +1118,7 @@ function openSources(result) {
         <span class="meta">${r.kind === "github-code" ? `${r.files.length} ${r.files.length === 1 ? "file" : "files"} and recent activity` : `${r.items.length} items`}, imported ${day(r.imported_at)}</span></span>
         <button class="btn quiet" data-update-source="${k}">Update</button></li>`).join("")}</ul>`
       : `<p class="note">Nothing imported yet.</p>`}
+    ${customerSection()}
     ${codeSection()}
     <div class="add-source" id="add-source">
       <h3 style="margin-top:0">${src?.record ? `Update ${esc(src.record.label)}` : "Add a source"}</h3>
@@ -1114,6 +1139,58 @@ function openSources(result) {
     <h3>All documents</h3>
     <ul class="source-list">${docs.map((d) => `<li><span>${esc(d)}<span class="meta">${book.signals.filter((x) => x.id.startsWith(`doc:${d}#`)).length} sections${fromImports.has(d) ? ", imported" : ""}</span></span><span></span></li>`).join("")}</ul>`;
   wireSources();
+}
+
+const CUSTOMER_KINDS = { interview: "Customer interviews", ticket: "Support tickets", sales: "Sales call notes", survey: "Survey responses", other: "Other customer feedback" };
+const TRUST_HINT = { low: "Low: hearsay, a single anecdote, a leading question", medium: "Medium: real customers, but few or unstructured", high: "High: first-hand, from the people the bet is for" };
+
+function customerSection() {
+  const pending = book.pending_evidence || [];
+  const assumption = Object.fromEntries(book.bets.flatMap((b) => b.assumptions.map((a) => [a.id, [b, a]])));
+  const groups = {};
+  pending.forEach((x) => { (groups[x.assumption_id] ||= []).push(x); });
+  return `<section class="code-check" aria-labelledby="customer-title">
+    <h3 id="customer-title">Customer evidence</h3>
+    <p class="note">Upload interview transcripts, support tickets (a CSV export works), sales call notes or survey answers. The model reads them against every assumption and suggests quotes, for or against. Each quote is checked word for word, and nothing counts until you accept it.</p>
+    <form id="customer-form" class="value-form" style="grid-template-columns: 1fr 1fr">
+      <label>What are these?<select name="kind">${Object.entries(CUSTOMER_KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
+      <label>How much should they count?<select name="trust">${["medium", "high", "low"].map((t) => `<option value="${t}">${TRUST_HINT[t]}</option>`).join("")}</select></label>
+      <label class="wide">Files <span class="hint">Text, Markdown, PDF or CSV. Up to 20 files.</span><input type="file" name="files" multiple accept=".txt,.md,.markdown,.pdf,.csv" required></label>
+      <p class="error wide" role="alert" id="customer-error"></p>
+      <p class="wide"><button class="btn" type="submit" id="customer-go" data-job>Find evidence in these</button></p>
+    </form>
+    ${pending.length ? `<h4>Waiting for your review (${pending.length})</h4>
+      <p class="note">Tick the ones that are fair readings. Accepted quotes become evidence with the trust you chose and the bet is re-scored straight away.</p>
+      <div id="review-list">${Object.entries(groups).map(([aid, list]) => `
+        <div class="review-group"><p class="step-title">${esc(assumption[aid]?.[1].statement || aid)}</p>
+        <p class="step-what">${esc(assumption[aid]?.[0].title || "")}</p>
+        ${list.map((x) => `<label class="review-item"><input type="checkbox" value="${esc(x.id)}" checked>
+          <span><blockquote>${esc(x.quote)}</blockquote>
+          <span class="meta"><span class="${x.stance === "contradicts" ? "failing" : ""}">${x.stance === "contradicts" ? "Goes against it" : x.stance === "supports" ? "Supports it" : "Neutral"}</span> · ${esc(x.rationale)} · ${esc(signals[x.signal_id]?.title || x.signal_id)} · ${esc(x.trust)} trust${x.strength === "indirect" ? " · indirect" : ""}</span></span></label>`).join("")}
+        </div>`).join("")}</div>
+      <p><button class="btn" id="review-accept">Accept ticked</button> <button class="btn quiet" id="review-reject">Reject ticked</button></p>` : ""}
+  </section>`;
+}
+
+function wireCustomer() {
+  $("#customer-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const form = e.target, btn = $("#customer-go");
+    if (STATIC) return notice("Customer evidence", `This online demo is read-only. <a href="${REPO}">Run it on your computer</a> to add your own.`);
+    runJob(btn, "Reading…", async () => {
+      try {
+        const res = await api(`/api/books/${encodeURIComponent($("#books").value)}/customer-evidence`, { method: "POST", body: new FormData(form) });
+        await loadBooks(res.id, "sources");
+        notice("Customer evidence read", `${res.suggestions ? `Found ${res.suggestions} ${res.suggestions === 1 ? "passage" : "passages"} that bear on your assumptions. Review them under Customer evidence.` : "Nothing in those files bore clearly on your assumptions."}${res.dropped ? ` ${res.dropped} suggested ${res.dropped === 1 ? "quote wasn't" : "quotes weren't"} found word for word, so ${res.dropped === 1 ? "it was" : "they were"} dropped.` : ""}`);
+      } catch (err) {
+        $("#customer-error").textContent = err.message;
+      }
+    });
+  });
+  const ticked = () => [...document.querySelectorAll("#review-list input:checked")].map((b) => b.value);
+  const send = (body) => editBook("/customer-evidence/review", "POST", body, () => openSources()).catch((err) => notice("That wasn't saved", esc(err.message)));
+  $("#review-accept")?.addEventListener("click", () => send({ accept: ticked(), reject: [] }));
+  $("#review-reject")?.addEventListener("click", () => send({ accept: [], reject: ticked() }));
 }
 
 function codeSection() {
@@ -1204,6 +1281,7 @@ function wireSources() {
   $("#src-apply")?.addEventListener("click", applySource);
   $("#src-reassess")?.addEventListener("click", () => { openContext(); $("#reassess").click(); });
   $("#check-code")?.addEventListener("click", checkCode);
+  wireCustomer();
   $("#code-on")?.addEventListener("change", (e) => {
     const repo = e.target.checked ? ((book.imports || []).find((r) => r.kind === "github-code")?.label.replace(/^GitHub repository /, "") || book.code_repo) : "";
     editBook("/code-repo", "PATCH", { repo }, () => openSources()).catch((err) => notice("That wasn't saved", esc(err.message)));
@@ -1268,6 +1346,49 @@ async function applySource() {
   }
 }
 
+// --- Post to Jira ---------------------------------------------------------------------------
+
+let jiraPostBet = null;
+
+async function openJiraPost(betId) {
+  jiraPostBet = betId;
+  $("#jira-post-error").textContent = "";
+  try {
+    const { text, keys } = await api(`/api/books/${encodeURIComponent($("#books").value)}/bets/${encodeURIComponent(betId)}/jira-comment`);
+    $("#jira-post-text").value = text;
+    $("#jira-post-keys").innerHTML = keys.map((k) => `<option value="${esc(k)}">`).join("");
+    $("#jira-post-key").value = keys[0] || "";
+    $("#jira-post-suggest").textContent = keys.length
+      ? `Suggested from the tickets this bet's evidence came from: ${keys.join(", ")}.`
+      : "No ticket matched this bet. Type the key of the one it belongs to.";
+    $("#jira-post").showModal();
+    $("#jira-post-key").focus();
+  } catch (err) {
+    notice("Post to Jira", esc(err.message));
+  }
+}
+
+$("#jira-post-cancel").addEventListener("click", () => $("#jira-post").close());
+$("#jira-post-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const go = $("#jira-post-go");
+  go.disabled = true; go.textContent = "Posting…";
+  try {
+    const res = await api(`/api/books/${encodeURIComponent($("#books").value)}/bets/${encodeURIComponent(jiraPostBet)}/jira-comment`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: $("#jira-post-key").value.trim(), text: $("#jira-post-text").value }),
+    });
+    $("#jira-post").close();
+    await loadBooks(res.id);
+    openBet(jiraPostBet);
+    notice("Posted to Jira", `The comment is on <a href="${esc(res.url)}" target="_blank" rel="noopener noreferrer">${esc($("#jira-post-key").value.trim().toUpperCase())}</a>.`);
+  } catch (err) {
+    $("#jira-post-error").textContent = err.message;
+  } finally {
+    go.disabled = false; go.textContent = "Post comment";
+  }
+});
+
 // --- Next steps: the order of work, what's done, and what's out of date ---------------------
 
 let svc = { live: true, web: true };     // refreshed from /api/status when Next steps opens
@@ -1292,6 +1413,11 @@ function steps() {
       state: book.needs_reassessment ? "stale" : "done",
       status: book.needs_reassessment ? "You've changed answers, sources or the stage since the last assessment" : "Nothing new to apply",
       action: "Re-assess", run: "reassess" },
+    { key: "customer", title: (book.pending_evidence || []).length ? `Review ${(book.pending_evidence || []).length} pieces of customer evidence` : "Add customer evidence", optional: true,
+      what: "Optional, but the strongest evidence there is. Upload interview transcripts, support tickets or call notes; the model suggests quotes and you accept the fair ones.",
+      state: (book.pending_evidence || []).length ? "todo" : book.signals.some((x) => x.source === "customer") ? "done" : "off",
+      status: (book.pending_evidence || []).length ? "Waiting for your review" : book.signals.some((x) => x.source === "customer") ? "Customer evidence added" : "None added yet",
+      action: (book.pending_evidence || []).length ? "Review" : "Add", open: () => { openSources(); document.getElementById("customer-title")?.scrollIntoView({ block: "start" }); } },
     { key: "evidence", title: "Find evidence online",
       what: "Searches the web and Hacker News for evidence for and against your demand, market and strategy assumptions. A bet is flagged only if an assumption changes.",
       state: needWeb ? "off" : !book.last_checked ? "todo" : after(book.assessed_at, book.last_checked) || old(book.last_checked) ? "stale" : "done",
@@ -1322,10 +1448,21 @@ function steps() {
 const STEP_VIEW = { check: null, competitors: "competitors", code: "sources", economics: "portfolio", summary: "summary", directions: "directions", reassess: "context" };
 const STEP_MARK = { done: "✓", todo: "○", stale: "!", off: "–", running: "…" };
 
-async function openSteps(result) {
+// Draws straight away from the last known service status, then checks it in the background and
+// redraws only if this page is still the one showing (another view may have opened meanwhile).
+function openSteps(result) {
+  drawSteps(result);
+  if (STATIC) return;
+  api("/api/status").then((fresh) => {
+    const changed = fresh.live !== svc.live || fresh.web !== svc.web;
+    svc = fresh;
+    if (changed && $("#file").dataset.view === "steps") drawSteps(result);
+  }).catch(() => {});
+}
+
+function drawSteps(result) {
   current = null;
   document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.view === "steps"));
-  try { if (!STATIC) svc = await api("/api/status"); } catch {}
   if (!svc.live) svc.web = false;
   const list = steps();
   const due = list.filter((x) => x.run && !x.optional && (x.state === "todo" || x.state === "stale"));
@@ -1353,6 +1490,7 @@ async function openSteps(result) {
       ${(book.changes || []).length ? `<li>The last re-assessment changed ${book.changes.length} ${book.changes.length === 1 ? "assumption" : "assumptions"}. <button class="link" data-step-open="context">See what changed</button></li>` : ""}
     </ul></section>` : ""}`;
   wire($("#file"));
+  $("#file").dataset.view = "steps";
   $("#file").querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => runStepButton(b)));
   $("#file").querySelector("[data-step-open=context]")?.addEventListener("click", () => openContext());
   $("#update-all")?.addEventListener("click", (e) => bringUpToDate(e.target));
@@ -1704,7 +1842,7 @@ function renderEvidence(l) {
     <div class="ev ${esc(l.stance)}">
       <blockquote>${esc(l.quote)}</blockquote>
       <p class="why">${esc(l.rationale)}</p>
-      <p class="meta"><span>${STANCE[l.stance]}</span>${l.strength === "indirect" ? `<span class="tag" title="General advice, opinion, another market or a vendor's own claim. Counts for less: it can't make an assumption hold on its own.">Indirect evidence</span>` : ""}${s?.source === "clarification" ? `<span class="tag" title="Your own answer or context. Counts as medium trust.">Your answer</span>` : ""}${where}</p>
+      <p class="meta"><span>${STANCE[l.stance]}</span>${l.strength === "indirect" ? `<span class="tag" title="General advice, opinion, another market or a vendor's own claim. Counts for less: it can't make an assumption hold on its own.">Indirect evidence</span>` : ""}${s?.source === "clarification" ? `<span class="tag" title="Your own answer or context. Counts as medium trust.">Your answer</span>` : ""}${s?.source === "customer" ? `<span class="tag" title="From customer evidence you uploaded and accepted">Customer evidence, ${esc(l.trust || "high")} trust</span>` : ""}${where}</p>
     </div>`;
 }
 

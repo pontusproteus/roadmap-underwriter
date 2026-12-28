@@ -29,7 +29,7 @@ from roadmap_underwriter.underwriter import (
     score_bet,
 )
 
-CARRIED = ("note", "web", "hackernews")  # evidence the model didn't produce from the documents
+CARRIED = ("note", "web", "hackernews", "customer", "code")  # evidence the model didn't produce from the documents
 
 REVISE = """
 

@@ -110,6 +110,24 @@ class JiraConnector:
             raise http_error("Jira", r.status_code, HINT)
         return r.json()
 
+    def post_comment(self, key: str, text: str) -> str:
+        """Add a comment to an issue. Returns the issue's address."""
+        from roadmap_underwriter.jira_post import to_adf
+
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,19}-\d+", key):
+            raise BoardError("That doesn't look like a Jira issue key, such as KAN-12.")
+        self._get("/rest/api/3/myself")  # settles which address the token works at (site or gateway)
+        try:
+            r = self.client.post(f"{self.api}/rest/api/3/issue/{key}/comment", json={"body": to_adf(text)},
+                                 auth=self.auth, headers={"Accept": "application/json"})
+        except httpx.HTTPError as exc:
+            raise BoardError(f"Couldn't reach {self.base}. Check your connection.") from exc
+        if r.status_code == 403:
+            raise BoardError(f"Your Jira token can't comment on {key}. A token with scopes needs write:jira-work.")
+        if r.status_code >= 400:
+            raise http_error("Jira", r.status_code, HINT)
+        return f"{self.base}/browse/{key}"
+
     def whoami(self) -> str:
         me = self._get("/rest/api/3/myself")
         return me.get("displayName") or me.get("emailAddress") or "you"

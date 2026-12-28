@@ -8,9 +8,11 @@ As a product leader I used AI chat for the parts of the job it's genuinely good 
 
 A roadmap is a set of bets. Deciding well means knowing, for each one, what it rests on, how sure you are, what it's worth and what has changed. That needs a record that lasts, is structured, and changes over time, which a chat can't be. This is that record.
 
+**How it's meant to be used: as a pre-review thinking tool.** Before a roadmap review, a planning session or a decision on one big bet, run your roadmap through it, read the sceptical report, and take that into the room. It doesn't replace your roadmap tool or the conversation; it makes you better prepared for both.
+
 ## What it does for you
 
-**1. Does the legwork.** It reads your roadmap and the documents behind it, or imports them from Jira or GitHub, and gathers evidence for every assumption: the web, Hacker News, a competitor map, your repository's docs and activity, and, if you allow it, a few chosen source files to check effort and feasibility. This is the brute-force research that takes a person days.
+**1. Does the legwork.** It reads your roadmap and the documents behind it, or imports them from Jira or GitHub, and gathers evidence for every assumption: customer interviews, support tickets and call notes you upload, the web, Hacker News, a competitor map, your repository's docs and activity, and, if you allow it, a few chosen source files to check effort and feasibility. This is the brute-force research that takes a person days.
 
 **2. Argues against you.** It states what each bet has to be true to pay off, including assumptions nobody wrote down, and looks for evidence on both sides. Every quote is checked word for word against its source. A vendor's blog counts for less than a customer, your own answers never count as proof of demand, and an early idea is rated "too early to rate" rather than given a made-up grade. A separate step suggests directions you may not have considered.
 
@@ -18,13 +20,14 @@ A roadmap is a set of bets. Deciding well means knowing, for each one, what it r
 
 **4. Weighs value against confidence.** Each bet gets a rough value, cost and cost of delay, set by you or estimated by the model as a labelled starting point. The Portfolio view puts every bet's value next to how well supported it is, and suggests by fixed rules which to back, which to test first, which to do only if cheap and which to consider stopping.
 
-It all lives in one app rather than a chat: a page per bet, the evidence one click from each claim, and a summary you can share.
+It all lives in one app rather than a chat: a page per bet, the evidence one click from each claim, and a summary you can share. When a bet's assessment should reach the team, **Post to Jira** adds it as a comment on the bet's ticket, after you've seen the exact text.
 
 ## What it doesn't do
 
 - **Decide for you.** It informs the call; the judgement, and the accountability, stay with you.
-- **Bring people with you.** The summary and shareable pages help, but alignment happens in conversations.
-- **Replace talking to customers.** It weighs what customers said, with a trust level you choose, but it can't have the conversation.
+- **Bring people with you.** The summary, shareable pages and Jira comments help, but alignment happens in conversations. It's a single-person tool, with no shared workspace, permissions or approvals.
+- **Replace talking to customers.** It reads what customers said, in transcripts and tickets you upload, but it can't have the conversation. It doesn't connect to your CRM or product analytics yet.
+- **Sync with Jira.** It reads from Jira and can post a comment; it doesn't update statuses, fields or anything else.
 - **Forecast precisely.** Value and cost are rough on purpose: enough to tell a bet worth backing from one worth stopping.
 
 ## Who it's for
@@ -64,17 +67,23 @@ The model reads and suggests; fixed rules score. That split is deliberate: a rat
 
 **Why the name:** the idea comes from credit underwriting, where I shipped AI underwriting into production: state the assumptions, rate on evidence, and keep re-checking. It borrows that discipline, not the jargon.
 
+## Similar tools
+
+- **[Askovo](https://pypi.org/project/askovo/)** is the closest in spirit: open source, evidence and counter-evidence, a reviewable decision. It's built around running research on one question (is there demand for this?), with study design and evidence grading. Roadmap Underwriter is built around a whole roadmap over time: every bet's assumptions, a rating by fixed rules, value and cost, and what changed since you last looked.
+- **ProdPad, Aha!, Productboard, Dragonboat** are systems of record for whole teams: feedback, roadmaps, portfolios, and deep integrations with Jira, Salesforce and support tools, with AI built in. Use one of them to run your roadmap. This is a sharper, more sceptical second opinion on it, kept on your own computer.
+- **A chat with an AI assistant** does a lot of this in the moment. What it can't do is keep the record: checked quotes, ratings that mean the same thing every time, and a history of how each bet moved.
+
 ## What it does today, and what's next
 
 **Working now**
-- **Legwork:** write in, upload (Markdown, text, PDF) or import from Jira Cloud or GitHub; add sources to an existing roadmap and update them later; web and Hacker News checks; competitor maps; repository docs and activity; Check the code.
+- **Legwork:** write in, upload (Markdown, text, PDF) or import from Jira Cloud or GitHub; bulk customer evidence (transcripts, tickets, call notes) with review before it counts; add sources to an existing roadmap and update them later; web and Hacker News checks; competitor maps; repository docs and activity; Check the code.
 - **Sceptic:** assumptions including unstated ones; quoted, checked evidence; trust levels; direct and indirect evidence; questions that end, with suggested answers; product stage; Directions.
-- **Record:** rule-based ratings; quiet flags; what each re-assessment changed; editing and correcting the model; executive summary; shareable pages and cards.
+- **Record:** rule-based ratings; quiet flags; what each re-assessment changed; editing and correcting the model; executive summary; shareable pages and cards; posting a bet's assessment to its Jira ticket.
 - **Economics:** value, cost and cost of delay per bet; Portfolio view with rule-based suggestions.
 - Plus key management in the app, an [evaluation suite](evals/README.md), and a public demo.
 
 **Next**
-- **Bulk customer evidence:** upload interview transcripts, tickets or call notes, and have quotes filed against each assumption for you to review.
+- **Product analytics and CRM:** what customers did, not only what they said.
 - **Bet history:** a dated timeline on each bet of how its confidence and evidence moved.
 - **Scheduled, quiet re-checks**, and a connector so AI assistants can add evidence from a chat.
 
@@ -106,6 +115,8 @@ It runs on your own computer. **What leaves it:**
 |---|---|
 | Anthropic | When you assess or re-assess a roadmap, find evidence online, map competitors or write a summary: the text of your roadmap and documents, your answers and context, and your notes. Sent under your own API account. |
 | Tavily and Hacker News | When you find evidence online or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents. |
+| Customer evidence | Only when you upload it: the text of the files you choose is sent to Anthropic to be read against your assumptions. Sections with nothing relevant aren't kept. |
+| Jira (posting) | Only when you select **Post comment**: the comment you've seen is added to the ticket you chose. |
 | Jira and GitHub | Only when you import: the app reads the issues, or the repository docs and activity, you ask for, with your own token, and changes nothing there. What you choose to include is then sent to Anthropic like any roadmap. Source code is read only if you turn on Check the code, and then only the few files listed for each assumption. |
 | Google Fonts | The page loads its typefaces from Google, which sees that request. |
 
@@ -240,6 +251,16 @@ Up to 100 open items are imported, with up to five recent comments each. Closed 
 Docs say what the team believes about effort and feasibility; the code shows whether it's true. Once a repository is added under **Sources**, tick **Let Check the code read source files** and select **Check the code**. For each assumption the code can inform (how much work something is, whether it's feasible, what it depends on, whether part of it already exists), the model looks at the repository's file list and names the files to read, plus a couple of terms to search for. The app reads at most four files per assumption and 15 in all, each cut to 12,000 characters, and the model quotes the lines that matter. Quotes are checked word for word, bets are re-scored, and changes are flagged as with an evidence search. **Files read last time** lists which files were read for which assumption, and why.
 
 It never reads demand assumptions, and it skips files that might hold secrets (`.env` files, keys, anything named like secrets or credentials), lock files, build output and binaries. With a GitHub token it uses GitHub's code search; without one it matches the search terms against file paths. Untick the box to turn it off; code evidence already gathered stays until you check again or re-assess.
+
+### Customer evidence
+
+What customers said is usually the strongest evidence a roadmap has, and it comes in piles. Under **Sources**, in **Customer evidence**, choose what the files are (interviews, support tickets, sales call notes, survey answers), how much they should count (low, medium or high trust), and upload up to 20 text, Markdown, PDF or CSV files. A CSV export of tickets or survey answers is read one row at a time.
+
+The model reads them against every assumption and suggests the strongest quotes for and against, up to four per assumption. Each quote is checked word for word against the file, and any that can't be found are dropped. Nothing counts yet: the suggestions wait under **Waiting for your review**, grouped by assumption. Tick the fair readings and **Accept**: they become evidence with the trust you chose, marked as customer evidence, and the bet is re-scored straight away. **Reject** throws the rest away. Sections of the files that nothing cites aren't kept. Accepted customer evidence carries through re-assessment, like notes and web evidence.
+
+### Post to Jira
+
+When a roadmap was imported from Jira, each bet has **Post to Jira** beside Card and Share. It drafts a short comment from the assessment, by fixed rules rather than the model: the rating and confidence, how the assumptions stand, the weakest one, value and cost if set, and the last change. It suggests the ticket the bet came from. You can edit the text and the ticket; nothing is sent until you select **Post comment**, and nothing else in Jira changes. The bet page then shows where and when it was posted. A Jira token with scopes needs `write:jira-work` to comment.
 
 ### Hacker News
 

@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 029 — Customer evidence in bulk, reviewed before it counts; conclusions posted to Jira
+
+**Date:** 2026-12-28
+**Decision:** Customer files (transcripts, tickets, call notes, survey CSVs) can be uploaded in batches with a kind and a trust level. The model suggests verified quotes against every assumption; suggestions wait for a person to accept or reject them, and only accepted ones count, with the chosen trust. Separately, a bet's assessment can be posted as a comment on its Jira ticket: drafted by fixed rules, ticket suggested from the bet's evidence, shown in full and editable before sending. Nothing else in Jira is written. The README now frames the tool as a pre-review thinking tool and names similar tools.
+**Why:** An outside review (DeepSeek, asked as a senior PM) found the strongest gaps were that customer evidence went in one note at a time, though it's the most valuable kind, and that conclusions never reached where the team works, which made it feel like a toy. Review before acceptance keeps a person responsible for the evidence people trust most. A comment, not sync, puts conclusions in the team's workflow without competing with systems of record, which the review rightly said this isn't.
+
 ## 028 — Next steps: one place that says what to do, and what's out of date
 
 **Date:** 2026-12-28

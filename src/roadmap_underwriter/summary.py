@@ -59,7 +59,7 @@ SCHEMA = {
     "required": ["headline", "verdict", "sections", "next_steps", "caveats"],
 }
 
-_REF = re.compile(r"\[((?:bet-\d+)|(?:web|doc|hn|note|clar|code):[^\]]+)\]")
+_REF = re.compile(r"\[((?:bet-\d+)|(?:web|doc|hn|note|clar|code|cust):[^\]]+)\]")
 
 
 def _state(assumption) -> str:
