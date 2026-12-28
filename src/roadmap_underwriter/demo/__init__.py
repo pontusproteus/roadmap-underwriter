@@ -33,8 +33,10 @@ class RecordedLLM:
 
     def __init__(self, *results: dict) -> None:
         self.results = list(results)
+        self.prompts: list[str] = []
 
     def complete_json(self, system: str, prompt: str, schema: dict) -> dict:
+        self.prompts.append(prompt)
         return self.results.pop(0) if len(self.results) > 1 else self.results[0]
 
 

@@ -68,13 +68,24 @@ that is not evidence. If nothing in the documents bears on it, give an empty lis
 
 {stage_rule}
 
-Also give questions: up to five things you were unsure about or had to guess while \
-reading, that the team could answer and that would change this assessment. For \
-example what a term means, who the customer is, whether an item is committed, or \
-what was meant by a vague claim. For each: "bet", the number of the bet it's about \
-in your list (1 for the first), or 0 for the product as a whole; the question, \
-plainly; and "why": what you assumed instead and why the answer matters. Don't ask \
-about anything already answered in a "clar:" section."""
+Also give questions, but only where the team's answer could change this assessment: \
+something you had to guess that decides whether an assumption holds, is contradicted \
+or stays untested, or whether an item is on the roadmap at all. For example who the \
+customer is, whether an item is committed, or what a vague claim meant. Asking nothing \
+is a good result when nothing important is unclear; don't ask for the sake of it, and \
+don't ask what only time or users could answer. Ask at most {max_questions}. For each:
+- "bet": the number of the bet it's about in your list (1 for the first), or 0 for the \
+product as a whole
+- "assumption": the number of the assumption within that bet that the answer would \
+change (1 for its first), or 0 if none in particular
+- "question": plainly, in one sentence
+- "why": what you assumed instead
+- "would_change": what the answer could change, in a few words, e.g. "could move this \
+from untested to holding, or to contradicted"
+- "options": two or three short, likely answers, written as the team would say them, \
+so they can pick one
+Don't ask about anything already answered in a "clar:" section, or that the team has \
+said it doesn't know yet."""
 
 _LINK = {
     "type": "object",
@@ -135,10 +146,13 @@ SCHEMA = {
                 "type": "object",
                 "properties": {
                     "bet": {"type": "integer"},
+                    "assumption": {"type": "integer"},
                     "question": {"type": "string"},
                     "why": {"type": "string"},
+                    "would_change": {"type": "string"},
+                    "options": {"type": "array", "items": {"type": "string"}},
                 },
-                "required": ["bet", "question", "why"],
+                "required": ["bet", "assumption", "question", "why", "would_change", "options"],
             },
         },
     },
@@ -244,12 +258,18 @@ def _clean_statement(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-def format_prompt(signals: list[Signal], stage: Stage = Stage.VALIDATING, goal: str = "") -> str:
+FIRST_QUESTIONS = 5   # on the first assessment
+LATER_QUESTIONS = 2   # on each re-assessment, so answering doesn't just produce more questions
+
+
+def format_prompt(
+    signals: list[Signal], stage: Stage = Stage.VALIDATING, goal: str = "", max_questions: int = FIRST_QUESTIONS,
+) -> str:
     from roadmap_underwriter.stage import review_rule
 
     return PROMPT.format(
         sources=sources_block(signals), strength_rule=STRENGTH_RULE, context_rule=CONTEXT_RULE,
-        stage_rule=review_rule(stage, goal),
+        stage_rule=review_rule(stage, goal), max_questions=max_questions,
     )
 
 
@@ -285,15 +305,23 @@ def build_assumption(ra: dict, assumption_id: str, by_id: dict[str, Signal]) -> 
     )
 
 
-def build_questions(raw: list[dict], bets: list[Bet]) -> list[Question]:
+def build_questions(raw: list[dict], bets: list[Bet], limit: int = FIRST_QUESTIONS) -> list[Question]:
     questions = []
-    for q in raw[:5]:
+    for q in raw:
+        if len(questions) >= limit:
+            break
         text = str(q.get("question", "")).strip()
         if not text:
             continue
-        n = q.get("bet") or 0
-        bet_id = bets[n - 1].id if isinstance(n, int) and 1 <= n <= len(bets) else None
-        questions.append(Question(id=f"q-{uuid.uuid4().hex[:8]}", bet_id=bet_id, question=text, why=str(q.get("why", "")).strip()))
+        n, k = q.get("bet") or 0, q.get("assumption") or 0
+        bet = bets[n - 1] if isinstance(n, int) and 1 <= n <= len(bets) else None
+        assumption = bet.assumptions[k - 1] if bet and isinstance(k, int) and 1 <= k <= len(bet.assumptions) else None
+        options = [str(o).strip()[:200] for o in q.get("options", []) if str(o).strip()][:3]
+        questions.append(Question(
+            id=f"q-{uuid.uuid4().hex[:8]}", bet_id=bet.id if bet else None, question=text,
+            why=str(q.get("why", "")).strip(), assumption_id=assumption.id if assumption else None,
+            would_change=str(q.get("would_change", "")).strip(), options=options,
+        ))
     return questions
 
 

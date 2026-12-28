@@ -18,8 +18,9 @@ import re
 from datetime import datetime, timezone
 
 from roadmap_underwriter.llm import LLM
-from roadmap_underwriter.models import Bet, Book, Horizon
+from roadmap_underwriter.models import Assumption, Bet, Book, Change, Horizon
 from roadmap_underwriter.underwriter import (
+    LATER_QUESTIONS,
     SCHEMA,
     SYSTEM,
     build_assumption,
@@ -58,7 +59,31 @@ def _current(book: Book) -> str:
     if answered:
         lines.append("\nQuestions already answered (answers are in the clar: sources):")
         lines += [f"- {q.question} (answer: {q.answer_id})" for q in answered]
+    unknown = [q for q in book.questions if q.unknown and not q.answer_id]
+    if unknown:
+        lines.append("\nQuestions the team says it doesn't know the answer to yet (don't ask these again):")
+        lines += [f"- {q.question}" for q in unknown]
     return "\n".join(lines) or "(no bets)"
+
+
+def _changes(before: dict[str, tuple[str, Assumption]], bets: list[Bet]) -> list[Change]:
+    """Assumptions whose status moved, appeared or went, and the answers newly cited for them."""
+    changes, seen = [], set()
+    for bet in bets:
+        for a in bet.assumptions:
+            seen.add(a.id)
+            old = before.get(a.id, (None, None))[1]
+            old_clar = {l.signal_id for l in old.links if l.verified} if old else set()
+            answers = list(dict.fromkeys(
+                l.signal_id for l in a.links if l.verified and l.signal_id.startswith("clar:") and l.signal_id not in old_clar
+            ))
+            if old is None or old.status != a.status or answers:
+                changes.append(Change(bet_id=bet.id, assumption_id=a.id, statement=a.statement,
+                                      before=old.status if old else None, after=a.status, answers=answers))
+    for a_id, (bet_id, old) in before.items():
+        if a_id not in seen:
+            changes.append(Change(bet_id=bet_id, assumption_id=a_id, statement=old.statement, before=old.status, after=None))
+    return changes
 
 
 def _norm(title: str) -> str:
@@ -80,7 +105,8 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
     """Revise `book` in place. Returns it."""
     sources = [s for s in book.signals if s.source in ("document", "clarification")]
     by_id = {s.id: s for s in book.signals}
-    prompt = format_prompt(sources, book.stage, book.learning_goal) + REVISE.format(current=_current(book))
+    before = {a.id: (b.id, a) for b in book.bets for a in b.assumptions}
+    prompt = format_prompt(sources, book.stage, book.learning_goal, LATER_QUESTIONS) + REVISE.format(current=_current(book))
     result = llm.complete_json(SYSTEM, prompt, _schema_with_ids())
 
     old_bets = {b.id: b for b in book.bets}
@@ -165,7 +191,11 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
     book.flags = [f for f in book.flags if f.bet_id in kept]
     for comp in book.competitors:
         comp.overlaps = [o for o in comp.overlaps if o.bet_id in kept]
-    book.questions = [q for q in book.questions if q.answer_id] + build_questions(result.get("questions", []), bets)
+    # Answered and "don't know yet" questions stay; unanswered ones are replaced by at most two new ones.
+    kept_q = [q for q in book.questions if q.answer_id or q.unknown]
+    book.questions = kept_q + build_questions(result.get("questions", []), bets, LATER_QUESTIONS)
+    book.changes = _changes(before, bets)
+    book.changes_at = now or datetime.now(timezone.utc)
     book.assessed_at = now or datetime.now(timezone.utc)
     book.needs_reassessment = False
     return book

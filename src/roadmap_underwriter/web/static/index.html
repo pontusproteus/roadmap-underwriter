@@ -130,6 +130,19 @@
   .idea h3 { margin: 0.15rem 0 0.4rem; font: 600 1.15rem/1.4 var(--serif); }
   .idea p { margin: 0.35rem 0; }
   .idea .label { font-weight: 600; }
+  .qbox { margin: 0.6rem 0 0.4rem 2.4rem; padding: 0.7rem 0.9rem; border-left: 3px solid var(--watch); background: #fff; max-width: 64ch; }
+  .qbox.bet-level { margin-left: 0; }
+  .qbox .q-text { margin: 0; font-weight: 600; }
+  .qbox .q-why { margin: 0.2rem 0 0; color: var(--ink-soft); font-size: 0.92rem; }
+  .q-options { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 0; }
+  .q-options .btn { padding: 0.3rem 0.65rem; font-size: 0.92rem; }
+  .qbox .answer-form { margin-top: 0.6rem; }
+  .q-closed { color: var(--ink-soft); font-size: 0.92rem; }
+  .changes { max-width: 68ch; margin: 1rem 0 0; padding: 0.8rem 1rem; border: 1px solid var(--rule); background: #fff; }
+  .changes h3 { margin-top: 0; }
+  .changes ul { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+  .changes li { margin: 0.3rem 0; }
+  .moved { font-size: 0.85rem; color: var(--ink-soft); margin-left: 0.5rem; white-space: nowrap; }
   .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
@@ -548,7 +561,52 @@ function renderLedger() {
   nav.querySelector("[data-view=directions]").addEventListener("click", openDirections);
 }
 
-const openQuestions = (betId) => (book.questions || []).filter((q) => !q.answer_id && (betId === undefined || q.bet_id === betId));
+const openQuestions = (betId) => (book.questions || []).filter((q) => !q.answer_id && !q.unknown && (betId === undefined || q.bet_id === betId));
+const STATE_WORD = { holding: "holding", weak: "weakly supported", contradicted: "not holding", untested: "untested" };
+const changeFor = (aid) => (book.changes || []).find((c) => c.assumption_id === aid);
+const movedText = (c) => c.before == null ? "new" : c.after == null ? "removed" : c.before === c.after ? "newly cites your answer" : `${STATE_WORD[c.before]} → ${STATE_WORD[c.after]}`;
+const citedBy = (signalId) => book.bets.flatMap((b) => b.assumptions).filter((a) => a.links.some((l) => l.verified && l.signal_id === signalId));
+
+// One question, with likely answers to pick, a box for your own, and "Don't know yet".
+function questionBox(q, betLevel) {
+  return `
+    <div class="qbox ${betLevel ? "bet-level" : ""}" id="qb-${esc(q.id)}" role="group" aria-label="Question from the model">
+      <p class="q-text">${esc(q.question)}</p>
+      <p class="q-why">${esc(q.why)}${q.would_change ? ` The answer ${esc(q.would_change.replace(/^./, (c) => c.toLowerCase()))}.` : ""}</p>
+      <div class="q-options">
+        ${(q.options || []).map((o) => `<button class="btn quiet" data-pick="${esc(q.id)}" data-text="${esc(o)}">${esc(o)}</button>`).join("")}
+        <button class="btn quiet" data-own="${esc(q.id)}">${q.options?.length ? "Something else" : "Answer it"}</button>
+        <button class="link" data-unknown="${esc(q.id)}">Don't know yet</button>
+      </div>
+      <form class="answer-form" data-question="${esc(q.id)}" hidden>
+        <label class="sr-only" for="own-${esc(q.id)}">Your answer</label>
+        <textarea id="own-${esc(q.id)}" name="text" rows="2" maxlength="4000" required placeholder="Your answer"></textarea>
+        <p class="error" role="alert"></p>
+        <button class="btn" type="submit">Save answer</button> <button class="btn quiet" type="button" data-cancel-own>Cancel</button>
+      </form>
+    </div>`;
+}
+
+function wireQuestions(root, reopen) {
+  const answer = (id, text, form) => editBook("/context", "POST", { text, question_id: id }, reopen)
+    .catch((err) => form ? formError(form, err) : notice("The answer wasn't saved", esc(err.message)));
+  root.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => answer(b.dataset.pick, b.dataset.text)));
+  root.querySelectorAll("[data-own]").forEach((b) => b.addEventListener("click", () => {
+    const form = root.querySelector(`.answer-form[data-question="${CSS.escape(b.dataset.own)}"]`);
+    form.hidden = false; form.querySelector("textarea").focus();
+  }));
+  root.querySelectorAll("[data-cancel-own]").forEach((b) => b.addEventListener("click", () => { b.closest("form").hidden = true; }));
+  root.querySelectorAll(".qbox .answer-form, .question-card .answer-form").forEach((form) => form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    answer(form.dataset.question, new FormData(form).get("text"), form);
+  }));
+  root.querySelectorAll("[data-unknown]").forEach((b) => b.addEventListener("click", () =>
+    editBook(`/questions/${encodeURIComponent(b.dataset.unknown)}`, "PATCH", { unknown: true }, reopen)
+      .catch((err) => notice("That wasn't saved", esc(err.message)))));
+  root.querySelectorAll("[data-undo-unknown]").forEach((b) => b.addEventListener("click", () =>
+    editBook(`/questions/${encodeURIComponent(b.dataset.undoUnknown)}`, "PATCH", { unknown: false }, reopen)
+      .catch((err) => notice("That wasn't saved", esc(err.message)))));
+}
 
 function renderCase(text) {
   return esc(text).replace(/\[(bet-\d+)\]/g, (_, id) => {
@@ -604,13 +662,13 @@ function openBet(id, openAssumption) {
         <p class="weakest">${esc(bet.confidence_note)}</p>
       </div>
     </div>
-    ${openQuestions(bet.id).map((q) => `<div class="flag question" role="note"><strong>The model wasn't sure: ${esc(q.question)}</strong><p>${esc(q.why)} <button class="link" data-answer="${esc(q.id)}">Answer it</button></p></div>`).join("")}
+    ${openQuestions(bet.id).filter((q) => !bet.assumptions.some((a) => a.id === q.assumption_id)).map((q) => questionBox(q, true)).join("")}
     ${flag ? `<div class="flag ${esc(flag.direction)}" role="status"><strong>${flag.direction === "weakened" ? "Case weakened" : "Case strengthened"} in the web check on ${day(flag.raised_at)}</strong><p>${esc(flag.explanation)}</p></div>` : ""}
     <h3>The case</h3>
     <p class="case">${renderCase(bet.case) || "No case given."}</p>
     ${market}
     <h3>What it depends on</h3>
-    <div>${bet.assumptions.map(renderAssumption).join("")}</div>
+    <div>${bet.assumptions.map((a) => renderAssumption(a) + openQuestions(bet.id).filter((q) => q.assumption_id === a.id).map((q) => questionBox(q)).join("")).join("")}</div>
     <details class="add-note add-assumption">
       <summary>Add an assumption the model missed</summary>
       <form class="note-form" id="assumption-add">
@@ -629,6 +687,7 @@ function openBet(id, openAssumption) {
   wire($("#file"));
   wireNotes(bet.id);
   wireEdits(bet);
+  wireQuestions($("#file"), () => openBet(bet.id));
   if (openAssumption) {
     const head = $(`.a-head[data-aid="${CSS.escape(openAssumption)}"]`);
     if (head) { head.parentElement.classList.add("open"); head.setAttribute("aria-expanded", "true"); head.scrollIntoView({ block: "start" }); }
@@ -1172,6 +1231,8 @@ async function openContext(focusQuestion) {
       <button class="btn ${book.needs_reassessment ? "" : "quiet"}" id="reassess">Re-assess roadmap</button>
     </div>
 
+    ${changesPanel()}
+
     <h3 id="stage-heading">Product stage</h3>
     <form class="stage-form" id="stage-form">
       <label>How far along is it?
@@ -1185,24 +1246,41 @@ async function openContext(focusQuestion) {
       <p><button class="btn quiet" type="submit">Save stage</button></p>
     </form>
 
-    <h3>Questions from the model</h3>
-    ${book.questions.length ? book.questions.map((q) => {
-      const a = q.answer_id && answers[q.answer_id];
+    <h3>Open questions</h3>
+    <p class="note">Each one is also shown on its bet's page, beside the assumption it's about. Pick an answer, write your own, or say you don't know yet.</p>
+    ${openQuestions().length ? openQuestions().map((q) => `
+      <div class="question-card" id="q-${esc(q.id)}">
+        <p class="q-about">${about(q)}</p>
+        ${questionBox(q, true)}
+      </div>`).join("") : `<p class="note">No open questions.${book.assessed_at ? " The model asks at most two new ones each time you re-assess, and only when an answer could change something." : ""}</p>`}
+
+    ${book.questions.some((q) => q.answer_id) ? `<h3>Your answers</h3>
+    ${book.questions.filter((q) => q.answer_id).map((q) => {
+      const a = answers[q.answer_id];
+      if (!a) return "";
+      const uses = citedBy(a.id);
       return `
       <div class="question-card" id="q-${esc(q.id)}">
         <p class="q-about">${about(q)}</p>
         <p class="q-text">${esc(q.question)}</p>
-        <p class="note">${esc(q.why)}</p>
-        ${a ? `<div class="ev"><blockquote>${esc(a.excerpt)}</blockquote>
-                 <p class="meta"><span class="verified">Your answer, ${day(a.observed_at)}</span><button class="link" data-change="${esc(q.id)}">Change</button><button class="link" data-remove-context="${esc(a.id)}">Remove</button></p></div>` : ""}
-        <form class="answer-form" data-question="${esc(q.id)}" ${a ? "hidden" : ""}>
+        <div class="ev"><blockquote>${esc(a.excerpt)}</blockquote>
+          <p class="meta"><span class="verified">Your answer, ${day(a.observed_at)}</span>
+          <span>${uses.length ? `Cited by ${uses.length} ${uses.length === 1 ? "assumption" : "assumptions"}` : book.needs_reassessment ? "Re-assess to apply it" : "Not cited by any assumption"}</span>
+          <button class="link" data-change="${esc(q.id)}">Change</button><button class="link" data-remove-context="${esc(a.id)}">Remove</button></p></div>
+        <form class="answer-form" data-question="${esc(q.id)}" hidden>
           <label class="sr-only" for="ans-${esc(q.id)}">Your answer</label>
-          <textarea id="ans-${esc(q.id)}" name="text" rows="2" maxlength="4000" required placeholder="Your answer">${a ? esc(a.excerpt) : ""}</textarea>
+          <textarea id="ans-${esc(q.id)}" name="text" rows="2" maxlength="4000" required>${esc(a.excerpt)}</textarea>
           <p class="error" role="alert"></p>
           <button class="btn" type="submit">Save answer</button>
         </form>
       </div>`;
-    }).join("") : `<p class="note">No open questions. Re-assessing may raise new ones.</p>`}
+    }).join("")}` : ""}
+
+    ${book.questions.some((q) => q.unknown && !q.answer_id) ? `<h3>Don't know yet</h3>
+    <p class="note">Closed for now and not asked again. The assumptions they're about stay untested.</p>
+    ${book.questions.filter((q) => q.unknown && !q.answer_id).map((q) => `
+      <div class="question-card"><p class="q-about">${about(q)}</p><p class="q-text">${esc(q.question)}</p>
+      <p class="q-closed"><button class="link" data-undo-unknown="${esc(q.id)}">Answer it after all</button></p></div>`).join("")}` : ""}
 
     <h3>Your context and corrections</h3>
     ${general.map((s) => `<div class="ev"><blockquote>${esc(s.excerpt)}</blockquote>
@@ -1231,9 +1309,10 @@ async function openContext(focusQuestion) {
   const f = $("#file");
   wire(f);
   const back = (q) => () => openContext(q);
-  f.querySelectorAll(".answer-form").forEach((form) => form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    editBook("/context", "POST", { text: new FormData(form).get("text"), question_id: form.dataset.question }, back()).catch((err) => formError(form, err));
+  wireQuestions(f, back());
+  f.querySelectorAll("[data-goto-a]").forEach((b) => b.addEventListener("click", () => {
+    const [bet, aid] = b.dataset.gotoA.split("|");
+    openBet(bet, aid);
   }));
   f.querySelectorAll("[data-change]").forEach((b) => b.addEventListener("click", () => {
     const form = f.querySelector(`.answer-form[data-question="${CSS.escape(b.dataset.change)}"]`);
@@ -1268,8 +1347,25 @@ async function openContext(focusQuestion) {
   } else if (focusQuestion) {
     const card = document.getElementById(`q-${focusQuestion}`);
     card?.scrollIntoView({ block: "center" });
-    card?.querySelector("textarea:not([hidden])")?.focus();
+    card?.querySelector("button, textarea:not([hidden])")?.focus();
   }
+}
+
+function changesPanel() {
+  const ch = book.changes || [];
+  if (!book.changes_at) return "";
+  const titles = Object.fromEntries(book.bets.map((b) => [b.id, b.title]));
+  const fromAnswers = ch.filter((c) => c.answers?.length).length;
+  return `<section class="changes" aria-labelledby="changes-title">
+    <h3 id="changes-title">What the last re-assessment changed</h3>
+    <p class="note">${day(book.changes_at)}. ${ch.length
+      ? `${ch.length} ${ch.length === 1 ? "assumption" : "assumptions"} changed${fromAnswers ? `, ${fromAnswers} citing your answers` : ""}.`
+      : "Nothing moved: no assumption changed status."}</p>
+    ${ch.length ? `<ul>${ch.map((c) => `<li>${c.after == null ? esc(c.statement)
+        : `<button class="link" data-goto-a="${esc(c.bet_id)}|${esc(c.assumption_id)}">${esc(c.statement)}</button>`}
+      <span class="moved">${esc(movedText(c))}${c.answers?.length ? ", citing your answer" : ""}</span>
+      ${titles[c.bet_id] ? `<span class="q-closed"> (${esc(clip(titles[c.bet_id], 50))})</span>` : ""}</li>`).join("")}</ul>` : ""}
+  </section>`;
 }
 
 function reassessBook() {
@@ -1282,7 +1378,8 @@ function reassessBook() {
       const { id, questions } = await api(`/api/books/${encodeURIComponent(bookId)}/reassess`, { method: "POST" });
       await loadBooks(id);
       openContext();
-      notice("Re-assessment finished", `Your answers and context have been applied, and your notes, web evidence and edits kept.${questions ? ` The model has ${questions} new ${questions === 1 ? "question" : "questions"}.` : ""} If you have an executive summary, rewrite it to reflect the changes.`);
+      const moved = (book.changes || []).length;
+      notice("Re-assessment finished", `${moved ? `${moved} ${moved === 1 ? "assumption" : "assumptions"} changed; they're listed at the top of this page.` : "No assumption changed status."} Your notes, web evidence and edits were kept.${questions ? ` The model has ${questions} new ${questions === 1 ? "question" : "questions"}.` : " No new questions."}`);
     } catch (err) {
       notice("The re-assessment didn't finish", esc(err.message));
     }
@@ -1309,7 +1406,7 @@ function renderAssumption(a) {
       <button class="a-head" aria-expanded="false" data-aid="${esc(a.id)}">
         <span class="mark ${cls}" aria-label="${{ untested: "Untested", holding: "Holding", weak: "Weakly supported", failing: "Not holding: the evidence goes against it" }[state]}" title="${{ untested: "Untested: no evidence for or against", holding: "Holding", weak: "Weakly supported: some real support, not enough to hold", failing: "Not holding: the evidence goes against it" }[state]}">${{ untested: "?", holding: "✓", weak: "~", failing: "✗" }[state]}</span>
         <span class="type">${TYPE[a.type]}</span>
-        <span class="statement">${esc(a.statement)}${a.unstated ? `<span class="tag" title="The documents rely on this but never say it">Unstated</span>` : ""}${a.edited ? `<span class="tag">Edited by you</span>` : ""}</span>
+        <span class="statement">${esc(a.statement)}${a.unstated ? `<span class="tag" title="The documents rely on this but never say it">Unstated</span>` : ""}${a.edited ? `<span class="tag">Edited by you</span>` : ""}${changeFor(a.id) ? `<span class="moved" title="In the last re-assessment">Last re-assessment: ${esc(movedText(changeFor(a.id)))}</span>` : ""}</span>
         <span class="meter ${cls}">${state === "untested"
           ? `<span class="track"></span>Untested`
           : `<span class="track"><span class="fill" style="width:${pct(a.confidence)}"></span></span>${pct(a.confidence)}`}</span>

@@ -130,6 +130,21 @@ class Question(BaseModel):
     question: str
     why: str                     # what the model had to guess, and why the answer matters
     answer_id: str | None = None # the clarification signal holding the answer
+    assumption_id: str | None = None  # the assumption the answer would change, if one
+    would_change: str = ""       # what the answer could change, e.g. "untested to holding or contradicted"
+    options: list[str] = []      # likely answers the team can pick, in the team's own voice
+    unknown: bool = False        # the team said it doesn't know yet; closed, not re-asked
+
+
+class Change(BaseModel):
+    """How one assumption moved in the latest re-assessment."""
+
+    bet_id: str
+    assumption_id: str
+    statement: str
+    before: str | None = None  # holding, weak, contradicted or untested; None: new in this assessment
+    after: str | None = None   # None: removed
+    answers: list[str] = []                 # clar: ids newly cited for it
 
 
 class SummarySection(BaseModel):
@@ -189,3 +204,5 @@ class Book(BaseModel):
     stage: Stage = Stage.VALIDATING       # how mature the product is; shapes what the review asks
     learning_goal: str = ""               # what the team is trying to find out right now
     directions: Directions | None = None
+    changes: list[Change] = []            # what the latest re-assessment moved
+    changes_at: datetime | None = None

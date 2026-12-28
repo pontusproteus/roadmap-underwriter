@@ -378,6 +378,13 @@ def post_context(book_id: str, text: str = Body(...), question_id: str | None = 
     return _change_book(book_id, lambda b: {"context_id": edits.add_context(b, text, question_id).id})
 
 
+@app.patch("/api/books/{book_id}/questions/{question_id}")
+def patch_question(book_id: str, question_id: str, unknown: bool = Body(..., embed=True)) -> dict:
+    from roadmap_underwriter import edits
+
+    return _change_book(book_id, lambda b: edits.set_unknown(b, question_id, unknown))
+
+
 @app.delete("/api/books/{book_id}/context/{context_id}")
 def delete_context(book_id: str, context_id: str) -> dict:
     from roadmap_underwriter import edits

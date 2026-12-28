@@ -144,6 +144,7 @@ def add_context(book: Book, text: str, question_id: str | None = None) -> Signal
         if question.answer_id:  # answering again replaces the earlier answer
             book.signals = [s for s in book.signals if s.id != question.answer_id]
         question.answer_id = signal.id
+        question.unknown = False
     book.signals.append(signal)
     book.needs_reassessment = True
     return signal
@@ -244,3 +245,16 @@ def set_stage(book: Book, stage: str | None = None, goal: str | None = None) -> 
         book.learning_goal = goal
     if changed and book.assessed_at:
         book.needs_reassessment = True
+
+
+def set_unknown(book: Book, question_id: str, unknown: bool = True) -> None:
+    """Mark a question as one the team can't answer yet. It's closed and won't be asked again.
+
+    Nothing about the evidence changes, so this doesn't call for re-assessment.
+    """
+    question = next((q for q in book.questions if q.id == question_id), None)
+    if not question:
+        raise ValueError("That question isn't on this roadmap.")
+    if unknown and question.answer_id:
+        raise ValueError("This question already has an answer. Remove the answer first.")
+    question.unknown = unknown

@@ -167,12 +167,12 @@ A check makes a few Tavily searches per assumption and two model calls.
 
 The first assessment is only as good as the model's reading of your roadmap, so you can correct it:
 
-- **Answer its questions.** Each assessment lists what the model was unsure about or had to guess, such as what a term means or whether an item is committed. Open questions show on the bet they're about, and all of them are under **Questions and context**.
+- **Answer its questions.** The model asks only where your answer could change the assessment, and says what it could change, for example "could move this from untested to holding". Each question appears on the bet's page, beside the assumption it's about. Pick one of the suggested answers, write your own, or choose **Don't know yet**, which closes the question without re-asking it and leaves the assumption untested. The first assessment asks at most five questions; each re-assessment asks at most two, so answering doesn't just produce more questions. All of them are also listed under **Questions and context**.
 - **Add context or corrections** in your own words, for example "by 'agents' we mean scheduled checks".
 - **Edit the original text** you wrote or uploaded. Quotes are re-checked against the new text, and any that can no longer be found stop counting as evidence.
 - **Edit bets and assumptions directly:** rename a bet or change when it's planned, reword or retype an assumption, add one the model missed, or remove anything that's wrong. Your edits are labelled and kept.
 
-Answers and context become sources the model can cite, and they take priority over the original documents. Select **Re-assess roadmap** to apply them. It revises the current assessment rather than starting again, so bets and assumptions keep their identity: your notes, web evidence, competitor links and edits all carry across.
+Answers and context become sources the model can cite, and they take priority over the original documents. Select **Re-assess roadmap** to apply them. It revises the current assessment rather than starting again, so bets and assumptions keep their identity: your notes, web evidence, competitor links and edits all carry across. Afterwards, **Questions and context** lists what moved (each assumption that changed status, appeared or was removed, and whether it now cites your answer), each assumption is marked with its change, and every answer shows how many assumptions cite it.
 
 ![Questions and context](docs/img/context.png)
 

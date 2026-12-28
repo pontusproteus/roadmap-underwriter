@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 023 — Questions should end
+
+**Date:** 2026-12-28
+**Decision:** The model asks a question only when the answer could change an assumption or whether an item is on the roadmap, and says what it could change. Each question is tied to an assumption and shown beside it on the bet's page, with two or three suggested answers and a **Don't know yet** option that closes it. The first assessment asks at most five; each re-assessment at most two, and the prompt says asking nothing is a good result. A re-assessment records which assumptions changed status and which newly cite the team's answers, and the app shows it.
+**Why:** In use, the questions felt like an endless chat with the AI. Every re-assessment asked up to five new questions, nothing said that none was fine, questions that only time could answer stayed open, and nothing showed what an answer had achieved. Capping, closing and showing the effect turns answering into visible progress on specific assumptions rather than a conversation.
+
 ## 022 — Directions are a separate step, from fixed angles
 
 **Date:** 2026-12-23
