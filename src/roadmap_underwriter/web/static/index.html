@@ -140,8 +140,18 @@
   .q-closed { color: var(--ink-soft); font-size: 0.92rem; }
   .changes { max-width: 68ch; margin: 1rem 0 0; padding: 0.8rem 1rem; border: 1px solid var(--rule); background: #fff; }
   .changes h3 { margin-top: 0; }
-  .changes ul { margin: 0.4rem 0 0; padding-left: 1.1rem; }
-  .changes li { margin: 0.3rem 0; }
+  .changes h4 { margin: 1rem 0 0.25rem; font: 600 0.95rem/1.4 var(--sans); color: var(--ink-soft); }
+  .changes ul { list-style: none; margin: 0; padding: 0; }
+  .change-row { display: grid; grid-template-columns: 4.5rem 1fr; gap: 0.75rem; width: 100%; text-align: left; background: none; border: 0;
+    border-top: 1px solid var(--rule); padding: 0.55rem 0; font: inherit; color: var(--ink); cursor: pointer; }
+  li:first-child > .change-row { border-top: 0; }
+  div.change-row { cursor: default; }
+  .change-row:hover .c-statement, .change-row:focus-visible .c-statement { text-decoration: underline; text-underline-offset: 2px; }
+  .c-move { font-weight: 600; white-space: nowrap; }
+  .c-move .arrow { color: var(--ink-soft); font-weight: 400; margin: 0 0.2rem; }
+  .c-statement { display: block; line-height: 1.4; }
+  .c-bet { display: block; font-size: 0.85rem; color: var(--ink-soft); margin-top: 0.1rem; }
+  .changes .more { margin-top: 0.5rem; }
   .moved { font-size: 0.85rem; color: var(--ink-soft); margin-left: 0.5rem; white-space: nowrap; }
   .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
@@ -1351,20 +1361,34 @@ async function openContext(focusQuestion) {
   }
 }
 
+const STATUS_MARK = { holding: ["✓", "holding", "Holding"], weak: ["~", "weak", "Weakly supported"], contradicted: ["✗", "failing", "Not holding"], untested: ["?", "untested", "Untested"] };
+const markOf = (st) => { const [m, cls, label] = STATUS_MARK[st] || STATUS_MARK.untested; return `<span class="${cls}" title="${label}" aria-label="${label}">${m}</span>`; };
+
 function changesPanel() {
   const ch = book.changes || [];
   if (!book.changes_at) return "";
   const titles = Object.fromEntries(book.bets.map((b) => [b.id, b.title]));
+  const groups = [
+    ["Status changed", ch.filter((c) => c.before != null && c.after != null && c.before !== c.after)],
+    ["Now cites your answer, status unchanged", ch.filter((c) => c.before != null && c.after != null && c.before === c.after)],
+    ["New", ch.filter((c) => c.before == null)],
+    ["Removed", ch.filter((c) => c.after == null)],
+  ].filter(([, list]) => list.length);
   const fromAnswers = ch.filter((c) => c.answers?.length).length;
+  const row = (c) => {
+    const move = c.before == null ? markOf(c.after) : c.after == null ? markOf(c.before)
+      : c.before === c.after ? markOf(c.after) : `${markOf(c.before)}<span class="arrow">→</span>${markOf(c.after)}`;
+    const bet = titles[c.bet_id] ? `<span class="c-bet">${esc(titles[c.bet_id])}${c.answers?.length && c.before !== c.after && c.before != null ? ". Cites your answer" : ""}</span>` : "";
+    const inner = `<span class="c-move">${move}</span><span><span class="c-statement">${esc(c.statement)}</span>${bet}</span>`;
+    return c.after == null ? `<li><div class="change-row">${inner}</div></li>`
+      : `<li><button class="change-row" data-goto-a="${esc(c.bet_id)}|${esc(c.assumption_id)}">${inner}</button></li>`;
+  };
   return `<section class="changes" aria-labelledby="changes-title">
     <h3 id="changes-title">What the last re-assessment changed</h3>
     <p class="note">${day(book.changes_at)}. ${ch.length
-      ? `${ch.length} ${ch.length === 1 ? "assumption" : "assumptions"} changed${fromAnswers ? `, ${fromAnswers} citing your answers` : ""}.`
-      : "Nothing moved: no assumption changed status."}</p>
-    ${ch.length ? `<ul>${ch.map((c) => `<li>${c.after == null ? esc(c.statement)
-        : `<button class="link" data-goto-a="${esc(c.bet_id)}|${esc(c.assumption_id)}">${esc(c.statement)}</button>`}
-      <span class="moved">${esc(movedText(c))}${c.answers?.length ? ", citing your answer" : ""}</span>
-      ${titles[c.bet_id] ? `<span class="q-closed"> (${esc(clip(titles[c.bet_id], 50))})</span>` : ""}</li>`).join("")}</ul>` : ""}
+      ? `${ch.length} ${ch.length === 1 ? "assumption" : "assumptions"} changed${fromAnswers ? `; ${fromAnswers} now ${fromAnswers === 1 ? "cites" : "cite"} your answers` : ""}.`
+      : "Nothing changed status."}</p>
+    ${groups.map(([label, list]) => `<h4>${label} (${list.length})</h4><ul>${list.map(row).join("")}</ul>`).join("")}
   </section>`;
 }
 
