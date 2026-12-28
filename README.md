@@ -86,7 +86,7 @@ See the [decision log](docs/decision-log.md) for why it works the way it does.
 
 In the demo, the *Now* bet rates **E**: the PRD's own risks section contradicts a demand assumption it depends on. The *Next* bet rates **B**. The evidence says they're in the wrong order.
 
-Then a web check finds that a competitor has just shipped the same feature. The "no competitor will launch first" assumption stops holding, and the bet is flagged with the page that caused it. (The demo product, its competitor and their web pages are fictional.)
+Then a search for evidence online finds that a competitor has just shipped the same feature. The "no competitor will launch first" assumption stops holding, and the bet is flagged with the page that caused it. (The demo product, its competitor and their web pages are fictional.)
 
 A competitor map then shows who else does what each bet plans. Every competitor is quoted from a page it was found on, and each bet shows where it might stand out and where it doesn't.
 
@@ -104,8 +104,8 @@ It runs on your own computer. **What leaves it:**
 
 | Where | What, and when |
 |---|---|
-| Anthropic | When you assess or re-assess a roadmap, check the web, map competitors or write a summary: the text of your roadmap and documents, your answers and context, and your notes. Sent under your own API account. |
-| Tavily and Hacker News | When you check the web or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents. |
+| Anthropic | When you assess or re-assess a roadmap, find evidence online, map competitors or write a summary: the text of your roadmap and documents, your answers and context, and your notes. Sent under your own API account. |
+| Tavily and Hacker News | When you find evidence online or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents. |
 | Jira and GitHub | Only when you import: the app reads the issues, or the repository docs and activity, you ask for, with your own token, and changes nothing there. What you choose to include is then sent to Anthropic like any roadmap. Source code is read only if you turn on Check the code, and then only the few files listed for each assumption. |
 | Google Fonts | The page loads its typefaces from Google, which sees that request. |
 
@@ -153,7 +153,7 @@ Then go to **http://127.0.0.1:8000** in your browser. The Ledgerly demo always o
 
 ### 4. Add your keys
 
-Open the app, select **Settings**, paste your Anthropic key and select **Save**. **Test** checks the key with Anthropic without using any credit. Add a [Tavily](https://tavily.com) key the same way if you want to check the web and map competitors (the free plan is enough).
+Open the app, select **Settings**, paste your Anthropic key and select **Save**. **Test** checks the key with Anthropic without using any credit. Add a [Tavily](https://tavily.com) key the same way if you want to find evidence online and map competitors (the free plan is enough).
 
 Keys take effect straight away, with no restart. They're saved in the `.env` file in the folder you started the app from, so you can also edit that file directly (`.env.example` shows the format). Settings shows a shortened version of each key; the full key never goes back to the browser. **Remove** deletes a key from `.env`.
 
@@ -170,13 +170,33 @@ Keys take effect straight away, with no restart. They're saved in the `.env` fil
 
 2. Say how far along the product is. **Exploring** means you're still working out whether there's a real problem and what might be useful; **validating** means you're testing whether people want it and will use or pay for it; **scaling** means it's established and you're deciding where to invest. Optionally, say what you're trying to find out right now.
 
-   The stage changes what the review looks for. An exploring product is judged on signs of a real problem, not on market size, and its next steps are the cheapest tests rather than research projects. Ratings use the same rules at every stage, so a rating always means the same thing, but exploring roadmaps hide them by default: at that stage most assumptions are untested, and an E says more about the stage than the idea. **Show ratings anyway** brings them back. You can change the stage later in **Questions and context**.
+   The stage changes what the review looks for. An exploring product is judged on signs of a real problem, not on market size, and its next steps are the cheapest tests rather than research projects. Ratings use the same rules at every stage, so a rating always means the same thing, but exploring roadmaps hide them by default: at that stage most assumptions are untested, and an E says more about the stage than the idea. **Show ratings anyway** brings them back. You can change the stage later in **Questions and answers**.
 
 Most runs take under a minute.
 
-### 6. Check the web
+### Next steps: the order to work in
 
-With a Tavily key added in **Settings**, open a roadmap and select **Check the web**.
+Every roadmap opens on **Next steps**, at the top of the sidebar. It lists the work in order, each step marked done, not done yet, or out of date because something changed since, with one button for each:
+
+1. Assess the roadmap
+2. Answer the model's questions
+3. Re-assess, when you've changed answers, sources or the stage
+4. Find evidence online
+5. Map competitors
+6. Check the code (optional, once a repository is added)
+7. Put value and cost on bets
+8. Write the executive summary
+9. Suggest directions (optional)
+
+**Bring everything up to date** runs the steps that are due, in that order, and re-checks after each one, because one step can make a later one out of date (a re-assessment adds assumptions the last search hasn't seen). It stops at the first failure and keeps what was done. Answering questions is up to you, so it's never run for you. Searches and competitor maps count as out of date after 30 days. Below the steps, **What changed recently** lists the bets flagged in the last search and links to what the last re-assessment changed.
+
+![Next steps: the order to work in, with what's done and what's out of date](docs/img/steps.png)
+
+The sidebar follows the same shape: **Overview** (Next steps, summary, portfolio, directions), then the bets by horizon, then **Evidence** (questions and answers, sources, competitors).
+
+### 6. Find evidence online
+
+With a Tavily key added in **Settings** (or Hacker News turned on), open **Next steps** and select **Find evidence**.
 
 The model writes searches for each demand, competitive and strategic assumption, reads the results, and adds any it can quote as evidence. Bets are re-scored with the same rules. If a bet's rating changes or an assumption stops (or starts) holding, the bet is flagged with the reason and the page behind it. Checking the demo saves a copy, so the demo itself never changes.
 
@@ -186,14 +206,14 @@ A check makes a few Tavily searches per assumption and two model calls.
 
 The first assessment is only as good as the model's reading of your roadmap, so you can correct it:
 
-- **Answer its questions.** The model asks only where your answer could change the assessment, and says what it could change, for example "could move this from untested to holding". Each question appears on the bet's page, beside the assumption it's about. Pick one of the suggested answers, write your own, or choose **Don't know yet**, which closes the question without re-asking it and leaves the assumption untested. The first assessment asks at most five questions; each re-assessment asks at most two, so answering doesn't just produce more questions. All of them are also listed under **Questions and context**.
+- **Answer its questions.** The model asks only where your answer could change the assessment, and says what it could change, for example "could move this from untested to holding". Each question appears on the bet's page, beside the assumption it's about. Pick one of the suggested answers, write your own, or choose **Don't know yet**, which closes the question without re-asking it and leaves the assumption untested. The first assessment asks at most five questions; each re-assessment asks at most two, so answering doesn't just produce more questions. All of them are also listed under **Questions and answers**.
 - **Add context or corrections** in your own words, for example "by 'agents' we mean scheduled checks".
 - **Edit the original text** you wrote or uploaded. Quotes are re-checked against the new text, and any that can no longer be found stop counting as evidence.
 - **Edit bets and assumptions directly:** rename a bet or change when it's planned, reword or retype an assumption, add one the model missed, or remove anything that's wrong. Your edits are labelled and kept.
 
-Answers and context become sources the model can cite, and they take priority over the original documents. Select **Re-assess roadmap** to apply them. It revises the current assessment rather than starting again, so bets and assumptions keep their identity: your notes, web evidence, competitor links and edits all carry across. Afterwards, **Questions and context** lists what moved (each assumption that changed status, appeared or was removed, and whether it now cites your answer), each assumption is marked with its change, and every answer shows how many assumptions cite it.
+Answers and context become sources the model can cite, and they take priority over the original documents. Select **Re-assess** (in Next steps, or under Questions and answers) to apply them. It revises the current assessment rather than starting again, so bets and assumptions keep their identity: your notes, web evidence, competitor links and edits all carry across. Afterwards, **Questions and answers** lists what moved (each assumption that changed status, appeared or was removed, and whether it now cites your answer), each assumption is marked with its change, and every answer shows how many assumptions cite it.
 
-![Questions and context](docs/img/context.png)
+![Questions and answers](docs/img/context.png)
 
 ### Share a result
 
@@ -217,13 +237,13 @@ Up to 100 open items are imported, with up to five recent comments each. Closed 
 
 ### Check the code
 
-Docs say what the team believes about effort and feasibility; the code shows whether it's true. Once a repository is added under **Sources**, tick **Let Check the code read source files** and select **Check the code**. For each assumption the code can inform (how much work something is, whether it's feasible, what it depends on, whether part of it already exists), the model looks at the repository's file list and names the files to read, plus a couple of terms to search for. The app reads at most four files per assumption and 15 in all, each cut to 12,000 characters, and the model quotes the lines that matter. Quotes are checked word for word, bets are re-scored, and changes are flagged as with a web check. **Files read last time** lists which files were read for which assumption, and why.
+Docs say what the team believes about effort and feasibility; the code shows whether it's true. Once a repository is added under **Sources**, tick **Let Check the code read source files** and select **Check the code**. For each assumption the code can inform (how much work something is, whether it's feasible, what it depends on, whether part of it already exists), the model looks at the repository's file list and names the files to read, plus a couple of terms to search for. The app reads at most four files per assumption and 15 in all, each cut to 12,000 characters, and the model quotes the lines that matter. Quotes are checked word for word, bets are re-scored, and changes are flagged as with an evidence search. **Files read last time** lists which files were read for which assumption, and why.
 
 It never reads demand assumptions, and it skips files that might hold secrets (`.env` files, keys, anything named like secrets or credentials), lock files, build output and binaries. With a GitHub token it uses GitHub's code search; without one it matches the search terms against file paths. Untick the box to turn it off; code evidence already gathered stays until you check again or re-assess.
 
 ### Hacker News
 
-Hacker News search is on by default and needs no key. The web check and competitor map search it alongside Tavily, so you can run both with Hacker News alone if you don't have a Tavily key. Comments are included, because that's often where people describe a problem in their own words. Turn it off in **Settings**.
+Hacker News search is on by default and needs no key. Finding evidence online and the competitor map search it alongside Tavily, so you can run both with Hacker News alone if you don't have a Tavily key. Comments are included, because that's often where people describe a problem in their own words. Turn it off in **Settings**.
 
 ### Add evidence from your own conversations
 
@@ -239,11 +259,11 @@ You can change a note's trust or remove it at any time, and the bet is re-scored
 
 The same weighting applies to other evidence. Evidence the model marks as **indirect** (general advice, opinion, another market, or a vendor's claim about itself) counts like a low-trust note, and is labelled in the app. **Your own answers and context** count as medium trust, and only for facts about you and your product, never as proof that customers want something. Documents and direct web evidence count in full.
 
-Each **Check the web** also re-judges the earlier web and Hacker News evidence for the assumptions it searches, so old evidence is held to the current rules, and evidence that no longer bears on an assumption drops out. Notes appear in the executive summary as team notes, with their trust level.
+Each search for evidence online also re-judges the earlier web and Hacker News evidence for the assumptions it searches, so old evidence is held to the current rules, and evidence that no longer bears on an assumption drops out. Notes appear in the executive summary as team notes, with their trust level.
 
 ### 7. Map competitors
 
-Open a roadmap and select **Map competitors** (it needs the Anthropic key and a search source). It searches for products that do what your product and each bet do, then:
+Select **Map competitors** in Next steps or on the Competitors page (it needs the Anthropic key and a search source). It searches for products that do what your product and each bet do, then:
 
 - lists each competitor with a quote from a page showing what it does (any it can't quote is dropped)
 - marks which bets each one overlaps with, as **direct** or **partial**
@@ -263,7 +283,7 @@ Your roadmaps appear in the **Roadmap** menu, newest first, with the demo last, 
 
 Select **Executive summary** at the top of the list, then **Write summary**. It needs only the Anthropic key. The model writes a one-page read of the whole roadmap: the headline conclusion, where it stands out, where it's exposed, what's untested, next steps that would produce evidence, and the limits of the analysis.
 
-It writes only from the roadmap's assessment, adding nothing of its own, and any reference to a bet or source that isn't there is removed. The numbers at the top (bets by rating, untested assumptions, flags, competitors) are counted, not written by the model. If you re-assess, check the web or map competitors afterwards, the summary is marked out of date.
+It writes only from the roadmap's assessment, adding nothing of its own, and any reference to a bet or source that isn't there is removed. The numbers at the top (bets by rating, untested assumptions, flags, competitors) are counted, not written by the model. If you re-assess, find evidence online or map competitors afterwards, the summary is marked out of date.
 
 ### 9. Directions
 
@@ -287,6 +307,8 @@ The chart puts each bet's value against its confidence, and the table suggests w
 - worth at least the middle value, less confident: **test first**, cheaply, before committing
 - worth less, well supported and nothing contradicted: **do it if it's cheap**
 - worth less and the evidence is thin or against it: **consider stopping**
+
+![Portfolio: each bet's value against its confidence, with a suggestion](docs/img/portfolio.png)
 
 Within each group, the bets losing the most value per team-week of delay come first. The suggestions are relative to the rest of the roadmap, so changing one bet's numbers can move another. None of this changes a rating: a valuable bet can still rest on weak evidence, and the point is to see both.
 
@@ -318,7 +340,7 @@ roadmap-underwriter show book.json                             # print a saved r
 | `Roadmap Underwriter only accepts requests to this computer` | The app only answers at `127.0.0.1` or `localhost`. To open it from another device, add that host name to `ROADMAP_UNDERWRITER_ALLOWED_HOSTS` in `.env` and start it with `--host 0.0.0.0`. Anyone who can reach it can then use your keys. |
 | `pip` fails on an old Python | Install Python 3.11 or later and recreate `.venv`. |
 | `ModuleNotFoundError: No module named ...` after updating | A new version needs a new package. Run `pip install -e ".[web,llm,pdf]"` again. |
-| **Check the web** or **Map competitors** says it needs keys | Add both keys in **Settings**. |
+| **Find evidence online** or **Map competitors** says it needs keys | Add both keys in **Settings**. |
 | A PDF gives poor results | Scanned PDFs have no text to read. Export the original document as PDF or Markdown instead. |
 | Port 8000 is already in use | Run `roadmap-underwriter serve --port 8001`. |
 

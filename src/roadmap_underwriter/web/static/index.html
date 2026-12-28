@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Spectral:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <style>
+  [hidden] { display: none !important; }  /* a layout rule must never un-hide something */
   :root {
     --paper: #eef1ec;
     --sheet: #f8faf7;
@@ -203,6 +204,22 @@
   .portfolio-chart text { font: 12px var(--sans); fill: var(--ink-soft); }
   .portfolio-chart .pt-label { fill: var(--ink); font-size: 12.5px; }
   .btn.small { padding: 0.3rem 0.6rem; font-size: 0.88rem; }
+  .steps { list-style: none; padding: 0; margin: 1rem 0; max-width: 72ch; }
+  .step { display: grid; grid-template-columns: 1.75rem 1fr auto; gap: 0.75rem; align-items: start; padding: 0.8rem 0; border-top: 1px solid var(--rule); }
+  .step:first-child { border-top: 0; }
+  .step .mark { font-weight: 700; text-align: center; line-height: 1.6; }
+  .step.is-done .mark { color: var(--good, #2f6b3a); } .step.is-todo .mark, .step.is-stale .mark { color: var(--watch); }
+  .step.is-off .mark, .step.is-off .step-title { color: var(--ink-soft); }
+  .step-title { font-weight: 600; display: block; }
+  .step-what { display: block; color: var(--ink-soft); font-size: 0.9rem; margin-top: 0.1rem; }
+  .step-state { display: block; font-size: 0.9rem; margin-top: 0.2rem; }
+  .step.is-stale .step-state, .step.is-todo .step-state { color: var(--watch); }
+  .step .btn { white-space: nowrap; }
+  .step.is-running .step-state { color: var(--ink); font-style: italic; }
+  .update-all { max-width: 72ch; padding: 0.9rem 1rem; background: #fff; border: 1px solid var(--rule); margin: 0.5rem 0 1rem; }
+  .update-all p { margin: 0.3rem 0; }
+  .recent { max-width: 72ch; margin: 1.5rem 0 0; }
+  .recent ul { padding-left: 1.1rem; }
   .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
@@ -386,8 +403,6 @@
   <label>Roadmap <select id="books" aria-label="Roadmap"></select></label>
   <button class="btn quiet small" id="delete-book" title="Delete this roadmap" hidden>Delete</button>
   <button class="btn quiet" id="open-settings">Settings</button>
-  <button class="btn quiet" id="compete">Map competitors</button>
-  <button class="btn quiet" id="check">Check the web</button>
   <button class="btn" id="new">New roadmap</button>
 </header>
 
@@ -571,7 +586,7 @@ const LAST = "roadmap-underwriter:last";
 const remember = (id) => { try { localStorage.setItem(LAST, id); } catch {} };
 const recalled = () => { try { return localStorage.getItem(LAST); } catch { return null; } };
 
-async function loadBooks(selectId) {
+async function loadBooks(selectId, view) {
   const books = await api("/api/books");
   const own = books.filter((b) => !b.demo);
   $("#books").innerHTML = (own.length ? `<optgroup label="Your roadmaps">${own.map((b) => `<option value="${esc(b.id)}">${esc(b.project)}</option>`).join("")}</optgroup>` : "")
@@ -581,7 +596,7 @@ async function loadBooks(selectId) {
   $("#books").value = pick;
   remember(pick);
   $("#delete-book").hidden = STATIC || pick === "demo";
-  await openBook(pick);
+  await openBook(pick, view);
 }
 
 $("#delete-book").addEventListener("click", async () => {
@@ -598,17 +613,23 @@ $("#delete-book").addEventListener("click", async () => {
   }
 });
 
-async function openBook(id) {
+const VIEWS = {
+  steps: () => openSteps(), summary: () => openSummary(), portfolio: () => openPortfolio(), directions: () => openDirections(),
+  context: () => openContext(), sources: () => openSources(), competitors: () => openCompetitors(),
+};
+
+async function openBook(id, view) {
   if (openBookId !== id) { showGrades = false; src = null; }
   openBookId = id;
   book = await api(`/api/books/${encodeURIComponent(id)}`);
   signals = Object.fromEntries(book.signals.map((s) => [s.id, s]));
   renderLedger();
-  const view = window.OPEN_VIEW;
-  if (view?.card) openCard(view.card);
-  else if (view?.bet) openBet(view.bet);
-  else if (book.summary) openSummary();
-  else openBet(book.bets[0]?.id);
+  const shared = window.OPEN_VIEW;
+  if (shared?.card) openCard(shared.card);
+  else if (shared?.bet) openBet(shared.bet);
+  else if (view && VIEWS[view]) VIEWS[view]();
+  else if (STATIC || EXPORTED) { if (book.summary) openSummary(); else openBet(book.bets[0]?.id); }
+  else openSteps();
   if (EXPORTED && !$("#export-note")) {
     document.body.insertAdjacentHTML("beforeend", `<footer id="export-note">Exported from <a href="https://github.com/pontusproteus/roadmap-underwriter">Roadmap Underwriter</a>. Every claim is quoted from a source; select a citation to see it.</footer>`);
   }
@@ -628,49 +649,35 @@ function renderLedger() {
     nav.innerHTML = `<h2>No bets found</h2>`;
     return;
   }
+  const todo = (STATIC || EXPORTED) ? 0 : steps().filter((x) => x.state === "todo" || x.state === "stale").length;
+  const row = (view, mark, label, note, count) => `
+    <button class="bet-row market-row" data-view="${view}">
+      <span class="letter" aria-hidden="true">${mark}</span>
+      <span>${label}${note ? `<span class="flag-note" style="color:var(--watch)">${note}</span>` : ""}</span>
+      <span class="pct">${count || ""}</span>
+    </button>`;
   nav.innerHTML = `
     <h2>Overview</h2>
-    <button class="bet-row market-row" data-view="summary">
-      <span class="letter" aria-hidden="true">§</span>
-      <span>Executive summary${book.summary && isStale() ? `<span class="flag-note strengthened" style="color:var(--watch)">Out of date</span>` : ""}</span>
-      <span class="pct"></span>
-    </button>
-    <button class="bet-row market-row" data-view="context">
-      <span class="letter" aria-hidden="true">?</span>
-      <span>Questions and context${book.needs_reassessment ? `<span class="flag-note" style="color:var(--watch)">Re-assess to apply your changes</span>` : ""}</span>
-      <span class="pct">${openQuestions().length || ""}</span>
-    </button>
-    <button class="bet-row market-row" data-view="portfolio">
-      <span class="letter" aria-hidden="true">£</span>
-      <span>Portfolio</span>
-      <span class="pct"></span>
-    </button>
-    <button class="bet-row market-row" data-view="sources">
-      <span class="letter" aria-hidden="true">⇣</span>
-      <span>Sources</span>
-      <span class="pct">${(book.imports || []).length || ""}</span>
-    </button>
-    <button class="bet-row market-row" data-view="directions">
-      <span class="letter" aria-hidden="true">↗</span>
-      <span>Directions${book.directions && directionsStale() ? `<span class="flag-note" style="color:var(--watch)">Out of date</span>` : ""}</span>
-      <span class="pct">${book.directions ? book.directions.ideas.length : ""}</span>
-    </button>` + HORIZONS.map(([key, label]) => {
+    ${STATIC || EXPORTED ? "" : row("steps", "✓", "Next steps", todo ? `${todo} to do` : "", "")}
+    ${row("summary", "§", "Executive summary", book.summary && isStale() ? "Out of date" : "", "")}
+    ${row("portfolio", "£", "Portfolio", "", "")}
+    ${row("directions", "↗", "Directions", book.directions && directionsStale() ? "Out of date" : "", book.directions ? book.directions.ideas.length : "")}`
+    + HORIZONS.map(([key, label]) => {
     const bets = book.bets.filter((b) => b.horizon === key);
     if (!bets.length) return "";
     return `<h2>${label}</h2>` + bets.map((b) => `
       <button class="bet-row" data-bet="${esc(b.id)}">
         <span class="letter ${gClass(b.risk_rating)}" aria-label="${gLabel(b.risk_rating)}">${esc(gLetter(b.risk_rating))}</span>
-        <span>${esc(b.title)}${b.inferred ? `<span class="inferred-note">Inferred, not on your roadmap</span>` : ""}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last web check</span>` : ""}</span>
+        <span>${esc(b.title)}${b.inferred ? `<span class="inferred-note">Inferred, not on your roadmap</span>` : ""}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last evidence search</span>` : ""}</span>
         <span class="pct">${b.risk_rating === "NR" || gradesHidden() ? "" : pct(b.confidence)}</span>
       </button>`).join("");
   }).join("") + `
-    <h2>Market</h2>
-    <button class="bet-row market-row" data-view="competitors">
-      <span class="letter" aria-hidden="true">vs</span>
-      <span>Competitors</span>
-      <span class="pct">${book.competitors_mapped ? book.competitors.length : ""}</span>
-    </button>`;
+    <h2>Evidence</h2>
+    ${row("context", "?", "Questions and answers", book.needs_reassessment ? "Re-assess to apply your changes" : "", openQuestions().length)}
+    ${row("sources", "⇣", "Sources", "", (book.imports || []).length)}
+    ${row("competitors", "vs", "Competitors", "", book.competitors_mapped ? book.competitors.length : "")}`;
   nav.querySelectorAll(".bet-row[data-bet]").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.bet)));
+  nav.querySelector("[data-view=steps]")?.addEventListener("click", openSteps);
   nav.querySelector("[data-view=competitors]").addEventListener("click", openCompetitors);
   nav.querySelector("[data-view=summary]").addEventListener("click", openSummary);
   nav.querySelector("[data-view=context]").addEventListener("click", () => openContext());
@@ -756,7 +763,7 @@ function openBet(id, openAssumption) {
     </div>` : ""}` : "";
   const holding = bet.assumptions.filter((a) => a.holding).length;
   const flag = latestFlag(bet.id);
-  const checked = book.last_checked ? ` Web last checked ${day(book.last_checked)}.` : "";
+  const checked = book.last_checked ? ` Evidence last searched ${day(book.last_checked)}.` : "";
 
   $("#file").innerHTML = `
     <div class="file-head">
@@ -781,7 +788,7 @@ function openBet(id, openAssumption) {
       </div>
     </div>
     ${openQuestions(bet.id).filter((q) => !bet.assumptions.some((a) => a.id === q.assumption_id)).map((q) => questionBox(q, true)).join("")}
-    ${flag ? `<div class="flag ${esc(flag.direction)}" role="status"><strong>${flag.direction === "weakened" ? "Case weakened" : "Case strengthened"} in the web check on ${day(flag.raised_at)}</strong><p>${esc(flag.explanation)}</p></div>` : ""}
+    ${flag ? `<div class="flag ${esc(flag.direction)}" role="status"><strong>${flag.direction === "weakened" ? "Case weakened" : "Case strengthened"} when evidence was searched on ${day(flag.raised_at)}</strong><p>${esc(flag.explanation)}</p></div>` : ""}
     <h3>The case</h3>
     <p class="case">${renderCase(bet.case) || "No case given."}</p>
     ${valueBlock(bet)}
@@ -991,7 +998,7 @@ function freshness() {
   const recent = web.filter((s) => Date.now() - new Date(s.observed_at) < 365 * 86400000).length;
   return {
     headline: book.last_checked ? ago(book.last_checked) : "Not checked",
-    detail: web.length ? `Web last checked. ${recent} of ${web.length} web sources from the past year` : book.last_checked ? "Web last checked" : "Check the web to add current evidence",
+    detail: web.length ? `Evidence last searched. ${recent} of ${web.length} web sources from the past year` : book.last_checked ? "Evidence last searched" : "Find evidence online to add current evidence",
   };
 }
 
@@ -1020,7 +1027,7 @@ function openSummary() {
     <dl class="glance">
       <div><dt>Bets</dt><dd>${book.bets.length}<small>${esc(ratingText)}</small></dd></div>
       <div><dt>Assumptions untested</dt><dd>${untested} of ${all.length}<small>No evidence for or against yet</small></dd></div>
-      <div><dt>Flagged</dt><dd>${book.last_checked ? flags.length : "–"}<small>${book.last_checked ? `In the web check on ${day(book.last_checked)}` : "Web not checked yet"}</small></dd></div>
+      <div><dt>Flagged</dt><dd>${book.last_checked ? flags.length : "–"}<small>${book.last_checked ? `In the search on ${day(book.last_checked)}` : "Not searched yet"}</small></dd></div>
       <div><dt>Evidence freshness</dt><dd>${freshness().headline}<small>${freshness().detail}</small></dd></div>
       <div><dt>Competitors</dt><dd>${book.competitors_mapped ? book.competitors.length : "–"}<small>${book.competitors_mapped ? `${direct} with a direct overlap` : "Not mapped yet"}</small></dd></div>
     </dl>
@@ -1029,7 +1036,7 @@ function openSummary() {
       <p class="note" style="margin-top:2rem">No summary yet. The summary is written from this roadmap&#39;s assessment alone: its ratings, assumptions, evidence, flags and competitor map.</p>
       <p><button class="btn" id="write-summary">Write summary</button></p>`
     : `
-      ${isStale() ? `<div class="stale"><span>This summary was written before the latest assessment, web check or competitor map.</span><button class="btn quiet" id="write-summary">Rewrite summary</button></div>` : ""}
+      ${isStale() ? `<div class="stale"><span>This summary was written before the latest assessment, evidence search or competitor map.</span><button class="btn quiet" id="write-summary">Rewrite summary</button></div>` : ""}
       <p class="headline">${renderCase(s.headline)}</p>
       <p class="verdict">${renderCase(s.verdict)}</p>
       ${s.sections.map((x) => `<div class="summary-section"><h3>${esc(x.title)}</h3><p>${renderCase(x.body)}</p></div>`).join("")}
@@ -1261,6 +1268,143 @@ async function applySource() {
   }
 }
 
+// --- Next steps: the order of work, what's done, and what's out of date ---------------------
+
+let svc = { live: true, web: true };     // refreshed from /api/status when Next steps opens
+const STALE_DAYS = 30;
+const after = (a, b) => a && b && new Date(a) > new Date(b);
+const old = (t) => t && (Date.now() - new Date(t)) / 864e5 > STALE_DAYS;
+const ago = (t) => { const d = Math.floor((Date.now() - new Date(t)) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
+
+// Each step: state is done, todo (never done), stale (done, but something changed since),
+// or off (can't run yet). `run` names the endpoint Bring everything up to date calls.
+function steps() {
+  const qs = openQuestions().length;
+  const unpriced = book.bets.filter((b) => !b.economics).length;
+  const needWeb = !svc.web ? "Needs a search source: add a Tavily key or turn on Hacker News in Settings." : "";
+  return [
+    { key: "assess", title: "Assess the roadmap", what: "Finds each bet and what it depends on, and checks the evidence in your documents.",
+      state: book.assessed_at ? "done" : "todo", status: book.assessed_at ? `Done ${ago(book.assessed_at)}` : "Not assessed" },
+    { key: "questions", title: qs ? `Answer ${qs} ${qs === 1 ? "question" : "questions"}` : "Answer the model's questions",
+      what: "Where the model had to guess. Pick an answer, write your own, or say you don't know yet.",
+      state: qs ? "todo" : "done", status: qs ? "Waiting for you" : "None open", action: "Answer", open: () => openContext() },
+    { key: "reassess", title: "Re-assess", what: "Applies your answers, edits and new sources, keeping notes and evidence.",
+      state: book.needs_reassessment ? "stale" : "done",
+      status: book.needs_reassessment ? "You've changed answers, sources or the stage since the last assessment" : "Nothing new to apply",
+      action: "Re-assess", run: "reassess" },
+    { key: "evidence", title: "Find evidence online",
+      what: "Searches the web and Hacker News for evidence for and against your demand, market and strategy assumptions. A bet is flagged only if an assumption changes.",
+      state: needWeb ? "off" : !book.last_checked ? "todo" : after(book.assessed_at, book.last_checked) || old(book.last_checked) ? "stale" : "done",
+      status: needWeb || (!book.last_checked ? "Not searched yet" : `Searched ${ago(book.last_checked)}${after(book.assessed_at, book.last_checked) ? ", before the last assessment" : old(book.last_checked) ? "" : ""}`),
+      action: book.last_checked ? "Search again" : "Find evidence", run: "check" },
+    { key: "competitors", title: "Map competitors", what: "Finds products that do what yours does, and which of your bets each overlaps.",
+      state: needWeb ? "off" : !book.competitors_mapped ? "todo" : old(book.competitors_mapped) ? "stale" : "done",
+      status: needWeb || (!book.competitors_mapped ? "Not mapped yet" : `Mapped ${ago(book.competitors_mapped)}`),
+      action: book.competitors_mapped ? "Map again" : "Map competitors", run: "competitors" },
+    { key: "code", title: "Check the code", what: "Tests effort and feasibility assumptions against a few chosen source files from your repository.",
+      state: !book.code_repo ? "off" : !book.code_checked ? "todo" : after(book.assessed_at, book.code_checked) ? "stale" : "done",
+      status: !book.code_repo ? "Optional. Add a GitHub repository in Sources and turn it on there" : !book.code_checked ? "Not checked yet" : `Checked ${ago(book.code_checked)}`,
+      action: book.code_repo ? (book.code_checked ? "Check again" : "Check the code") : "Open Sources", run: book.code_repo ? "code" : null, open: book.code_repo ? null : () => openSources() },
+    { key: "value", title: "Put value and cost on bets", what: "A rough value, cost and cost of delay for each bet, so you can see what to back and what to stop.",
+      state: unpriced ? "todo" : "done", status: unpriced ? `${unpriced} of ${book.bets.length} bets have no numbers` : "Every bet has numbers",
+      action: "Estimate", run: "economics" },
+    { key: "summary", title: "Write the executive summary", what: "A one-page read of the whole roadmap, from its assessment and evidence.",
+      state: !book.summary ? "todo" : isStale() ? "stale" : "done",
+      status: !book.summary ? "Not written yet" : isStale() ? "Written before the latest changes" : `Written ${ago(book.summary.written_at)}`,
+      action: book.summary ? "Rewrite" : "Write it", run: "summary" },
+    { key: "directions", title: "Suggest directions", optional: true, what: "Optional. Ideas for where the product could go, from five angles, each grounded in the evidence.",
+      state: !book.directions ? "todo" : directionsStale() ? "stale" : "done",
+      status: !book.directions ? "Not suggested yet" : directionsStale() ? "Suggested before the latest changes" : `Suggested ${ago(book.directions.written_at)}`,
+      action: book.directions ? "Suggest again" : "Suggest", run: "directions" },
+  ];
+}
+
+const STEP_VIEW = { check: null, competitors: "competitors", code: "sources", economics: "portfolio", summary: "summary", directions: "directions", reassess: "context" };
+const STEP_MARK = { done: "✓", todo: "○", stale: "!", off: "–", running: "…" };
+
+async function openSteps(result) {
+  current = null;
+  document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.view === "steps"));
+  try { if (!STATIC) svc = await api("/api/status"); } catch {}
+  if (!svc.live) svc.web = false;
+  const list = steps();
+  const due = list.filter((x) => x.run && !x.optional && (x.state === "todo" || x.state === "stale"));
+  const flags = book.last_checked ? book.flags.filter((f) => f.raised_at === book.last_checked) : [];
+  $("#file").innerHTML = `
+    <div class="file-head" style="grid-template-columns: 1fr"><div>
+      <h2>Next steps</h2>
+      <p>The order to work in, what's done, and what's out of date. Come back here whenever you've added something.</p>
+      ${stageLine()}
+    </div></div>
+    ${result ? `<div class="source-result" role="status">${result}</div>` : ""}
+    ${!svc.live ? `<p class="note">Most steps need an Anthropic key. Add it in Settings.</p>` : due.length ? `<div class="update-all">
+      <p><strong>${due.length} ${due.length === 1 ? "step is" : "steps are"} due.</strong> Bring everything up to date runs them in order: ${due.map((x) => x.title.toLowerCase()).join(", ")}.
+        ${openQuestions().length ? "Answering questions is up to you, so it's not included." : ""}</p>
+      <p><button class="btn" id="update-all" data-job>Bring everything up to date</button> <span class="note">Each step is a model call; searches use your Tavily credits.</span></p>
+    </div>` : `<p class="note">Everything is up to date.</p>`}
+    <ol class="steps">${list.map((x) => `<li class="step is-${x.state}" id="step-${x.key}">
+      <span class="mark" aria-hidden="true">${STEP_MARK[x.state]}</span>
+      <span><span class="step-title">${esc(x.title)}</span><span class="step-what">${esc(x.what)}</span><span class="step-state">${esc(x.status)}</span></span>
+      <span>${x.action && (x.run || x.open) && !(x.state === "off" && x.run) && !(x.key === "reassess" && x.state === "done") && !(x.key === "questions" && x.state === "done")
+        ? `<button class="btn ${x.state === "done" || x.state === "off" ? "quiet" : ""}" data-step="${x.key}" ${x.run ? "data-job" : ""}>${esc(x.action)}</button>` : ""}</span>
+    </li>`).join("")}</ol>
+    ${flags.length || (book.changes || []).length ? `<section class="recent"><h3>What changed recently</h3><ul>
+      ${flags.map((f) => `<li><button class="link" data-goto="${esc(f.bet_id)}">${esc(book.bets.find((b) => b.id === f.bet_id)?.title || f.bet_id)}</button>: ${f.direction === "weakened" ? "weakened" : "strengthened"} in the search on ${day(f.raised_at)}.</li>`).join("")}
+      ${(book.changes || []).length ? `<li>The last re-assessment changed ${book.changes.length} ${book.changes.length === 1 ? "assumption" : "assumptions"}. <button class="link" data-step-open="context">See what changed</button></li>` : ""}
+    </ul></section>` : ""}`;
+  wire($("#file"));
+  $("#file").querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => runStepButton(b)));
+  $("#file").querySelector("[data-step-open=context]")?.addEventListener("click", () => openContext());
+  $("#update-all")?.addEventListener("click", (e) => bringUpToDate(e.target));
+}
+
+function runStepButton(btn) {
+  const x = steps().find((s) => s.key === btn.dataset.step);
+  if (!x) return;
+  if (x.open) return x.open();
+  if (x.key === "evidence") return findEvidence(btn);
+  if (x.key === "competitors") return mapCompetitors(btn);
+  runJob(btn, "Working…", async () => {
+    if (STATIC) return notice(x.title, `This online demo is read-only. <a href="${REPO}">Run it on your computer</a> to use your own roadmap.`);
+    try {
+      const res = await api(`/api/books/${encodeURIComponent($("#books").value)}/${x.run}`, { method: "POST" });
+      await loadBooks(res.id, STEP_VIEW[x.run] || "steps");
+    } catch (err) {
+      notice(`${x.title} didn't finish`, esc(err.message));
+    }
+  });
+}
+
+// Runs every due step in order, stopping at the first failure. Each step saves the roadmap,
+// so a failure part-way keeps the steps already done.
+function bringUpToDate(btn) {
+  return runJob(btn, "Bringing it up to date…", async () => {
+    let id = $("#books").value;
+    const done = [];
+    // Each step in order, once. What's due is re-checked after every step, because one step can
+    // make a later one out of date (a re-assessment adds assumptions the search hasn't seen).
+    for (const key of steps().map((x) => x.key)) {
+      const x = steps().find((st) => st.key === key);
+      if (!x || !x.run || x.optional || !(x.state === "todo" || x.state === "stale")) continue;
+      const row = $(`#step-${x.key}`);
+      if (row) { row.className = "step is-running"; row.querySelector(".mark").textContent = STEP_MARK.running; row.querySelector(".step-state").textContent = "Running…"; }
+      try {
+        const res = await api(`/api/books/${encodeURIComponent(id)}/${x.run}`, { method: "POST" });
+        id = res.id;
+        book = await api(`/api/books/${encodeURIComponent(id)}`);  // so the next step sees what this one changed
+        done.push(x.key === "evidence" && res.flags ? `${x.title.toLowerCase()} (${res.flags} ${res.flags === 1 ? "bet" : "bets"} changed)` : x.title.toLowerCase());
+        if (row) { row.className = "step is-done"; row.querySelector(".mark").textContent = STEP_MARK.done; row.querySelector(".step-state").textContent = "Done just now"; }
+      } catch (err) {
+        await loadBooks(id, "steps");
+        openSteps(`<strong>Stopped at "${esc(x.title)}":</strong> ${esc(err.message)}${done.length ? ` Done before that: ${esc(done.join(", "))}.` : ""}`);
+        return;
+      }
+    }
+    await loadBooks(id, "steps");
+    openSteps(`<strong>Up to date.</strong> Done: ${esc(done.join(", "))}.`);
+  });
+}
+
 // --- Value and cost (bet economics) ---------------------------------------------------------
 // Suggestions come from book.portfolio, which the server derives with fixed rules
 // (economics.portfolio), so the page never second-guesses them.
@@ -1417,7 +1561,7 @@ function openDirections() {
       <p class="note" style="margin-top:1.5rem">No directions yet. The model looks at this roadmap's assessment from five angles: a different user, a different job, turning a finding round, starting narrower, and using what's already there.</p>
       <p><button class="btn" id="write-directions">Suggest directions</button></p>`
     : `
-      ${directionsStale() ? `<div class="stale"><span>These were written before the latest assessment, web check, competitor map or stage change.</span><button class="btn quiet" id="write-directions">Suggest again</button></div>` : ""}
+      ${directionsStale() ? `<div class="stale"><span>These were written before the latest assessment, evidence search, competitor map or stage change.</span><button class="btn quiet" id="write-directions">Suggest again</button></div>` : ""}
       ${d.ideas.length ? d.ideas.map((i) => `
         <article class="idea">
           <p class="angle">${esc(ANGLES[i.angle] || i.angle)}</p>
@@ -1451,21 +1595,22 @@ function writeDirections() {
 // Jobs that call paid APIs. The button locks the moment it's clicked, before any
 // other request, and every job button stays locked until the job ends, so a
 // double-click can't start a second search. The server refuses overlapping jobs too.
-const JOB_BUTTONS = ["#compete", "#check", "#check-code", "#estimate", "#write-summary", "#write-directions", "#new", "#upload-go", "#reassess"];
+const JOB_BUTTONS = ["#check-code", "#estimate", "#write-summary", "#write-directions", "#new", "#upload-go", "#reassess"];
 let jobRunning = false;
 
 async function runJob(btn, busyText, work) {
   if (jobRunning) return;
   jobRunning = true;
   const idle = btn.textContent;
-  JOB_BUTTONS.forEach((sel) => { const b = $(sel); if (b) b.disabled = true; });
+  const jobButtons = () => document.querySelectorAll([...JOB_BUTTONS, "[data-job]"].join(","));
+  jobButtons().forEach((b) => { b.disabled = true; });
   btn.textContent = busyText;
   btn.setAttribute("aria-busy", "true");
   try {
     await work();
   } finally {
     jobRunning = false;
-    JOB_BUTTONS.forEach((sel) => { const b = $(sel); if (b) b.disabled = false; });
+    jobButtons().forEach((b) => { b.disabled = false; });
     if (btn.isConnected) { btn.textContent = idle; btn.removeAttribute("aria-busy"); }
   }
 }
@@ -1490,7 +1635,7 @@ function openCompetitors() {
   document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.view === "competitors"));
   const titles = Object.fromEntries(book.bets.map((b) => [b.id, b.title]));
   const body = !book.competitors_mapped
-    ? `<p class="note">Not mapped yet. Select <strong>Map competitors</strong> to search the web for products that do what this product and its bets do.</p>`
+    ? `<p class="note">Not mapped yet. This searches the web for products that do what this product and its bets do.</p>`
     : !book.competitors.length
       ? `<p class="note">The last map, on ${day(book.competitors_mapped)}, found no competitors it could quote from a page.</p>`
       : book.competitors.map((c) => `
@@ -1514,10 +1659,12 @@ function openCompetitors() {
       <div>
         <h2>Competitors</h2>
         <p>${book.competitors_mapped ? `Mapped from the web on ${day(book.competitors_mapped)}. Each competitor is quoted from a page it was found on. Where that page was written by another competitor, it's marked: treat it as marketing.` : ""}</p>
+        <p><button class="btn quiet" data-job id="map-competitors">${book.competitors_mapped ? "Map again" : "Map competitors"}</button></p>
       </div>
     </div>
     <div style="margin-top:1rem">${body}</div>`;
   wire($("#file"));
+  $("#map-competitors").addEventListener("click", (e) => mapCompetitors(e.target));
 }
 
 // Your own evidence: how much a note counts depends on the trust you give it.
@@ -1671,7 +1818,7 @@ async function openContext(focusQuestion) {
   $("#file").innerHTML = `
     <div class="file-head" style="grid-template-columns: 1fr">
       <div>
-        <h2>Questions and context</h2>
+        <h2>Questions and answers</h2>
         <p>Correct anything the model misunderstood. Answers and context become sources it can cite, and they take priority over the original documents.${book.assessed_at ? ` Last assessed ${day(book.assessed_at)}.` : ""}</p>
       </div>
     </div>
@@ -2021,16 +2168,15 @@ async function testSetting(which, key) {
   }
 }
 
-$("#compete").addEventListener("click", () => {
+function mapCompetitors(btn) {
   const bookId = $("#books").value;
-  runJob($("#compete"), "Mapping competitors…", async () => {
-    if (STATIC) return notice("Map competitors", `This online demo is read-only. Its competitor map is already shown: select Competitors in the list. To map your own, <a href="${REPO}">run it on your computer</a>.`);
+  return runJob(btn, "Mapping competitors…", async () => {
+    if (STATIC) return notice("Map competitors", `This online demo is read-only. Its competitor map is already shown under Competitors. To map your own, <a href="${REPO}">run it on your computer</a>.`);
     const { web } = await api("/api/status");
     if (!web) return notice("Map competitors", "Mapping competitors needs an Anthropic key and a search source (Tavily or Hacker News). Set them up in Settings.");
     try {
       const { id, competitors } = await api(`/api/books/${encodeURIComponent(bookId)}/competitors`, { method: "POST" });
-      await loadBooks(id);
-      openCompetitors();
+      await loadBooks(id, "competitors");
       notice("Competitor map finished", competitors
         ? `Found ${competitors} ${competitors === 1 ? "competitor" : "competitors"}. Each bet now shows who else does it.`
         : "No competitors could be quoted from the search results. Try adding more detail about what the product does.");
@@ -2038,25 +2184,26 @@ $("#compete").addEventListener("click", () => {
       notice("The competitor map didn't finish", esc(err.message));
     }
   });
-});
+}
 
-$("#check").addEventListener("click", () => {
+function findEvidence(btn) {
   const bookId = $("#books").value;
-  runJob($("#check"), "Checking the web…", async () => {
-    if (STATIC) return notice("Check the web", `This online demo is read-only. Its last web check is already shown: open the Now bet to see the flag. To check your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
+  return runJob(btn, "Searching…", async () => {
+    if (STATIC) return notice("Find evidence online", `This online demo is read-only. Its last search is already shown: open the Now bet to see the flag. To search for your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
     const { web } = await api("/api/status");
-    if (!web) return notice("Check the web", "Checking the web needs an Anthropic key and a search source (Tavily or Hacker News). Set them up in Settings.");
+    if (!web) return notice("Find evidence online", "This needs an Anthropic key and a search source (Tavily or Hacker News). Set them up in Settings.");
     try {
       const { id, flags } = await api(`/api/books/${encodeURIComponent(bookId)}/check`, { method: "POST" });
       await loadBooks(id);
-      notice("Web check finished", flags
+      notice("Search finished", flags
         ? `${flags} ${flags === 1 ? "bet" : "bets"} changed. Changed bets are marked in the list.`
         : "No bets changed. Any new evidence is added under each assumption.");
     } catch (err) {
-      notice("The web check didn't finish", esc(err.message));
+      notice("The search didn't finish", esc(err.message));
     }
   });
-});
+}
+
 $("#books").addEventListener("change", (e) => {
   remember(e.target.value);
   $("#delete-book").hidden = STATIC || e.target.value === "demo";

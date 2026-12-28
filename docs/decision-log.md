@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 028 — Next steps: one place that says what to do, and what's out of date
+
+**Date:** 2026-12-28
+**Decision:** Every roadmap opens on a Next steps page listing the work in order (assess, answer questions, re-assess, find evidence online, map competitors, check the code, value and cost, summary, directions), each marked done, not done or out of date, with one button. Bring everything up to date runs the due steps in order and re-checks after each, so a re-assessment that adds assumptions makes the evidence search run too; it stops at the first failure and keeps what was done. The header keeps only the roadmap menu, Delete, New roadmap and Settings; the sidebar is grouped as Overview, bets by horizon, and Evidence. "Check the web" became "Find evidence online", with a line on what it does. Roadmaps can be deleted (moved to books/deleted/), and the app reopens the last one used rather than the demo.
+**Why:** As features grew, each landed where it was built: two jobs in the header, re-assess inside the questions page, code checking inside Sources, estimates inside Portfolio, rewriting inside the summary. Nothing said what to do next or what was stale, and "Check the web" didn't say what it checked or why. Real use is a loop (add something, refresh, see what changed), so the page that leads it should be the first one you see.
+
 ## 027 — Put value and cost next to confidence
 
 **Date:** 2026-12-28
