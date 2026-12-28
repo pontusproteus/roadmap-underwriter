@@ -1559,7 +1559,7 @@ function settingRow(x, connector, msg) {
   const state = x.choices
     ? `<span class="${(x.display || x.default) === "off" ? "state-off" : "state-on"}">${(x.display || x.default) === "off" ? "Off" : "On"}</span>`
     : x.set
-    ? `<span class="state-on">${x.secret ? "Set" : "Using"}</span> <code>${esc(x.display)}</code>${x.source === "environment" ? " (from your system environment)" : ""}${x.looks_right === false ? ` <span class="vendor-note">This doesn't look like ${x.key.startsWith("TAVILY") ? "a Tavily" : "an Anthropic"} key.</span>` : ""}`
+    ? `<span class="state-on">${x.secret ? "Set" : "Using"}</span> <code>${esc(x.display)}</code>${x.source === "environment" ? " (from your system environment)" : ""}${x.looks_right === false ? ` <span class="vendor-note">This doesn't look like ${x.key.startsWith("TAVILY") ? "a Tavily key" : x.key.startsWith("JIRA") ? "an Atlassian API token, which starts with ATATT" : "an Anthropic key"}.</span>` : ""}`
     : x.default ? `<span class="state-off">Default</span> <code>${esc(x.default)}</code>` : `<span class="state-off">Not set</span>`;
   return `
     <div class="setting">

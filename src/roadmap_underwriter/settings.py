@@ -20,7 +20,7 @@ SETTINGS: dict[str, dict] = {
     "ROADMAP_UNDERWRITER_HACKER_NEWS": {"label": "Hacker News search", "secret": False, "default": "on", "choices": ["on", "off"]},
     "JIRA_SITE": {"label": "Jira site", "secret": False, "placeholder": "https://your-team.atlassian.net"},
     "JIRA_EMAIL": {"label": "Jira email", "secret": False},
-    "JIRA_API_TOKEN": {"label": "Jira API token", "secret": True},
+    "JIRA_API_TOKEN": {"label": "Jira API token", "secret": True, "prefix": "ATATT"},
     "GITHUB_TOKEN": {"label": "GitHub token", "secret": True},
 }
 

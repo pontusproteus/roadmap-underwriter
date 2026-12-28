@@ -222,5 +222,5 @@ def test_jira_token_refused_both_ways(monkeypatch):
             return httpx.Response(200, json={"cloudId": "abc"})
         return httpx.Response(401)
 
-    with pytest.raises(BoardError, match="read:jira-work"):
+    with pytest.raises(BoardError, match="copied in full"):
         jira.JiraConnector(httpx.Client(transport=httpx.MockTransport(handler))).whoami()

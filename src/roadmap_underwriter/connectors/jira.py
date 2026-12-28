@@ -98,9 +98,10 @@ class JiraConnector:
                 r = self._request(path, params)
                 if r.status_code in (401, 403):
                     raise BoardError(
-                        "Jira didn't accept the token, either as a classic token or as a token with scopes. "
-                        "Check the email is the one you sign in to Atlassian with. If the token has scopes, it needs "
-                        "read:jira-work and read:jira-user (or the granular read scopes for issues, projects and users)."
+                        "Jira didn't accept this email and token. Check that the email is the one you sign in to Atlassian "
+                        "with, and that the token was copied in full (it's long and starts with ATATT) while signed in to "
+                        "that same account. Tokens expire, so a new one may be needed. If it's a token with scopes, it also "
+                        "needs read:jira-work and read:jira-user."
                     )
         if r.status_code == 400:
             messages = (r.json() if r.headers.get("content-type", "").startswith("application/json") else {}).get("errorMessages") or []
