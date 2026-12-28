@@ -18,6 +18,10 @@ SETTINGS: dict[str, dict] = {
     "TAVILY_API_KEY": {"label": "Tavily API key", "secret": True, "prefix": "tvly-"},
     "ROADMAP_UNDERWRITER_MODEL": {"label": "Model", "secret": False, "default": DEFAULT_MODEL},
     "ROADMAP_UNDERWRITER_HACKER_NEWS": {"label": "Hacker News search", "secret": False, "default": "on", "choices": ["on", "off"]},
+    "JIRA_SITE": {"label": "Jira site", "secret": False, "placeholder": "https://your-team.atlassian.net"},
+    "JIRA_EMAIL": {"label": "Jira email", "secret": False},
+    "JIRA_API_TOKEN": {"label": "Jira API token", "secret": True},
+    "GITHUB_TOKEN": {"label": "GitHub token", "secret": True},
 }
 
 CONNECTORS = [
@@ -41,8 +45,21 @@ CONNECTORS = [
         "purpose": "Searches stories and comments, used alongside Tavily. Free, no key needed.",
         "settings": ["ROADMAP_UNDERWRITER_HACKER_NEWS"],
     },
-    {"id": "jira", "name": "Jira", "purpose": "Epics, estimates and status as evidence.", "planned": True},
-    {"id": "github", "name": "GitHub", "purpose": "Issues and pull requests as evidence.", "planned": True},
+    {
+        "id": "jira",
+        "name": "Jira",
+        "purpose": "Import a roadmap from a Jira Cloud project or search. Read-only: nothing is changed in Jira.",
+        "settings": ["JIRA_SITE", "JIRA_EMAIL", "JIRA_API_TOKEN"],
+        "get_key": "https://id.atlassian.com/manage-profile/security/api-tokens",
+    },
+    {
+        "id": "github",
+        "name": "GitHub",
+        "purpose": "Import a roadmap from a GitHub project board or a repository's issues. Read-only. "
+        "Public repositories work without a token; project boards need one that can read projects.",
+        "settings": ["GITHUB_TOKEN"],
+        "get_key": "https://github.com/settings/personal-access-tokens/new",
+    },
 ]
 
 _LINE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
@@ -136,5 +153,7 @@ def status() -> dict:
             item["default"] = meta["default"]
         if "choices" in meta:
             item["choices"] = meta["choices"]
+        if "placeholder" in meta:
+            item["placeholder"] = meta["placeholder"]
         settings.append(item)
     return {"env_file": str(env_path().resolve()), "settings": settings, "connectors": CONNECTORS}

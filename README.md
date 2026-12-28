@@ -57,9 +57,9 @@ The hidden failure isn't a lack of evidence. It's **unstated assumptions that qu
 
 ## What it does today, and what's next
 
-**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); questions from the model, your answers and corrections, and re-assessment; editing bets and assumptions; quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; notes with trust levels; executive summaries; product stage (exploring, validating, scaling); directions, a separate step that suggests where the product could go; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
+**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); questions from the model, your answers and corrections, and re-assessment; editing bets and assumptions; quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; importing a roadmap from Jira or GitHub; notes with trust levels; executive summaries; product stage (exploring, validating, scaling); directions, a separate step that suggests where the product could go; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
 
-**Not yet:** scheduled re-checks (checks run when you ask); Jira and GitHub connectors; and importing a roadmap from the tools where it already lives.
+**Not yet:** scheduled re-checks (checks run when you ask); re-importing to pick up changes in Jira or GitHub; Linear and Trello.
 
 **Measuring it:** an [evaluation suite](evals/README.md) runs the assessment on five labelled roadmaps and reports citation faithfulness (target 95%), bet and assumption recall, and rating sanity. Run it with `roadmap-underwriter eval`. [`docs/v1-scope.md`](docs/v1-scope.md) has the full scope.
 
@@ -89,6 +89,7 @@ It runs on your own computer. **What leaves it:**
 |---|---|
 | Anthropic | When you assess or re-assess a roadmap, check the web, map competitors or write a summary: the text of your roadmap and documents, your answers and context, and your notes. Sent under your own API account. |
 | Tavily and Hacker News | When you check the web or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents. |
+| Jira and GitHub | Only when you import: the app reads the issues you ask for, with your own token, and changes nothing there. What it reads is then sent to Anthropic like any roadmap. |
 | Google Fonts | The page loads its typefaces from Google, which sees that request. |
 
 Nothing else: no accounts and no analytics. Roadmaps are saved in a local `books/` folder and keys in `.env`. Exported pages contain only what you choose. The same summary is in the app, under **Settings**.
@@ -146,6 +147,7 @@ Keys take effect straight away, with no restart. They're saved in the `.env` fil
 1. Select **New roadmap**. Then either:
    - **Write it here:** describe the product and add each roadmap item with Now, Next or Later and what you know about it: customer evidence, estimates, risks, competitors. The more you write, the more evidence there is to cite.
    - **Upload documents:** Markdown (`.md`), plain text (`.txt`) or PDF. A roadmap plus the PRDs or briefs behind its main items works best. Headings help, because each section becomes a citable source.
+   - **Import from Jira or GitHub:** a Jira project key or JQL search, a GitHub project board, or a repository's open issues. Select **Load items** and check where each item goes: the app guesses Now, Next or Later from its status, column, milestone or a `now`/`next`/`later` label, and you can change any of them or leave items out. Each item's description and recent comments become a citable source. Nothing is changed in Jira or GitHub. See [Jira and GitHub](#jira-and-github) for setting up access.
 
    - **Try a sample:** three fictional roadmaps (a B2B research tool, a consumer habit app and courier routing software), each written to read like a real one, with a weak spot or two. One click, no documents needed.
 
@@ -182,6 +184,15 @@ Answers and context become sources the model can cite, and they take priority ov
 - **Share as a page:** download a whole roadmap, one bet or a card as a single page that opens in any browser with no server. Nothing is published; you decide where the file goes. By default your documents, notes and answers are reduced to the passages quoted as evidence, so citations still work without sharing the full text. Questions, answers and your original documents are never included.
 
 ![A bet's card](docs/img/card.png)
+
+### Jira and GitHub
+
+Both are read-only, and set up under **Settings**, where **Test** checks the connection.
+
+- **Jira Cloud:** your site (`https://your-team.atlassian.net`), the email you sign in with, and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). Enter a project key such as `PAY` to import its open issues in board order, or any JQL search, such as `project = PAY AND labels = roadmap`. Jira Server and Data Center aren't supported yet.
+- **GitHub:** a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with read access to issues, and to projects if you use a project board (or a classic token with `repo` and `read:project`). For a board, paste its address, such as `https://github.com/orgs/acme/projects/3`; its Status column sets the horizons. For a repository, enter `owner/name`; milestones and `now`/`next`/`later` labels set the horizons. Public repositories work without a token, but GitHub then allows only 60 requests an hour, so comments aren't read.
+
+Up to 100 open items are imported, with up to five recent comments each. Closed and done items are left out.
 
 ### Hacker News
 

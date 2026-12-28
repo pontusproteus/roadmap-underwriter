@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import tempfile
@@ -131,6 +132,8 @@ def underwrite_documents(
     roadmap: str = Form(""),
     stage: str = Form("validating"),
     goal: str = Form(""),
+    imported: str = Form(""),
+    import_source: str = Form(""),
     files: list[UploadFile] | None = File(None),
 ) -> dict:
     if not live_enabled():
@@ -139,6 +142,21 @@ def underwrite_documents(
 
     with tempfile.TemporaryDirectory() as tmp:
         saved = []
+        if imported.strip():
+            from roadmap_underwriter.connectors.boards import BoardItem, items_to_markdown
+
+            try:
+                items = [BoardItem.model_validate(i) for i in json.loads(imported)]
+            except Exception:
+                raise HTTPException(400, "The imported items couldn't be read. Load them again.") from None
+            items = [i for i in items if i.horizon in ("now", "next", "later")]
+            if not items:
+                raise HTTPException(400, "Choose at least one item to include.")
+            label = import_source.strip()[:80] or "an import"
+            name = _slug(label) or "import"
+            dest = Path(tmp) / f"{name}.md"
+            dest.write_text(items_to_markdown(project.strip() or "Untitled project", label, items), encoding="utf-8")
+            saved.append(dest)
         if roadmap.strip():
             dest = Path(tmp) / "roadmap-entered.md"
             dest.write_text(roadmap, encoding="utf-8")
@@ -485,6 +503,57 @@ def delete_setting(key: str) -> dict:
     except PermissionError as exc:
         raise HTTPException(409, str(exc)) from exc
     return settings.status()
+
+
+@app.post("/api/import/items")
+def import_items(source: str = Body(...), query: str = Body("")) -> dict:
+    """Load items from Jira or GitHub so the user can check their horizons before assessing."""
+    from roadmap_underwriter.connectors.boards import BoardError
+
+    try:
+        if source == "jira":
+            from roadmap_underwriter.connectors.jira import JiraConnector, site
+
+            items = JiraConnector().items(query)
+            label = f"Jira: {query.strip()[:60]}"
+        elif source == "github-project":
+            from roadmap_underwriter.connectors.github import GitHubConnector, parse_project
+
+            login, number = parse_project(query)
+            items = GitHubConnector().project_items(query)
+            label = f"GitHub project {login}/{number}"
+        elif source == "github-repo":
+            from roadmap_underwriter.connectors.github import GitHubConnector, parse_repo
+
+            items = GitHubConnector().repo_items(query)
+            label = f"GitHub issues {parse_repo(query)}"
+        else:
+            raise HTTPException(400, "Choose Jira, a GitHub project or a GitHub repository.")
+    except BoardError as exc:
+        raise HTTPException(400, str(exc)) from None
+    if not items:
+        raise HTTPException(400, "Nothing open was found there.")
+    return {"source": label, "items": [i.model_dump() for i in items]}
+
+
+@app.post("/api/settings/test/{service}")
+def test_board_service(service: str) -> dict:
+    from roadmap_underwriter.connectors.boards import BoardError
+
+    if service == "anthropic":  # this route is matched first, so hand over
+        return test_anthropic()
+    if service not in ("jira", "github"):
+        raise HTTPException(404, "Unknown service")
+    try:
+        if service == "jira":
+            from roadmap_underwriter.connectors.jira import JiraConnector
+
+            return {"ok": True, "message": f"Jira accepted the token. Signed in as {JiraConnector().whoami()}."}
+        from roadmap_underwriter.connectors.github import GitHubConnector
+
+        return {"ok": True, "message": f"GitHub accepted the token. Signed in as {GitHubConnector().whoami()}."}
+    except BoardError as exc:
+        raise HTTPException(502, str(exc)) from None
 
 
 @app.post("/api/settings/test/anthropic")

@@ -153,6 +153,16 @@
   .c-bet { display: block; font-size: 0.85rem; color: var(--ink-soft); margin-top: 0.1rem; }
   .changes .more { margin-top: 0.5rem; }
   .moved { font-size: 0.85rem; color: var(--ink-soft); margin-left: 0.5rem; white-space: nowrap; }
+  .import-row { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: end; margin: 0 0 0.5rem; }
+  form.sheet .import-row label { margin: 0; }
+  .import-table { width: 100%; border-collapse: collapse; margin: 0.6rem 0 0; font-size: 0.92rem; }
+  .import-table th { text-align: left; font-weight: 600; color: var(--ink-soft); padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--rule); }
+  .import-table td { padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .import-table td.key { white-space: nowrap; color: var(--ink-soft); }
+  .import-table td.col { color: var(--ink-soft); }
+  .import-table select { font: inherit; }
+  .import-table tr.skipped td:not(:last-child) { opacity: 0.5; }
+  .import-list { max-height: 18rem; overflow: auto; border: 1px solid var(--rule); background: #fff; }
   .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
@@ -363,6 +373,8 @@
         <dd>When you assess or re-assess a roadmap, check the web, map competitors or write a summary: the text of your roadmap and documents, your answers and context, and your notes. Sent under your own API account.</dd>
         <dt>Tavily and Hacker News</dt>
         <dd>When you check the web or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents.</dd>
+        <dt>Jira and GitHub</dt>
+        <dd>Only when you import from them: the app reads the issues you ask for, with your own token, and never changes anything there. What it reads is then sent to Anthropic to be assessed, like any roadmap.</dd>
         <dt>Google Fonts</dt>
         <dd>The page loads its typefaces from Google, which sees that request.</dd>
         <dt>Nothing else</dt>
@@ -414,6 +426,7 @@
       <div class="modes" role="radiogroup" aria-label="How to add your roadmap">
         <label><input type="radio" name="mode" value="write" checked> Write it here</label>
         <label><input type="radio" name="mode" value="upload"> Upload documents</label>
+        <label><input type="radio" name="mode" value="import"> Import from Jira or GitHub</label>
         <label><input type="radio" name="mode" value="sample"> Try a sample</label>
       </div>
       <div id="mode-sample" hidden>
@@ -431,6 +444,23 @@
           <div id="items"></div>
           <button type="button" class="btn quiet" id="add-item">Add item</button>
         </fieldset>
+      </div>
+      <div id="mode-import" hidden>
+        <label>Where from
+          <select id="import-source">
+            <option value="jira">Jira: a project key or a JQL search</option>
+            <option value="github-project">GitHub: a project board</option>
+            <option value="github-repo">GitHub: a repository's open issues</option>
+          </select>
+        </label>
+        <div class="import-row">
+          <label><span id="import-label">Project key or JQL</span>
+            <input type="text" id="import-query" autocomplete="off" spellcheck="false" placeholder="PAY">
+          </label>
+          <button type="button" class="btn quiet" id="import-load">Load items</button>
+        </div>
+        <p class="hint" id="import-hint">Reads open issues. Nothing is changed in Jira or GitHub. Set up access in Settings.</p>
+        <div id="import-items"></div>
       </div>
       <div id="mode-upload" hidden>
         <label>Roadmap, PRDs or notes
@@ -1514,7 +1544,7 @@ async function renderSettings(messages = {}) {
     <div class="connector planned"><h3>${esc(c.name)}</h3><p>${esc(c.purpose)} Planned, not built yet.</p></div>` : `
     <div class="connector">
       <h3>${esc(c.name)}</h3>
-      <p>${esc(c.purpose)}${c.get_key ? ` <a href="${esc(c.get_key)}" target="_blank" rel="noopener noreferrer">Get a key</a>` : ""}</p>
+      <p>${esc(c.purpose)}${c.get_key ? ` <a href="${esc(c.get_key)}" target="_blank" rel="noopener noreferrer">${c.id === "jira" || c.id === "github" ? "Create a token" : "Get a key"}</a>` : ""}</p>
       ${c.settings.map((key) => settingRow(byKey[key], c.id, messages[key])).join("")}
     </div>`).join("") + `<p class="note">Keys are only sent to the service they belong to. The page shows a shortened version; the full key stays on this computer.</p>`;
 
@@ -1538,9 +1568,9 @@ function settingRow(x, connector, msg) {
         ${x.choices
           ? `<select data-key="${x.key}" aria-label="${esc(x.label)}">${x.choices.map((c) => `<option value="${c}" ${(x.display || x.default) === c ? "selected" : ""}>${c === "on" ? "On" : c === "off" ? "Off" : esc(c)}</option>`).join("")}</select>`
           : `<input data-key="${x.key}" type="${x.secret ? "password" : "text"}" autocomplete="off" spellcheck="false"
-          aria-label="${esc(x.label)}" placeholder="${x.secret ? (x.set ? "Paste a new key to replace it" : "Paste your key") : esc(x.default || "")}">`}
+          aria-label="${esc(x.label)}" placeholder="${x.secret ? (x.set ? "Paste a new key to replace it" : "Paste your key") : esc(x.default || x.placeholder || "")}">`}
         <button type="button" class="btn" data-save="${x.key}">Save</button>
-        ${connector === "anthropic" && x.key === "ANTHROPIC_API_KEY" && x.set ? `<button type="button" class="btn quiet" data-test="anthropic" data-key="${x.key}">Test</button>` : ""}
+        ${x.set && ({ ANTHROPIC_API_KEY: "anthropic", JIRA_API_TOKEN: "jira", GITHUB_TOKEN: "github" })[x.key] ? `<button type="button" class="btn quiet" data-test="${({ ANTHROPIC_API_KEY: "anthropic", JIRA_API_TOKEN: "jira", GITHUB_TOKEN: "github" })[x.key]}" data-key="${x.key}">Test</button>` : ""}
         ${x.source === ".env" ? `<button type="button" class="btn quiet" data-remove="${x.key}">${x.secret ? "Remove" : "Reset"}</button>` : ""}
       </div>
       <p class="setting-msg ${msg?.ok ? "ok" : "bad"}" role="status">${esc(msg?.text || "")}</p>
@@ -1672,9 +1702,65 @@ document.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListene
   $("#mode-write").hidden = mode !== "write";
   $("#mode-upload").hidden = mode !== "upload";
   $("#mode-sample").hidden = mode !== "sample";
+  $("#mode-import").hidden = mode !== "import";
   $("#upload-go").textContent = mode === "sample" ? "Assess sample" : "Assess roadmap";
   if (mode === "sample") showSamples().catch((err) => ($("#upload-error").textContent = err.message));
 }));
+
+// --- Import from Jira or GitHub ---------------------------------------------------------
+
+let imported = null;
+const IMPORT_FIELDS = {
+  jira: ["Project key or JQL", "PAY", "Reads open issues in board order, or whatever your JQL finds. Nothing is changed in Jira. Needs your Jira site, email and token in Settings."],
+  "github-project": ["Project address", "https://github.com/orgs/acme/projects/3", "Reads the board's items and their Status column. Nothing is changed. Needs a GitHub token that can read projects, in Settings."],
+  "github-repo": ["Repository", "acme/invoicing", "Reads open issues, using milestones or now/next/later labels for horizons. Public repositories work without a token, but comments are only read with one."],
+};
+const HORIZON_CHOICES = [["now", "Now"], ["next", "Next"], ["later", "Later"], ["skip", "Leave out"]];
+
+$("#import-source").addEventListener("change", () => {
+  const [label, ph, hint] = IMPORT_FIELDS[$("#import-source").value];
+  $("#import-label").textContent = label; $("#import-query").placeholder = ph; $("#import-hint").textContent = hint;
+  imported = null; $("#import-items").innerHTML = "";
+});
+$("#import-query").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#import-load").click(); } });
+
+$("#import-load").addEventListener("click", async () => {
+  const btn = $("#import-load");
+  $("#upload-error").textContent = "";
+  btn.disabled = true; btn.textContent = "Loading…";
+  try {
+    imported = await api("/api/import/items", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source: $("#import-source").value, query: $("#import-query").value }),
+    });
+    renderImport();
+  } catch (err) {
+    imported = null; $("#import-items").innerHTML = "";
+    $("#upload-error").textContent = err.message;
+  } finally {
+    btn.disabled = false; btn.textContent = "Load items";
+  }
+});
+
+function renderImport() {
+  const n = (h) => imported.items.filter((i) => i.horizon === h).length;
+  $("#import-items").innerHTML = `
+    <p class="note">${imported.items.length} items from ${esc(imported.source)}. Check where each one goes: the guess comes from its status, column or labels. Done items are left out.
+      Now ${n("now")}, next ${n("next")}, later ${n("later")}, left out ${n("skip")}.</p>
+    <div class="import-list"><table class="import-table">
+      <thead><tr><th scope="col">Item</th><th scope="col">Title</th><th scope="col">Found under</th><th scope="col">Horizon</th></tr></thead>
+      <tbody>${imported.items.map((i, k) => `<tr class="${i.horizon === "skip" ? "skipped" : ""}">
+        <td class="key">${i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.key)}</a>` : esc(i.key)}</td>
+        <td>${esc(i.title)}</td><td class="col">${esc(i.column || "")}</td>
+        <td><select data-k="${k}" aria-label="Horizon for ${esc(i.title)}">${HORIZON_CHOICES.map(([v, l]) => `<option value="${v}" ${v === i.horizon ? "selected" : ""}>${l}</option>`).join("")}</select></td>
+      </tr>`).join("")}</tbody></table></div>`;
+  $("#import-items").querySelectorAll("select[data-k]").forEach((sel) => sel.addEventListener("change", () => {
+    imported.items[+sel.dataset.k].horizon = sel.value;
+    renderImport();
+    $(`#import-items select[data-k="${sel.dataset.k}"]`).focus();
+  }));
+  if (!$("#project").value.trim()) $("#project").value = imported.source.replace(/^(Jira: |GitHub (project|issues) )/, "");
+}
 
 // Turn the form into a Markdown roadmap, so it's ingested and cited like any document.
 function roadmapMarkdown(project) {
@@ -1704,7 +1790,13 @@ $("#upload-form").addEventListener("submit", async (e) => {
   body.append("stage", $("#stage").value);
   body.append("goal", $("#goal").value.trim());
   const mode = $('input[name="mode"]:checked').value;
-  if (mode === "sample") {
+  if (mode === "import") {
+    if (!imported) { $("#upload-error").textContent = "Load the items first."; return; }
+    const chosen = imported.items.filter((i) => i.horizon !== "skip");
+    if (!chosen.length) { $("#upload-error").textContent = "Choose at least one item to include."; return; }
+    body.append("imported", JSON.stringify(chosen));
+    body.append("import_source", imported.source);
+  } else if (mode === "sample") {
     if (!sample) { $("#upload-error").textContent = "Choose a sample."; return; }
     body.append("roadmap", sample.text);
   } else if (mode === "write") {
@@ -1723,7 +1815,8 @@ $("#upload-form").addEventListener("submit", async (e) => {
       $("#upload").close();
       e.target.reset();
       $("#items").innerHTML = ""; addItem();
-      $("#mode-write").hidden = false; $("#mode-upload").hidden = true; $("#mode-sample").hidden = true;
+      $("#mode-write").hidden = false; $("#mode-upload").hidden = true; $("#mode-sample").hidden = true; $("#mode-import").hidden = true;
+      imported = null; $("#import-items").innerHTML = "";
     $("#upload-go").textContent = "Assess roadmap";
       await loadBooks(id);
     } catch (err) {

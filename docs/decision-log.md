@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 024 — Import from Jira and GitHub through one board step
+
+**Date:** 2026-12-28
+**Decision:** Jira Cloud, GitHub project boards and GitHub repository issues are all turned into the same list of board items: key, title, column, description, comments, labels and a guessed horizon. The user checks and changes the horizons, and can leave items out, before anything is sent to the model. The chosen items become one Markdown document with a section per item, so the assessment cites them exactly as it cites a written roadmap. Imports are read-only, capped at 100 items and five comments each, and nothing is written back.
+**Why:** The roadmap most PMs would assess already lives in Jira or a GitHub board, and retyping it is the biggest barrier to trying the tool. A shared board step means Linear or Trello is one function that returns board items. Guessing horizons from status is often wrong (a backlog isn't always "later"), so the user confirms them; that's cheaper than a bad assessment. Ticket descriptions and comments are where the reasoning behind an item lives, so they're kept as citable evidence.
+
 ## 023 — Questions should end
 
 **Date:** 2026-12-28
