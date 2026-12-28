@@ -134,6 +134,8 @@ def underwrite_documents(
     goal: str = Form(""),
     imported: str = Form(""),
     import_source: str = Form(""),
+    import_kind: str = Form(""),
+    import_query: str = Form(""),
     files: list[UploadFile] | None = File(None),
 ) -> dict:
     if not live_enabled():
@@ -152,9 +154,11 @@ def underwrite_documents(
             items = [i for i in items if i.horizon in ("now", "next", "later")]
             if not items:
                 raise HTTPException(400, "Choose at least one item to include.")
+            from roadmap_underwriter.sources import record_for_new_book
+
             label = import_source.strip()[:80] or "an import"
-            name = _slug(label) or "import"
-            dest = Path(tmp) / f"{name}.md"
+            record = record_for_new_book(import_kind or "jira", import_query or label, label, items)
+            dest = Path(tmp) / record.document
             dest.write_text(items_to_markdown(project.strip() or "Untitled project", label, items), encoding="utf-8")
             saved.append(dest)
         if roadmap.strip():
@@ -185,6 +189,8 @@ def underwrite_documents(
 
     for s in book.signals:  # don't leak temp paths
         s.url = None
+    if imported.strip():
+        book.imports = [record]
     book_id = f"{_slug(book.project)}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
@@ -522,6 +528,11 @@ def import_items(source: str = Body(...), query: str = Body("")) -> dict:
             login, number = parse_project(query)
             items = GitHubConnector().project_items(query)
             label = f"GitHub project {login}/{number}"
+        elif source == "github-code":
+            from roadmap_underwriter.connectors.github import GitHubConnector
+
+            repo, files = GitHubConnector().repo_code(query)
+            return {"source": f"GitHub repository {repo}", "repo": repo, "files": [f.model_dump() for f in files]}
         elif source == "github-repo":
             from roadmap_underwriter.connectors.github import GitHubConnector, parse_repo
 
@@ -534,6 +545,29 @@ def import_items(source: str = Body(...), query: str = Body("")) -> dict:
     if not items:
         raise HTTPException(400, "Nothing open was found there.")
     return {"source": label, "items": [i.model_dump() for i in items]}
+
+
+@app.post("/api/books/{book_id}/sources")
+def add_source(
+    book_id: str, source: str = Body(...), query: str = Body(...), label: str = Body(...),
+    items: list[dict] | None = Body(None), files: list[dict] | None = Body(None), repo: str = Body(""),
+) -> dict:
+    """Add a Jira or GitHub source to an existing roadmap, or update one imported before."""
+    from roadmap_underwriter.connectors.boards import BoardItem
+    from roadmap_underwriter.connectors.github import RepoFile
+    from roadmap_underwriter.sources import apply_import
+
+    try:
+        board = [BoardItem.model_validate(i) for i in items or []]
+        repo_files = [RepoFile.model_validate(f) for f in files or []]
+    except Exception:
+        raise HTTPException(400, "The imported items couldn't be read. Load them again.") from None
+
+    def change(book):
+        result = apply_import(book, source, query, label[:80], items=board, files=repo_files, repo=repo)
+        return {"change": result.model_dump()}
+
+    return _change_book(book_id, change)
 
 
 @app.post("/api/settings/test/{service}")

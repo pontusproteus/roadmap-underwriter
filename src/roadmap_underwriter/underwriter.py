@@ -108,7 +108,13 @@ claim. Leave out evidence that has no real bearing on the assumption."""
 CONTEXT_RULE = """The team's own answers and context ("clar:" sections) tell you what \
 the team intends and knows about its own product. Cite them as evidence only for \
 facts about the team and the product, never as evidence that customers, other \
-people or the market want or will do something."""
+people or the market want or will do something.
+
+Sources whose id starts with "doc:repo-" come from the product's code repository: \
+its documents, structure and recent activity. Use them as evidence about what has \
+been built, how, how fast, and why the team made its choices, especially for effort \
+and feasibility assumptions and for whether an item is already partly built. Never \
+use them as evidence that customers or the market want something."""
 
 SCHEMA = {
     "type": "object",

@@ -136,6 +136,19 @@ class Question(BaseModel):
     unknown: bool = False        # the team said it doesn't know yet; closed, not re-asked
 
 
+class ImportRecord(BaseModel):
+    """A source imported into a roadmap, kept so it can be imported again to pick up changes."""
+
+    kind: str                    # jira, github-project, github-repo or github-code
+    query: str                   # what was asked for: a project key, JQL, board address or owner/name
+    label: str                   # e.g. "Jira: KAN"
+    document: str                # the document it became, e.g. "jira-kan.md"
+    imported_at: datetime
+    items: list[dict] = []       # board items as imported (key, title, horizon, ...), to compare next time
+    files: list[str] = []        # repository paths included
+    skipped: list[str] = []      # repository paths the user left out, left out again next time
+
+
 class Change(BaseModel):
     """How one assumption moved in the latest re-assessment."""
 
@@ -204,5 +217,6 @@ class Book(BaseModel):
     stage: Stage = Stage.VALIDATING       # how mature the product is; shapes what the review asks
     learning_goal: str = ""               # what the team is trying to find out right now
     directions: Directions | None = None
+    imports: list[ImportRecord] = []      # Jira and GitHub sources, for updating later
     changes: list[Change] = []            # what the latest re-assessment moved
     changes_at: datetime | None = None

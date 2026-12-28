@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import os
 import re
+from datetime import datetime, timedelta, timezone
 
 import httpx
+from pydantic import BaseModel
 
 from roadmap_underwriter.connectors.boards import MAX_ITEMS, BoardItem, BoardError, guess_horizon, http_error
 
@@ -65,16 +67,16 @@ def parse_repo(ref: str) -> str:
     return m.group(1)
 
 
-class GitHubConnector:
+class GitHubConnector:  # repo_code is added below, from _RepoMixin
     def __init__(self, client: httpx.Client | None = None) -> None:
         self.client = client or httpx.Client(timeout=30)
         self.headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
         if token():
             self.headers["Authorization"] = f"Bearer {token()}"
 
-    def _send(self, method: str, url: str, **kw) -> httpx.Response:
+    def _send(self, method: str, url: str, headers: dict | None = None, **kw) -> httpx.Response:
         try:
-            r = self.client.request(method, url, headers=self.headers, **kw)
+            r = self.client.request(method, url, headers={**self.headers, **(headers or {})}, **kw)
         except httpx.HTTPError as exc:
             raise BoardError("Couldn't reach GitHub. Check your connection and try again.") from exc
         if r.status_code == 403 and r.headers.get("x-ratelimit-remaining") == "0":
@@ -162,3 +164,105 @@ class GitHubConnector:
                 raise BoardError("Your GitHub token can't read projects. Give it the read:project scope (or Projects read access) and try again.")
             raise BoardError("GitHub couldn't load that project: " + "; ".join(e.get("message", "") for e in errors)[:300])
         return body.get("data")
+
+
+# --- A repository's docs, structure and recent activity --------------------------------------
+#
+# Not the source code: it's large, mostly irrelevant to roadmap bets, and some teams won't want
+# it to leave their computer. The docs hold the reasoning; the structure and activity show what
+# exists and how fast it's moving.
+
+DOC_LIMIT = 25            # files
+DOC_MAX_BYTES = 60_000    # per file; longer files are cut
+DOC_BUDGET = 120_000      # characters ticked by default; files past it start unticked
+_DOC_DIRS = ("docs/", "doc/", "adr/", "adrs/", "decisions/", "rfcs/", "design/")
+_SKIP = re.compile(r"(^|/)(license|licence|code_of_conduct|security|contributing|funding)[\w.-]*$|(^|/)(node_modules|vendor|\.github)/", re.I)
+
+
+class RepoFile(BaseModel):
+    path: str
+    size: int
+    url: str = ""
+    text: str = ""
+    include: bool = True
+    kind: str = "doc"         # doc, or summary for the structure-and-activity section
+
+
+def is_doc(path: str) -> bool:
+    if _SKIP.search(path) or not re.search(r"\.(md|markdown|rst|txt)$", path, re.I):
+        return False
+    if "/" not in path:  # top-level prose, not config such as requirements.txt
+        return bool(re.search(r"\.(md|markdown|rst)$", path, re.I))
+    return path.lower().startswith(_DOC_DIRS)
+
+
+def _doc_rank(path: str) -> tuple:
+    p = path.lower()
+    return (not p.startswith("readme"), "decision" not in p and "adr" not in p, not p.startswith("changelog"), p.count("/"), p)
+
+
+def summarise_tree(blobs: list[dict], languages: dict[str, int]) -> str:
+    tops: dict[str, list[int]] = {}
+    for b in blobs:
+        top = b["path"].split("/", 1)[0] if "/" in b["path"] else "(top level)"
+        tops.setdefault(top, []).append(b.get("size", 0))
+    tests = sum(1 for b in blobs if re.search(r"(^|/)(tests?|spec|__tests__)/|(_test|\.test|\.spec)\.", b["path"]))
+    lines = [f"{len(blobs)} files in total, of which {tests} look like tests."]
+    for top, sizes in sorted(tops.items(), key=lambda kv: -sum(kv[1]))[:15]:
+        lines.append(f"- {top}: {len(sizes)} files, {sum(sizes) // 1024} KB")
+    if languages:
+        total = sum(languages.values()) or 1
+        lines.append("Languages: " + ", ".join(f"{k} {v * 100 // total}%" for k, v in sorted(languages.items(), key=lambda kv: -kv[1])[:6]) + ".")
+    return "\n".join(lines)
+
+
+class _RepoMixin:
+    def repo_code(self, ref: str, now: datetime | None = None) -> tuple[str, list[RepoFile]]:
+        """Return the repository's name and its readable parts, each of which the user can leave out."""
+        repo = parse_repo(ref)
+        now = now or datetime.now(timezone.utc)
+        info = self._send("GET", f"{API}/repos/{repo}").json()
+        branch = info.get("default_branch", "main")
+        tree = self._send("GET", f"{API}/repos/{repo}/git/trees/{branch}", params={"recursive": "1"}).json()
+        blobs = [b for b in tree.get("tree", []) if b.get("type") == "blob"]
+        languages = self._send("GET", f"{API}/repos/{repo}/languages").json()
+
+        files: list[RepoFile] = []
+        for b in sorted((b for b in blobs if is_doc(b["path"])), key=lambda b: _doc_rank(b["path"]))[:DOC_LIMIT]:
+            r = self._send("GET", f"{API}/repos/{repo}/contents/{b['path']}", params={"ref": branch},
+                           headers={"Accept": "application/vnd.github.raw+json"})
+            text = r.text
+            if len(text.encode()) > DOC_MAX_BYTES:
+                text = text.encode()[:DOC_MAX_BYTES].decode(errors="ignore").rsplit("\n", 1)[0] + "\n\n[Cut here: the file is longer.]"
+            files.append(RepoFile(path=b["path"], size=b.get("size", 0), text=text,
+                                  url=f"https://github.com/{repo}/blob/{branch}/{b['path']}"))
+
+        since = now - timedelta(days=90)
+        commits = self._send("GET", f"{API}/repos/{repo}/commits", params={"since": since.isoformat(), "per_page": 100}).json()
+        pulls = self._send("GET", f"{API}/repos/{repo}/pulls", params={"state": "closed", "sort": "updated", "direction": "desc", "per_page": 30}).json()
+        merged = [p for p in pulls if p.get("merged_at")]
+
+        activity = [
+            f"Read from github.com/{repo} on {now:%d %b %Y}.",
+            f"Description: {info['description']}" if info.get("description") else "",
+            f"Created {info.get('created_at', '')[:10]}; last pushed {info.get('pushed_at', '')[:10]}; {info.get('open_issues_count', 0)} open issues and pull requests.",
+            "",
+            "Structure:",
+            summarise_tree(blobs, languages),
+            "",
+            f"Commits in the last 90 days: {len(commits)}{' or more' if len(commits) == 100 else ''}.",
+            *[f"- {c['commit']['author']['date'][:10]}: {c['commit']['message'].splitlines()[0][:120]}" for c in commits[:25]],
+        ]
+        if merged:
+            activity += ["", f"Recently merged pull requests ({len(merged)}):",
+                         *[f"- {p['merged_at'][:10]}: {p['title'][:120]}" for p in merged[:15]]]
+        budget = DOC_BUDGET
+        for f in files:  # in order of usefulness, so the README and decision records come first
+            f.include = len(f.text) <= budget
+            budget -= len(f.text) if f.include else 0
+        files.append(RepoFile(path="Structure and recent activity", size=0, kind="summary",
+                              url=f"https://github.com/{repo}", text="\n".join(l for l in activity if l is not None)))
+        return repo, files
+
+
+GitHubConnector.repo_code = _RepoMixin.repo_code

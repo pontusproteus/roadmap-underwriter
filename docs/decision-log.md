@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 025 — Sources can be added to any roadmap, updated, and include a repository's docs
+
+**Date:** 2026-12-28
+**Decision:** Jira and GitHub can be imported into an existing roadmap, not only into a new one, and importing the same source again updates it. Each import is one document; an update replaces its text through the existing document-editing path, so cited quotes follow their passage to its new section. Tickets that left the board stay listed as "No longer open". A GitHub repository can also be added for its README, Markdown docs, changelog, structure and recent commits and merged pull requests, but never its source code; the prompt treats these "repo-" documents as evidence about what has been built and how fast, never about demand.
+**Why:** A roadmap's evidence builds up over time (answers, notes, web checks), so making people start a new roadmap to bring in their board threw that away, and a one-off import goes stale. The code repository was left out because it says nothing about demand, but it's the best evidence for effort, feasibility and "already built" assumptions, and a decision log holds the reasoning behind the roadmap. Source code itself is large, mostly irrelevant to bets and sensitive, so only the prose and a summary are read, and every file is shown for unticking first.
+
 ## 024 — Import from Jira and GitHub through one board step
 
 **Date:** 2026-12-28

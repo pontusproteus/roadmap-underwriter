@@ -57,9 +57,9 @@ The hidden failure isn't a lack of evidence. It's **unstated assumptions that qu
 
 ## What it does today, and what's next
 
-**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); questions from the model, your answers and corrections, and re-assessment; editing bets and assumptions; quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; importing a roadmap from Jira or GitHub; notes with trust levels; executive summaries; product stage (exploring, validating, scaling); directions, a separate step that suggests where the product could go; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
+**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); questions from the model, your answers and corrections, and re-assessment; editing bets and assumptions; quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; importing a roadmap from Jira or GitHub, adding them to an existing roadmap and updating them later; reading a GitHub repository's docs and activity as evidence; notes with trust levels; executive summaries; product stage (exploring, validating, scaling); directions, a separate step that suggests where the product could go; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
 
-**Not yet:** scheduled re-checks (checks run when you ask); re-importing to pick up changes in Jira or GitHub; Linear and Trello.
+**Not yet:** scheduled re-checks (checks run when you ask); Linear and Trello.
 
 **Measuring it:** an [evaluation suite](evals/README.md) runs the assessment on five labelled roadmaps and reports citation faithfulness (target 95%), bet and assumption recall, and rating sanity. Run it with `roadmap-underwriter eval`. [`docs/v1-scope.md`](docs/v1-scope.md) has the full scope.
 
@@ -89,7 +89,7 @@ It runs on your own computer. **What leaves it:**
 |---|---|
 | Anthropic | When you assess or re-assess a roadmap, check the web, map competitors or write a summary: the text of your roadmap and documents, your answers and context, and your notes. Sent under your own API account. |
 | Tavily and Hacker News | When you check the web or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents. |
-| Jira and GitHub | Only when you import: the app reads the issues you ask for, with your own token, and changes nothing there. What it reads is then sent to Anthropic like any roadmap. |
+| Jira and GitHub | Only when you import: the app reads the issues, or the repository docs and activity, you ask for, with your own token, and changes nothing there. What you choose to include is then sent to Anthropic like any roadmap. Source code is never read. |
 | Google Fonts | The page loads its typefaces from Google, which sees that request. |
 
 Nothing else: no accounts and no analytics. Roadmaps are saved in a local `books/` folder and keys in `.env`. Exported pages contain only what you choose. The same summary is in the app, under **Settings**.
@@ -193,6 +193,10 @@ Both are read-only, and set up under **Settings**, where **Test** checks the con
 - **GitHub:** a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with read access to issues, and to projects if you use a project board (or a classic token with `repo` and `read:project`). For a board, paste its address, such as `https://github.com/orgs/acme/projects/3`; its Status column sets the horizons. For a repository, enter `owner/name`; milestones and `now`/`next`/`later` labels set the horizons. Public repositories work without a token, but GitHub then allows only 60 requests an hour, so comments aren't read.
 
 Up to 100 open items are imported, with up to five recent comments each. Closed and done items are left out.
+
+**Adding to an existing roadmap.** Open **Sources** on any roadmap to add Jira or GitHub to it, alongside what's already there. **Update** imports the same source again: changed tickets replace their old text, new ones are added, and tickets no longer open are listed under "No longer open" so the assessment can see they left the board. The horizons you chose last time are kept. Quotes already cited follow their passage to wherever it now sits, and your notes, answers, edits and web evidence are untouched. Re-assess afterwards to use the changes.
+
+**A repository's docs and activity.** Under **Sources**, choose *GitHub: a repository's docs and activity*. It reads the README and other top-level Markdown, Markdown under `docs/` (and `adr/`, `decisions/`, `rfcs/`, `design/`), the changelog, a summary of the folder structure and languages, and commits and merged pull requests from the last 90 days. It doesn't read the source code. You see every file and can untick any before anything is sent; files you untick stay unticked when you update. The assessment treats all of it as evidence about what has been built, how and how fast, which matters most for effort and feasibility assumptions, and never as evidence that customers want something.
 
 ### Hacker News
 

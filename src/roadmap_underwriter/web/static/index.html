@@ -163,6 +163,16 @@
   .import-table select { font: inherit; }
   .import-table tr.skipped td:not(:last-child) { opacity: 0.5; }
   .import-list { max-height: 18rem; overflow: auto; border: 1px solid var(--rule); background: #fff; }
+  .source-list { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; max-width: 72ch; }
+  .source-list li { display: grid; grid-template-columns: 1fr auto; gap: 0.75rem; align-items: start; padding: 0.6rem 0; border-top: 1px solid var(--rule); }
+  .source-list li:first-child { border-top: 0; }
+  .source-list .meta { display: block; color: var(--ink-soft); font-size: 0.88rem; margin-top: 0.1rem; }
+  .add-source { max-width: 72ch; border: 1px solid var(--rule); background: #fff; padding: 1rem; margin: 0.5rem 0 1.5rem; }
+  .add-source label { display: grid; gap: 0.25rem; margin: 0 0 0.6rem; }
+  .add-source .hint { color: var(--ink-soft); font-size: 0.88rem; }
+  .add-source select, .add-source input[type=text] { font: inherit; padding: 0.35rem 0.5rem; }
+  .source-result { max-width: 72ch; padding: 0.8rem 1rem; border-left: 3px solid var(--ink); background: #fff; margin: 0.5rem 0 1.25rem; }
+  .source-result ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
   .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
@@ -174,7 +184,7 @@
   .share-what label.inline { display: block; margin: 0.3rem 0; }
   label.check { display: flex; gap: 0.5rem; align-items: baseline; margin: 0 0 0.3rem; }
   .exported #open-settings, .exported #compete, .exported #check, .exported #new, .exported .edit-links,
-  .exported .add-note, .exported [data-view="context"], .exported [data-share], .exported #write-directions, .exported #show-grades, .exported .stage-change { display: none !important; }
+  .exported .add-note, .exported [data-view="context"], .exported [data-view="sources"], .exported [data-share], .exported #write-directions, .exported #show-grades, .exported .stage-change { display: none !important; }
   #export-note { padding: 1.25rem 1.5rem 2rem; color: var(--ink-soft); font-size: 0.9rem; border-top: 1px solid var(--rule); }
   #export-note a { color: var(--ink); }
 
@@ -374,7 +384,7 @@
         <dt>Tavily and Hacker News</dt>
         <dd>When you check the web or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents.</dd>
         <dt>Jira and GitHub</dt>
-        <dd>Only when you import from them: the app reads the issues you ask for, with your own token, and never changes anything there. What it reads is then sent to Anthropic to be assessed, like any roadmap.</dd>
+        <dd>Only when you import from them: the app reads the issues, or the repository docs and activity, you ask for, with your own token, and never changes anything there. Source code is never read. What you choose to include is then sent to Anthropic to be assessed, like any roadmap.</dd>
         <dt>Google Fonts</dt>
         <dd>The page loads its typefaces from Google, which sees that request.</dd>
         <dt>Nothing else</dt>
@@ -533,7 +543,7 @@ async function loadBooks(selectId) {
 }
 
 async function openBook(id) {
-  if (openBookId !== id) showGrades = false;
+  if (openBookId !== id) { showGrades = false; src = null; }
   openBookId = id;
   book = await api(`/api/books/${encodeURIComponent(id)}`);
   signals = Object.fromEntries(book.signals.map((s) => [s.id, s]));
@@ -574,6 +584,11 @@ function renderLedger() {
       <span>Questions and context${book.needs_reassessment ? `<span class="flag-note" style="color:var(--watch)">Re-assess to apply your changes</span>` : ""}</span>
       <span class="pct">${openQuestions().length || ""}</span>
     </button>
+    <button class="bet-row market-row" data-view="sources">
+      <span class="letter" aria-hidden="true">⇣</span>
+      <span>Sources</span>
+      <span class="pct">${(book.imports || []).length || ""}</span>
+    </button>
     <button class="bet-row market-row" data-view="directions">
       <span class="letter" aria-hidden="true">↗</span>
       <span>Directions${book.directions && directionsStale() ? `<span class="flag-note" style="color:var(--watch)">Out of date</span>` : ""}</span>
@@ -599,6 +614,7 @@ function renderLedger() {
   nav.querySelector("[data-view=summary]").addEventListener("click", openSummary);
   nav.querySelector("[data-view=context]").addEventListener("click", () => openContext());
   nav.querySelector("[data-view=directions]").addEventListener("click", openDirections);
+  nav.querySelector("[data-view=sources]").addEventListener("click", () => openSources());
 }
 
 const openQuestions = (betId) => (book.questions || []).filter((q) => !q.answer_id && !q.unknown && (betId === undefined || q.bet_id === betId));
@@ -975,6 +991,165 @@ function wireStage() {
     renderLedger();
     openSummary();
   });
+}
+
+// --- Sources: add Jira and GitHub to an existing roadmap, and update them -------------------
+
+const SOURCE_KINDS = {
+  jira: ["Jira: a project key or a JQL search", "Project key or JQL", "KAN"],
+  "github-project": ["GitHub: a project board", "Project address", "https://github.com/orgs/acme/projects/3"],
+  "github-repo": ["GitHub: a repository's open issues", "Repository", "acme/app"],
+  "github-code": ["GitHub: a repository's docs and activity", "Repository", "acme/app"],
+};
+const KIND_NOTE = {
+  "github-code": "Reads the README, Markdown docs such as a decision log, the changelog, a summary of the folder structure, and recent commits and merged pull requests. Not the source code. These count as evidence about what has been built and how fast, never about demand.",
+};
+let src = null; // { kind, query, data, record }
+
+function openSources(result) {
+  current = null;
+  document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.view === "sources"));
+  const imports = book.imports || [];
+  const docs = [...new Set(book.signals.filter((x) => x.source === "document").map((x) => x.id.slice(4).replace(/#[^#]*$/, "")))];
+  const fromImports = new Set(imports.map((r) => r.document));
+  $("#file").innerHTML = `
+    <div class="file-head" style="grid-template-columns: 1fr"><div>
+      <h2>Sources</h2>
+      <p>What this roadmap is assessed from. Add Jira or GitHub here, or update one to pick up changes. Your notes, answers, edits and web evidence are kept.</p>
+    </div></div>
+    ${result ? sourceResult(result) : ""}
+    <h3>From Jira and GitHub</h3>
+    ${imports.length ? `<ul class="source-list">${imports.map((r, k) => `<li><span><strong>${esc(r.label)}</strong>
+        <span class="meta">${r.kind === "github-code" ? `${r.files.length} ${r.files.length === 1 ? "file" : "files"} and recent activity` : `${r.items.length} items`}, imported ${day(r.imported_at)}</span></span>
+        <button class="btn quiet" data-update-source="${k}">Update</button></li>`).join("")}</ul>`
+      : `<p class="note">Nothing imported yet.</p>`}
+    <div class="add-source" id="add-source">
+      <h3 style="margin-top:0">${src?.record ? `Update ${esc(src.record.label)}` : "Add a source"}</h3>
+      <label>Where from
+        <select id="src-kind" ${src?.record ? "disabled" : ""}>${Object.entries(SOURCE_KINDS).map(([k, [l]]) => `<option value="${k}" ${k === (src?.kind || "jira") ? "selected" : ""}>${l}</option>`).join("")}</select>
+      </label>
+      <div class="import-row">
+        <label><span id="src-label">${SOURCE_KINDS[src?.kind || "jira"][1]}</span>
+          <input type="text" id="src-query" autocomplete="off" spellcheck="false" value="${esc(src?.query || "")}" placeholder="${esc(SOURCE_KINDS[src?.kind || "jira"][2])}" ${src?.record ? "readonly" : ""}>
+        </label>
+        <button type="button" class="btn quiet" id="src-load">Load</button>
+      </div>
+      <p class="hint" id="src-hint">${KIND_NOTE[src?.kind] || "Reads open items. Nothing is changed in Jira or GitHub. Set up access in Settings."}</p>
+      <div id="src-preview">${src?.data ? sourcePreview() : ""}</div>
+      <p class="error" role="alert" id="src-error"></p>
+      ${src?.data ? `<p><button class="btn" id="src-apply">${src.record ? "Update source" : "Add to roadmap"}</button> <button class="btn quiet" id="src-cancel">Cancel</button></p>` : ""}
+    </div>
+    <h3>All documents</h3>
+    <ul class="source-list">${docs.map((d) => `<li><span>${esc(d)}<span class="meta">${book.signals.filter((x) => x.id.startsWith(`doc:${d}#`)).length} sections${fromImports.has(d) ? ", imported" : ""}</span></span><span></span></li>`).join("")}</ul>`;
+  wireSources();
+}
+
+function sourceResult(r) {
+  const c = r.change;
+  const list = (label, keys) => keys.length ? `<li>${label}: ${esc(keys.slice(0, 12).join(", "))}${keys.length > 12 ? ` and ${keys.length - 12} more` : ""}</li>` : "";
+  return `<div class="source-result" role="status">
+    <strong>${c.updated_existing ? "Updated" : "Added"} ${esc(r.label)}.</strong>
+    <ul>${list("New", c.added)}${list("Changed", c.changed)}${list(r.kind === "github-code" ? "No longer included" : "No longer open", c.closed)}
+      ${c.unchanged ? `<li>${c.unchanged} unchanged</li>` : ""}
+      ${c.quotes_lost ? `<li>${c.quotes_lost} quoted ${c.quotes_lost === 1 ? "passage is" : "passages are"} no longer in the text and will stop counting.</li>` : ""}</ul>
+    ${book.assessed_at ? `<p>Re-assess to use it. <button class="btn" id="src-reassess">Re-assess now</button></p>` : ""}
+  </div>`;
+}
+
+function sourcePreview() {
+  if (src.data.files) {
+    return `<p class="note">${esc(src.data.source)}. Untick anything you'd rather not send. Long files past the first 120,000 characters start unticked.</p>
+      <div class="import-list"><table class="import-table">
+        <thead><tr><th scope="col">Include</th><th scope="col">File</th><th scope="col">Size</th></tr></thead>
+        <tbody>${src.data.files.map((f, k) => `<tr class="${f.include ? "" : "skipped"}">
+          <td><input type="checkbox" data-f="${k}" ${f.include ? "checked" : ""} aria-label="Include ${esc(f.path)}"></td>
+          <td>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.path)}</a>` : esc(f.path)}</td>
+          <td class="col">${f.kind === "summary" ? "summary" : `${Math.max(1, Math.round(f.text.length / 1000))}k characters`}</td></tr>`).join("")}</tbody>
+      </table></div>`;
+  }
+  const n = (h) => src.data.items.filter((i) => i.horizon === h).length;
+  return `<p class="note">${src.data.items.length} items from ${esc(src.data.source)}. Check where each goes; done items are left out.
+      Now ${n("now")}, next ${n("next")}, later ${n("later")}, left out ${n("skip")}.</p>
+    <div class="import-list"><table class="import-table">
+      <thead><tr><th scope="col">Item</th><th scope="col">Title</th><th scope="col">Found under</th><th scope="col">Horizon</th></tr></thead>
+      <tbody>${src.data.items.map((i, k) => `<tr class="${i.horizon === "skip" ? "skipped" : ""}">
+        <td class="key">${i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.key)}</a>` : esc(i.key)}</td>
+        <td>${esc(i.title)}</td><td class="col">${esc(i.column || "")}</td>
+        <td><select data-k="${k}" aria-label="Horizon for ${esc(i.title)}">${HORIZON_CHOICES.map(([v, l]) => `<option value="${v}" ${v === i.horizon ? "selected" : ""}>${l}</option>`).join("")}</select></td>
+      </tr>`).join("")}</tbody></table></div>`;
+}
+
+function wireSources() {
+  const f = $("#file");
+  f.querySelectorAll("[data-update-source]").forEach((b) => b.addEventListener("click", () => {
+    const r = book.imports[+b.dataset.updateSource];
+    src = { kind: r.kind, query: r.query, data: null, record: r };
+    openSources();
+    $("#src-load").click();
+  }));
+  $("#src-kind").addEventListener("change", () => {
+    src = { kind: $("#src-kind").value, query: "", data: null, record: null };
+    openSources();
+  });
+  $("#src-query").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#src-load").click(); } });
+  $("#src-load").addEventListener("click", loadSource);
+  $("#src-cancel")?.addEventListener("click", () => { src = null; openSources(); });
+  $("#src-apply")?.addEventListener("click", applySource);
+  $("#src-reassess")?.addEventListener("click", () => { openContext(); $("#reassess").click(); });
+  f.querySelectorAll("#src-preview select[data-k]").forEach((sel) => sel.addEventListener("change", () => {
+    src.data.items[+sel.dataset.k].horizon = sel.value;
+    openSources();
+    $(`#src-preview select[data-k="${sel.dataset.k}"]`).focus();
+  }));
+  f.querySelectorAll("#src-preview input[data-f]").forEach((box) => box.addEventListener("change", () => {
+    src.data.files[+box.dataset.f].include = box.checked;
+    openSources();
+    $(`#src-preview input[data-f="${box.dataset.f}"]`).focus();
+  }));
+}
+
+async function loadSource() {
+  if (STATIC) return notice("Add a source", `This online demo is read-only. To import from Jira or GitHub, <a href="${REPO}">run it on your computer</a>.`);
+  const kind = $("#src-kind").value, query = $("#src-query").value.trim();
+  const record = src?.record || null;
+  const btn = $("#src-load");
+  $("#src-error").textContent = "";
+  btn.disabled = true; btn.textContent = "Loading…";
+  try {
+    const data = await api("/api/import/items", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: kind, query }) });
+    if (record && data.items) {  // keep the horizons chosen last time
+      const was = Object.fromEntries(record.items.map((i) => [i.key, i.horizon]));
+      data.items.forEach((i) => { if (was[i.key]) i.horizon = was[i.key]; });
+    }
+    if (record && data.files) {  // leave out again what was left out last time
+      data.files.forEach((x) => { if (record.skipped.includes(x.path)) x.include = false; else if (record.files.includes(x.path)) x.include = true; });
+    }
+    src = { kind, query, data, record };
+    openSources();
+  } catch (err) {
+    src = { kind, query, data: null, record };
+    openSources();
+    $("#src-error").textContent = err.message;
+  }
+}
+
+async function applySource() {
+  const bookId = $("#books").value;
+  const { kind, query, data } = src;
+  const btn = $("#src-apply");
+  btn.disabled = true;
+  try {
+    const res = await api(`/api/books/${encodeURIComponent(bookId)}/sources`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source: kind, query, label: data.source, repo: data.repo || "", items: data.items || null, files: data.files || null }),
+    });
+    src = null;
+    await loadBooks(res.id);
+    openSources({ change: res.change, label: data.source, kind });
+  } catch (err) {
+    btn.disabled = false;
+    $("#src-error").textContent = err.message;
+  }
 }
 
 // --- Directions ---------------------------------------------------------------------------
@@ -1796,6 +1971,8 @@ $("#upload-form").addEventListener("submit", async (e) => {
     if (!chosen.length) { $("#upload-error").textContent = "Choose at least one item to include."; return; }
     body.append("imported", JSON.stringify(chosen));
     body.append("import_source", imported.source);
+    body.append("import_kind", $("#import-source").value);
+    body.append("import_query", $("#import-query").value.trim());
   } else if (mode === "sample") {
     if (!sample) { $("#upload-error").textContent = "Choose a sample."; return; }
     body.append("roadmap", sample.text);

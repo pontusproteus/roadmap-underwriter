@@ -185,9 +185,9 @@ def documents(book: Book) -> list[dict]:
     return [{"name": name, "text": "\n\n".join(parts)} for name, parts in docs.items()]
 
 
-def edit_document(book: Book, name: str, text: str) -> int:
+def edit_document(book: Book, name: str, text: str, max_chars: int = 100_000) -> int:
     """Replace a document's text. Returns how many quotes can no longer be found."""
-    text = _text(text, "document text", 100_000)
+    text = _text(text, "document text", max_chars)
     old = [s for s in book.signals if s.source == "document" and _doc_name(s) == name]
     if not old:
         raise ValueError("That document isn't part of this roadmap.")

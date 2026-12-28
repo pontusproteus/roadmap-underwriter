@@ -185,8 +185,11 @@ def test_import_api_and_assessing_imported_items(monkeypatch, tmp_path):
     monkeypatch.setattr(web_app, "live_enabled", lambda: True)
     monkeypatch.setattr(web_app, "DATA", tmp_path)
     monkeypatch.setattr(llm_module, "AnthropicLLM", Fake)
-    res = client.post("/api/underwrite", data={"project": "Acme", "imported": json.dumps(loaded["items"]), "import_source": loaded["source"]})
+    res = client.post("/api/underwrite", data={"project": "Acme", "imported": json.dumps(loaded["items"]), "import_source": loaded["source"],
+                                               "import_kind": "jira", "import_query": "PAY"})
     assert res.status_code == 200, res.text
+    record = client.get(f"/api/books/{res.json()['id']}").json()["imports"][0]
+    assert record["query"] == "PAY" and record["document"] == "jira-pay.md", "so it can be updated later"
     assert "PAY-1: Pay by bank" in prompts[0] and "Fees hurt." in prompts[0] and 'id="doc:jira-pay.md#' in prompts[0]
     skipped = [dict(loaded["items"][0], horizon="skip")]
     assert client.post("/api/underwrite", data={"project": "Acme", "imported": json.dumps(skipped)}).status_code == 400
