@@ -21,7 +21,7 @@ def test_demo_book_is_mostly_verified():
 
 def test_index_and_demo_api():
     assert "Roadmap Underwriter" in client.get("/").text
-    assert client.get("/api/books").json()[0]["id"] == "demo"
+    assert client.get("/api/books").json()[-1] == {"id": "demo", "project": client.get("/api/books/demo").json()["project"], "demo": True}
     book = client.get("/api/books/demo").json()
     assert book["bets"] and book["signals"]
 
@@ -61,7 +61,7 @@ def test_underwrite_from_written_roadmap(monkeypatch, tmp_path):
     assert 'id="doc:roadmap-entered.md#2"' in captured[0] and "card fees" in captured[0]
     book = client.get(f"/api/books/{res.json()['id']}").json()
     assert book["project"] == "Acme" and book["bets"][0]["title"] == "Pay by bank"
-    assert client.get("/api/books").json()[1]["project"] == "Acme"
+    assert client.get("/api/books").json()[0]["project"] == "Acme", "your roadmaps come before the demo"
 
 
 def test_underwrite_needs_some_input(monkeypatch, tmp_path):
@@ -183,3 +183,17 @@ def test_assessing_a_sample_uses_the_normal_path(monkeypatch, tmp_path):
     text = client.get("/api/samples/routewise").json()["text"]
     res = client.post("/api/underwrite", data={"project": "Routewise (sample)", "roadmap": text})
     assert res.status_code == 200 and "Live re-routing" in captured[0]
+
+
+def test_delete_moves_a_roadmap_aside(tmp_path, monkeypatch):
+    import roadmap_underwriter.web.app as web_app
+
+    monkeypatch.setattr(web_app, "DATA", tmp_path)
+    copy = client.patch("/api/books/demo/stage", json={"stage": "exploring"}).json()["id"]
+    assert client.delete("/api/books/demo").status_code == 400
+    res = client.delete(f"/api/books/{copy}")
+    assert res.status_code == 200, res.text
+    assert client.get(f"/api/books/{copy}").status_code == 404
+    assert [p.name.startswith(copy) for p in (tmp_path / "deleted").iterdir()] == [True], "kept for recovery"
+    assert [b["id"] for b in client.get("/api/books").json()] == ["demo"]
+    assert client.delete("/api/books/no-such-book").status_code == 404

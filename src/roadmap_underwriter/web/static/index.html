@@ -202,6 +202,7 @@
   .portfolio-chart { max-width: 46rem; margin: 0.5rem 0 1rem; }
   .portfolio-chart text { font: 12px var(--sans); fill: var(--ink-soft); }
   .portfolio-chart .pt-label { fill: var(--ink); font-size: 12.5px; }
+  .btn.small { padding: 0.3rem 0.6rem; font-size: 0.88rem; }
   .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
@@ -383,6 +384,7 @@
 <header>
   <h1>Roadmap Underwriter</h1>
   <label>Roadmap <select id="books" aria-label="Roadmap"></select></label>
+  <button class="btn quiet small" id="delete-book" title="Delete this roadmap" hidden>Delete</button>
   <button class="btn quiet" id="open-settings">Settings</button>
   <button class="btn quiet" id="compete">Map competitors</button>
   <button class="btn quiet" id="check">Check the web</button>
@@ -551,7 +553,7 @@ async function api(path, opts) {
   if (STATIC) {
     if (path === "/api/status") return { live: false };
     const demo = window.EMBEDDED_BOOK || await fetch("demo-book.json").then((r) => r.json());
-    return path === "/api/books" ? [{ id: "demo", project: demo.project }] : demo;
+    return path === "/api/books" ? [{ id: "demo", project: demo.project, demo: true }] : demo;
   }
   // Every change carries this header; the server refuses changes without it, so other
   // websites can't send requests to this app in the background.
@@ -564,12 +566,37 @@ async function api(path, opts) {
   return res.json();
 }
 
+// Open the roadmap you used last; failing that your newest one; the demo only when you have none.
+const LAST = "roadmap-underwriter:last";
+const remember = (id) => { try { localStorage.setItem(LAST, id); } catch {} };
+const recalled = () => { try { return localStorage.getItem(LAST); } catch { return null; } };
+
 async function loadBooks(selectId) {
   const books = await api("/api/books");
-  $("#books").innerHTML = books.map((b) => `<option value="${esc(b.id)}">${esc(b.project)}</option>`).join("");
-  $("#books").value = selectId || books[0].id;
-  await openBook($("#books").value);
+  const own = books.filter((b) => !b.demo);
+  $("#books").innerHTML = (own.length ? `<optgroup label="Your roadmaps">${own.map((b) => `<option value="${esc(b.id)}">${esc(b.project)}</option>`).join("")}</optgroup>` : "")
+    + books.filter((b) => b.demo).map((b) => `<option value="${esc(b.id)}">${esc(b.project)}</option>`).join("");
+  const ids = books.map((b) => b.id);
+  const pick = [selectId, recalled(), own[0]?.id, "demo"].find((id) => id && ids.includes(id));
+  $("#books").value = pick;
+  remember(pick);
+  $("#delete-book").hidden = STATIC || pick === "demo";
+  await openBook(pick);
 }
+
+$("#delete-book").addEventListener("click", async () => {
+  const id = $("#books").value, name = $("#books").selectedOptions[0]?.textContent || "this roadmap";
+  if (id === "demo") return;
+  if (jobRunning) return notice("Delete roadmap", "Wait for the current job to finish.");
+  if (!confirm(`Delete "${name}"? It's moved to the "deleted" folder inside your roadmaps folder, so you can get it back by moving the file out again.`)) return;
+  try {
+    await api(`/api/books/${encodeURIComponent(id)}`, { method: "DELETE" });
+    try { if (localStorage.getItem(LAST) === id) localStorage.removeItem(LAST); } catch {}
+    await loadBooks();
+  } catch (err) {
+    notice("The roadmap wasn't deleted", esc(err.message));
+  }
+});
 
 async function openBook(id) {
   if (openBookId !== id) { showGrades = false; src = null; }
@@ -2030,7 +2057,11 @@ $("#check").addEventListener("click", () => {
     }
   });
 });
-$("#books").addEventListener("change", (e) => openBook(e.target.value));
+$("#books").addEventListener("change", (e) => {
+  remember(e.target.value);
+  $("#delete-book").hidden = STATIC || e.target.value === "demo";
+  openBook(e.target.value);
+});
 
 $("#new").addEventListener("click", async () => {
   const { live } = await api("/api/status");

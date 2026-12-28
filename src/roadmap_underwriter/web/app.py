@@ -102,14 +102,31 @@ def status() -> dict:
 
 @app.get("/api/books")
 def list_books() -> list[dict]:
-    books = [{"id": "demo", "project": demo_book().project}]
+    """Your roadmaps, most recently changed first, then the demo."""
+    books = []
     if DATA.exists():
         for f in sorted(DATA.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
             try:
                 books.append({"id": f.stem, "project": Book.model_validate_json(read_text(f)).project})
             except ValueError:
                 continue
-    return books
+    return books + [{"id": "demo", "project": demo_book().project, "demo": True}]
+
+
+@app.delete("/api/books/{book_id}")
+def delete_book(book_id: str) -> dict:
+    """Move a roadmap to the deleted folder inside the data folder, where it can be recovered by hand."""
+    if book_id == "demo":
+        raise HTTPException(400, "The demo can't be deleted.")
+    path = DATA / f"{book_id}.json"
+    if not _ID.match(book_id) or not path.exists():
+        raise HTTPException(404, "No book with that id")
+    with _one_job_per_book(book_id):
+        bin_ = DATA / "deleted"
+        bin_.mkdir(parents=True, exist_ok=True)
+        dest = bin_ / f"{book_id}-deleted-{datetime.now(timezone.utc):%Y%m%d%H%M%S}.json"
+        path.replace(dest)
+    return {"deleted": book_id, "kept_at": f"deleted/{dest.name}"}
 
 
 @app.get("/api/books/{book_id}")

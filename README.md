@@ -257,7 +257,7 @@ Select **Competitors** in the list to see the whole map. Mapping again replaces 
 
 Each assumption is **holding**, **weakly supported** (real support, not enough to hold), **not holding** (the evidence goes against it) or **untested**. A bet is rated A–E only once at least half its assumptions have been tested; until then it shows **NR** (not rated), rather than a low rating. Mapping competitors and checking the web are the quickest ways to give them evidence.
 
-Your roadmaps appear in the **Roadmap** menu and are saved as JSON in `books/`. Delete a file there to remove it.
+Your roadmaps appear in the **Roadmap** menu, newest first, with the demo last, and are saved as JSON in `books/`. The app reopens the one you used last. **Delete** next to the menu moves a roadmap to `books/deleted/`; move the file back to restore it.
 
 ### 8. Executive summary
 
