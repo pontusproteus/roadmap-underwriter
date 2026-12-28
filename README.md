@@ -1,67 +1,84 @@
 # Roadmap Underwriter
 
-**See what each roadmap bet depends on, how well the evidence supports it, and when that changes.**
+**A living record of your product bets. AI does the legwork and argues against you; you make the calls.**
 
 **[Try the demo →](https://pontusproteus.github.io/roadmap-underwriter/)** No install or sign-up needed.
 
-Product tools link roadmap items to evidence when they're created, and then nobody checks again. Three months later a competitor has shipped the same thing, the epic is three times over estimate, and the demand signal has gone quiet, but the item still sits in "Next" with the confidence it had at planning.
+As a product leader I used AI chat for the parts of the job it's genuinely good at: trawling for competitors, sifting evidence, and pressure-testing a plan. The results ended up scattered across long chat logs that nobody could reuse, check or update. Meanwhile the roadmap itself kept the confidence it had on planning day, long after a competitor shipped, the estimate tripled or the demand went quiet.
 
-Roadmap Underwriter reads your roadmap and the documents behind it, and for each bet:
+A roadmap is a set of bets. Deciding well means knowing, for each one, what it rests on, how sure you are, what it's worth and what has changed. That needs a record that lasts, is structured, and changes over time, which a chat can't be. This is that record.
 
-1. **States its assumptions:** what has to be true for it to pay off, including the ones nobody wrote down.
-2. **Checks the evidence:** every claim is quoted from a source (your documents, the web, Hacker News, or notes from your own conversations) and checked against it.
-3. **Rates it:** A to E, by fixed rules you can read, or *not rated* when there isn't enough evidence yet.
-4. **Re-checks it:** new evidence and competitor moves can change a rating, and the bet is flagged with the reason.
+## What it does for you
 
-The idea comes from credit underwriting, where I shipped AI underwriting into production: make the assumptions explicit, rate on evidence, and keep re-checking. Here that discipline is applied to roadmap bets.
+**1. Does the legwork.** It reads your roadmap and the documents behind it, or imports them from Jira or GitHub, and gathers evidence for every assumption: the web, Hacker News, a competitor map, your repository's docs and activity, and, if you allow it, a few chosen source files to check effort and feasibility. This is the brute-force research that takes a person days.
 
-## The problem
+**2. Argues against you.** It states what each bet has to be true to pay off, including assumptions nobody wrote down, and looks for evidence on both sides. Every quote is checked word for word against its source. A vendor's blog counts for less than a customer, your own answers never count as proof of demand, and an early idea is rated "too early to rate" rather than given a made-up grade. A separate step suggests directions you may not have considered.
 
-| What tools do today | What actually goes wrong |
-|---|---|
-| Attach feedback or evidence when an idea is created | Evidence goes stale and nobody re-checks it |
-| Score items once (RICE, ICE and so on) | Scores are frozen at planning time |
-| Sync delivery status from Jira | Risk to the original business case is invisible |
-| Generate roadmaps with AI | The assumptions behind each item are never stated |
+**3. Keeps the record.** Ratings come from fixed rules you can read, not from the model. When new evidence changes an assumption, the bet is flagged with the reason; otherwise it stays quiet. You can see what each re-assessment changed and why, and the reasoning stays attached to every bet.
 
-The hidden failure isn't a lack of evidence. It's **unstated assumptions that quietly stop being true.**
+**4. Weighs value against confidence.** Each bet gets a rough value, cost and cost of delay, set by you or estimated by the model as a labelled starting point. The Portfolio view puts every bet's value next to how well supported it is, and suggests by fixed rules which to back, which to test first, which to do only if cheap and which to consider stopping.
+
+It all lives in one app rather than a chat: a page per bet, the evidence one click from each claim, and a summary you can share.
+
+## What it doesn't do
+
+- **Decide for you.** It informs the call; the judgement, and the accountability, stay with you.
+- **Bring people with you.** The summary and shareable pages help, but alignment happens in conversations.
+- **Replace talking to customers.** It weighs what customers said, with a trust level you choose, but it can't have the conversation.
+- **Forecast precisely.** Value and cost are rough on purpose: enough to tell a bet worth backing from one worth stopping.
 
 ## Who it's for
 
-- **Heads of product** who need to defend a roadmap and want to know which bets are weakening before the quarterly review.
-- **PMs** inheriting a roadmap who need to see what it was actually betting on.
-- **Small product teams** without a research function.
+- **Heads of product and senior PMs** who need to defend a roadmap, and want to know which bets are weakening and which are worth most before the quarterly review.
+- **PMs inheriting a roadmap** who need to see what it was actually betting on.
+- **Founders and small teams exploring an idea**, who need to know what to test next rather than a grade for a product nobody has used yet.
 
 ## How it works
 
 ```
- Your roadmap and documents          Evidence sources
- (written in, or uploaded)           Web (Tavily), Hacker News, your own notes
-            |                                   |
-            v                                   v
-   Bets and their assumptions  <---  quotes checked against each source
+ Your roadmap and documents              Evidence sources
+ written in, uploaded, or imported       Web (Tavily), Hacker News, competitor map,
+ from Jira or GitHub                     repository docs and activity, chosen source
+            |                            files, your notes and answers
+            v                                        |
+   Bets and their assumptions  <-------  quotes checked against each source
             |
             v
-   Rating per bet (A-E, or not rated), by fixed rules
-            |
-            v
-   Competitor map, flags when a bet changes, executive summary
+   Rating per bet (A-E, or not rated), by fixed rules        Value and cost per bet
+            |                                                          |
+            v                                                          v
+   Flags when a bet changes, what changed and why, summary   Portfolio: back, test first,
+                                                             do if cheap, consider stopping
 ```
+
+The model reads and suggests; fixed rules score. That split is deliberate: a rating should mean the same thing every time, and you should be able to see why it is what it is.
 
 ### Terms used in the app
 
 - **Bet:** a roadmap item, treated as an investment of team time.
 - **Assumption:** a testable statement the bet depends on, typed as demand, competitive, effort or strategic. Each is holding, weakly supported, not holding, or untested.
-- **Evidence:** a quoted passage from a document, web page, Hacker News thread or your own note, linked to the assumption it supports or goes against. Notes carry a trust level you choose.
-- **Rating:** A to E from the evidence, or NR (not rated) until at least half a bet's assumptions have been tested.
+- **Evidence:** a quoted passage from a document, ticket, web page, Hacker News thread, repository file or your own note, linked to the assumption it supports or goes against. Notes carry a trust level you choose.
+- **Rating:** A to E from the evidence, or NR (not rated) until at least half a bet's assumptions have been tested. Exploring products hide ratings by default.
+- **Value and cost:** a bet's rough value a year, cost in team-weeks, and value lost for each month it ships later.
+- **Stage:** exploring, validating or scaling. It changes what the review looks for, not how it scores.
+
+**Why the name:** the idea comes from credit underwriting, where I shipped AI underwriting into production: state the assumptions, rate on evidence, and keep re-checking. It borrows that discipline, not the jargon.
 
 ## What it does today, and what's next
 
-**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); questions from the model, your answers and corrections, and re-assessment; editing bets and assumptions; quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; importing a roadmap from Jira or GitHub, adding them to an existing roadmap and updating them later; reading a GitHub repository's docs and activity as evidence; Check the code, which tests effort and feasibility assumptions against a few chosen source files; notes with trust levels; executive summaries; product stage (exploring, validating, scaling); directions, a separate step that suggests where the product could go; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
+**Working now**
+- **Legwork:** write in, upload (Markdown, text, PDF) or import from Jira Cloud or GitHub; add sources to an existing roadmap and update them later; web and Hacker News checks; competitor maps; repository docs and activity; Check the code.
+- **Sceptic:** assumptions including unstated ones; quoted, checked evidence; trust levels; direct and indirect evidence; questions that end, with suggested answers; product stage; Directions.
+- **Record:** rule-based ratings; quiet flags; what each re-assessment changed; editing and correcting the model; executive summary; shareable pages and cards.
+- **Economics:** value, cost and cost of delay per bet; Portfolio view with rule-based suggestions.
+- Plus key management in the app, an [evaluation suite](evals/README.md), and a public demo.
 
-**Not yet:** scheduled re-checks (checks run when you ask); Linear and Trello.
+**Next**
+- **Bulk customer evidence:** upload interview transcripts, tickets or call notes, and have quotes filed against each assumption for you to review.
+- **Bet history:** a dated timeline on each bet of how its confidence and evidence moved.
+- **Scheduled, quiet re-checks**, and a connector so AI assistants can add evidence from a chat.
 
-**Measuring it:** an [evaluation suite](evals/README.md) runs the assessment on five labelled roadmaps and reports citation faithfulness (target 95%), bet and assumption recall, and rating sanity. Run it with `roadmap-underwriter eval`. [`docs/v1-scope.md`](docs/v1-scope.md) has the full scope.
+See the [decision log](docs/decision-log.md) for why it works the way it does.
 
 ## See it
 
@@ -260,6 +277,19 @@ The review is deliberately sceptical: it asks whether each bet will pay off. Tha
 
 Each idea says what prompted it, with links to the bets and sources behind it, and the cheapest first test. Ideas that don't point at anything real in the roadmap are dropped. They're ideas to consider, not findings, and they never change a rating.
 
+### 10. Portfolio: value and cost
+
+Open **Portfolio** under Overview. **Estimate value and cost** asks the model for a rough value a year, a cost in team-weeks and a cost of delay for each bet, from the roadmap's own evidence, with a sentence or two on how it got there. Change any of them on the bet's page under **Value and cost**; numbers you set are marked as yours and never overwritten by a new estimate. Set the currency at the top of the page.
+
+The chart puts each bet's value against its confidence, and the table suggests what to do, by fixed rules:
+
+- worth at least the middle value and 65% confidence or more: **back it**
+- worth at least the middle value, less confident: **test first**, cheaply, before committing
+- worth less, well supported and nothing contradicted: **do it if it's cheap**
+- worth less and the evidence is thin or against it: **consider stopping**
+
+Within each group, the bets losing the most value per team-week of delay come first. The suggestions are relative to the rest of the roadmap, so changing one bet's numbers can move another. None of this changes a rating: a valuable bet can still rest on weak evidence, and the point is to see both.
+
 ### Command line
 
 The same features work without the browser:
@@ -272,6 +302,7 @@ roadmap-underwriter check book.json                            # check a saved r
 roadmap-underwriter competitors book.json                      # map a saved roadmap's competitors
 roadmap-underwriter summary book.json                          # write an executive summary
 roadmap-underwriter directions book.json                       # suggest directions to take the product
+roadmap-underwriter economics book.json                        # estimate value and cost, and suggest what to back or stop
 roadmap-underwriter eval                                       # run the evaluation suite
 roadmap-underwriter show book.json                             # print a saved roadmap
 ```

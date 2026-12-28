@@ -123,6 +123,9 @@ def get_book(book_id: str) -> Book:
     for bet in book.bets:  # scoring and labelling are deterministic, so older books pick up rule changes
         score_bet(bet)
     attribute_sources(book)
+    from roadmap_underwriter.economics import refresh
+
+    refresh(book)
     return book
 
 
@@ -308,6 +311,35 @@ def check_the_code(book_id: str) -> dict:
     new_id, _, flags = _run_web_job(book_id, run, needs_web=False)
     reloaded = get_book(new_id)
     return {"id": new_id, "flags": len(flags), "files": len({p for r in reloaded.code_reads for p in r["paths"]})}
+
+
+@app.post("/api/books/{book_id}/economics")
+def estimate_value_and_cost(book_id: str) -> dict:
+    from roadmap_underwriter.economics import estimate_economics
+
+    new_id, _, count = _run_web_job(book_id, estimate_economics, needs_web=False)
+    return {"id": new_id, "estimated": count}
+
+
+@app.patch("/api/books/{book_id}/bets/{bet_id}/economics")
+def patch_economics(
+    book_id: str, bet_id: str, value_per_year: float | str | None = Body(None), cost_weeks: float | str | None = Body(None),
+    delay_per_month: float | str | None = Body(None), basis: str | None = Body(None),
+) -> dict:
+    from roadmap_underwriter.economics import set_economics
+
+    return _change_book(book_id, lambda b: set_economics(b, bet_id, value_per_year, cost_weeks, delay_per_month, basis))
+
+
+@app.patch("/api/books/{book_id}/currency")
+def patch_currency(book_id: str, currency: str = Body(..., embed=True)) -> dict:
+    def change(b):
+        value = currency.strip()
+        if not value or len(value) > 4:
+            raise ValueError("Use a currency symbol or code of up to four characters, such as £, $, € or USD.")
+        b.currency = value
+
+    return _change_book(book_id, change)
 
 
 @app.post("/api/books/{book_id}/directions")

@@ -180,6 +180,28 @@
   .code-reads li { padding: 0.5rem 0; border-top: 1px solid var(--rule); }
   .code-reads code { font-size: 0.85rem; }
   .code-reads .meta { display: block; color: var(--ink-soft); font-size: 0.88rem; margin-top: 0.15rem; }
+  .value-block { max-width: 68ch; margin: 1rem 0 1.5rem; padding: 0.8rem 1rem; border: 1px solid var(--rule); background: #fff; }
+  .value-block h3 { margin: 0 0 0.4rem; }
+  .value-nums { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; margin: 0.3rem 0; }
+  .value-nums div { display: grid; }
+  .value-nums dt { font-size: 0.85rem; color: var(--ink-soft); }
+  .value-nums dd { margin: 0; font: 600 1.15rem/1.3 var(--serif); }
+  .value-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.6rem; }
+  .value-form label { display: grid; gap: 0.2rem; font-size: 0.9rem; }
+  .value-form .wide { grid-column: 1 / -1; }
+  .value-form input, .value-form textarea { font: inherit; padding: 0.35rem 0.5rem; }
+  .suggest { font-weight: 600; }
+  .suggest.back { color: var(--good, #2f6b3a); } .suggest.test { color: var(--watch); }
+  .suggest.stop { color: var(--bad, #9b2c2c); } .suggest.cheap, .suggest.numbers { color: var(--ink-soft); }
+  .portfolio-table { width: 100%; max-width: 72rem; border-collapse: collapse; margin: 0.75rem 0 1.5rem; }
+  .portfolio-table th { text-align: left; font-weight: 600; color: var(--ink-soft); font-size: 0.88rem; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--rule); }
+  .portfolio-table td { padding: 0.55rem 0.5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .portfolio-table button.link { text-align: left; }
+  .portfolio-table td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .portfolio-table .reason { display: block; font-size: 0.85rem; color: var(--ink-soft); }
+  .portfolio-chart { max-width: 46rem; margin: 0.5rem 0 1rem; }
+  .portfolio-chart text { font: 12px var(--sans); fill: var(--ink-soft); }
+  .portfolio-chart .pt-label { fill: var(--ink); font-size: 12.5px; }
   .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
@@ -191,7 +213,7 @@
   .share-what label.inline { display: block; margin: 0.3rem 0; }
   label.check { display: flex; gap: 0.5rem; align-items: baseline; margin: 0 0 0.3rem; }
   .exported #open-settings, .exported #compete, .exported #check, .exported #new, .exported .edit-links,
-  .exported .add-note, .exported [data-view="context"], .exported [data-view="sources"], .exported [data-share], .exported #write-directions, .exported #show-grades, .exported .stage-change { display: none !important; }
+  .exported .add-note, .exported [data-view="context"], .exported [data-view="sources"], .exported #value-edit, .exported #estimate, .exported #currency, .exported [data-share], .exported #write-directions, .exported #show-grades, .exported .stage-change { display: none !important; }
   #export-note { padding: 1.25rem 1.5rem 2rem; color: var(--ink-soft); font-size: 0.9rem; border-top: 1px solid var(--rule); }
   #export-note a { color: var(--ink); }
 
@@ -591,6 +613,11 @@ function renderLedger() {
       <span>Questions and context${book.needs_reassessment ? `<span class="flag-note" style="color:var(--watch)">Re-assess to apply your changes</span>` : ""}</span>
       <span class="pct">${openQuestions().length || ""}</span>
     </button>
+    <button class="bet-row market-row" data-view="portfolio">
+      <span class="letter" aria-hidden="true">£</span>
+      <span>Portfolio</span>
+      <span class="pct"></span>
+    </button>
     <button class="bet-row market-row" data-view="sources">
       <span class="letter" aria-hidden="true">⇣</span>
       <span>Sources</span>
@@ -622,6 +649,7 @@ function renderLedger() {
   nav.querySelector("[data-view=context]").addEventListener("click", () => openContext());
   nav.querySelector("[data-view=directions]").addEventListener("click", openDirections);
   nav.querySelector("[data-view=sources]").addEventListener("click", () => openSources());
+  nav.querySelector("[data-view=portfolio]").addEventListener("click", openPortfolio);
 }
 
 const openQuestions = (betId) => (book.questions || []).filter((q) => !q.answer_id && !q.unknown && (betId === undefined || q.bet_id === betId));
@@ -729,6 +757,7 @@ function openBet(id, openAssumption) {
     ${flag ? `<div class="flag ${esc(flag.direction)}" role="status"><strong>${flag.direction === "weakened" ? "Case weakened" : "Case strengthened"} in the web check on ${day(flag.raised_at)}</strong><p>${esc(flag.explanation)}</p></div>` : ""}
     <h3>The case</h3>
     <p class="case">${renderCase(bet.case) || "No case given."}</p>
+    ${valueBlock(bet)}
     ${market}
     <h3>What it depends on</h3>
     <div>${bet.assumptions.map((a) => renderAssumption(a) + openQuestions(bet.id).filter((q) => q.assumption_id === a.id).map((q) => questionBox(q)).join("")).join("")}</div>
@@ -750,6 +779,7 @@ function openBet(id, openAssumption) {
   wire($("#file"));
   wireNotes(bet.id);
   wireEdits(bet);
+  wireValue(bet);
   wireQuestions($("#file"), () => openBet(bet.id));
   if (openAssumption) {
     const head = $(`.a-head[data-aid="${CSS.escape(openAssumption)}"]`);
@@ -1204,6 +1234,129 @@ async function applySource() {
   }
 }
 
+// --- Value and cost (bet economics) ---------------------------------------------------------
+// Suggestions come from book.portfolio, which the server derives with fixed rules
+// (economics.portfolio), so the page never second-guesses them.
+
+const money = (n) => n == null ? "–" : `${book.currency || "£"}${n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}m` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : Math.round(n)}`;
+const rowFor = (betId) => (book.portfolio || []).find((r) => r.bet_id === betId);
+
+function valueBlock(bet) {
+  const e = bet.economics, r = rowFor(bet.id);
+  return `<section class="value-block" aria-labelledby="value-title">
+    <h3 id="value-title">Value and cost</h3>
+    ${e && (e.value_per_year != null || e.cost_weeks) ? `
+      <dl class="value-nums">
+        <div><dt>Value a year</dt><dd>${money(e.value_per_year)}</dd></div>
+        <div><dt>Cost</dt><dd>${e.cost_weeks ? `${e.cost_weeks} team-weeks` : "–"}</dd></div>
+        <div><dt>Lost per month of delay</dt><dd>${money(e.delay_per_month)}</dd></div>
+      </dl>
+      <p>${r ? `<span class="suggest ${esc(r.suggestion)}">${esc(r.label)}.</span> ${esc(r.reason)} ` : ""}<span class="tag">${e.set_by === "you" ? "Your numbers" : "Model's rough estimate"}</span></p>
+      ${e.basis ? `<p class="note">${renderCase(e.basis)}</p>` : ""}`
+    : `<p class="note">No numbers yet. Add a rough value and cost, or estimate every bet in <button class="link" data-open-portfolio>Portfolio</button>. They never change the rating.</p>`}
+    <p><button class="link" id="value-edit">${e ? "Edit the numbers" : "Add numbers"}</button></p>
+    <form class="value-form" id="value-form" hidden>
+      <label>Value a year (${esc(book.currency || "£")})<input name="value_per_year" inputmode="decimal" value="${e?.value_per_year ?? ""}"></label>
+      <label>Cost (team-weeks)<input name="cost_weeks" inputmode="decimal" value="${e?.cost_weeks ?? ""}"></label>
+      <label>Lost per month of delay (${esc(book.currency || "£")})<input name="delay_per_month" inputmode="decimal" value="${e?.delay_per_month ?? ""}"></label>
+      <label class="wide">How you got there <span class="hint">Optional</span><textarea name="basis" rows="2" maxlength="1000">${esc(e?.basis || "")}</textarea></label>
+      <p class="error wide" role="alert"></p>
+      <p class="wide"><button class="btn" type="submit">Save numbers</button> <button class="btn quiet" type="button" id="value-cancel">Cancel</button></p>
+    </form>
+  </section>`;
+}
+
+function wireValue(bet) {
+  const form = $("#value-form");
+  $("#value-edit")?.addEventListener("click", () => { form.hidden = false; form.querySelector("input").focus(); });
+  $("#value-cancel")?.addEventListener("click", () => { form.hidden = true; });
+  $("#file").querySelector("[data-open-portfolio]")?.addEventListener("click", openPortfolio);
+  form?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(form));
+    editBook(`/bets/${encodeURIComponent(bet.id)}/economics`, "PATCH", d, () => openBet(bet.id)).catch((err) => formError(form, err));
+  });
+}
+
+function portfolioChart(rows) {
+  const pts = rows.filter((r) => r.value_per_year != null && r.cost_weeks);
+  if (pts.length < 2) return "";
+  const W = 720, H = 360, L = 70, R = 20, T = 20, B = 50;
+  const maxV = Math.max(...pts.map((r) => r.value_per_year)) * 1.15 || 1;
+  const x = (c) => L + (c ?? 0) * (W - L - R), y = (v) => T + (1 - v / maxV) * (H - T - B);
+  const mid = [...pts.map((r) => r.value_per_year)].sort((a, b) => a - b)[Math.floor((pts.length - 1) / 2)];
+  const midV = pts.length % 2 ? mid : (mid + [...pts.map((r) => r.value_per_year)].sort((a, b) => a - b)[pts.length / 2]) / 2;
+  const colour = { back: "var(--good, #2f6b3a)", test: "var(--watch)", cheap: "var(--ink-soft)", stop: "var(--bad, #9b2c2c)" };
+  return `<figure class="portfolio-chart">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Each bet's value against how well supported it is">
+      <line x1="${x(0.65)}" y1="${T}" x2="${x(0.65)}" y2="${H - B}" stroke="var(--rule)" stroke-dasharray="4 4"/>
+      <line x1="${L}" y1="${y(midV)}" x2="${W - R}" y2="${y(midV)}" stroke="var(--rule)" stroke-dasharray="4 4"/>
+      <line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="var(--ink-soft)"/>
+      <line x1="${L}" y1="${T}" x2="${L}" y2="${H - B}" stroke="var(--ink-soft)"/>
+      <text x="${L}" y="${H - B + 18}">0%</text><text x="${x(0.65) - 12}" y="${H - B + 18}">65%</text><text x="${W - R - 30}" y="${H - B + 18}">100%</text>
+      <text x="${(L + W - R) / 2 - 90}" y="${H - 10}">How well supported (confidence)</text>
+      <text x="${L - 8}" y="${y(maxV / 1.15)}" text-anchor="end">${money(maxV / 1.15)}</text>
+      <text x="${L - 8}" y="${H - B}" text-anchor="end">0</text>
+      <text transform="translate(16 ${(T + H - B) / 2 + 40}) rotate(-90)">Value a year</text>
+      <text x="${W - R - 4}" y="${T + 14}" text-anchor="end">Back it</text>
+      <text x="${L + 6}" y="${T + 14}">Test first</text>
+      <text x="${W - R - 4}" y="${H - B - 8}" text-anchor="end">Do it if it's cheap</text>
+      <text x="${L + 6}" y="${H - B - 8}">Consider stopping</text>
+      ${pts.map((r) => `<g><circle cx="${x(r.confidence)}" cy="${y(r.value_per_year)}" r="${Math.max(6, Math.min(18, 4 + Math.sqrt(r.cost_weeks) * 2.5))}"
+          fill="${colour[r.suggestion]}" fill-opacity="${r.confidence == null ? 0.15 : 0.75}" stroke="${colour[r.suggestion]}" ${r.confidence == null ? `stroke-dasharray="3 2"` : ""}/>
+        <text class="pt-label" x="${x(r.confidence) + 14}" y="${y(r.value_per_year) + 4}">${esc(clip(r.title, 34))}</text></g>`).join("")}
+    </svg>
+    <figcaption class="note">Bigger circles cost more. A dashed circle isn't rated yet, so it sits at 0%. The lines are the 65% confidence mark and the middle value.</figcaption>
+  </figure>`;
+}
+
+function openPortfolio() {
+  current = null;
+  document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.view === "portfolio"));
+  const rows = book.portfolio || [];
+  const priced = rows.filter((r) => r.suggestion !== "numbers").length;
+  $("#file").innerHTML = `
+    <div class="file-head" style="grid-template-columns: 1fr"><div>
+      <h2>Portfolio</h2>
+      <p>What each bet is worth and costs, next to how well supported it is. Confidence says how sure you are; this says what to do about it. The numbers are rough on purpose, the suggestions come from fixed rules, and none of it changes a rating.</p>
+    </div></div>
+    <p>${priced < rows.length ? `<button class="btn" id="estimate">${priced ? "Estimate the rest" : "Estimate value and cost"}</button> <span class="note">The model estimates from this roadmap's evidence and says how. Numbers you set yourself are never overwritten.</span>`
+      : `<button class="btn quiet" id="estimate">Estimate again</button> <span class="note">Only bets whose numbers you haven't set are re-estimated.</span>`}
+      <label class="note" style="margin-left:1rem">Currency <input id="currency" value="${esc(book.currency || "£")}" size="4" maxlength="4" aria-label="Currency"></label></p>
+    ${portfolioChart(rows)}
+    <table class="portfolio-table">
+      <thead><tr><th scope="col">Bet</th><th scope="col">Suggestion</th><th scope="col">Confidence</th><th scope="col">Value a year</th><th scope="col">Cost</th><th scope="col">Lost per month of delay</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr>
+        <td><button class="link" data-goto="${esc(r.bet_id)}">${esc(r.title)}</button>${r.set_by ? `<span class="reason">${r.set_by === "you" ? "Your numbers" : "Estimated"}</span>` : ""}</td>
+        <td><span class="suggest ${esc(r.suggestion)}">${esc(r.label)}</span><span class="reason">${esc(r.reason)}</span></td>
+        <td class="num">${r.confidence == null ? "Not rated" : gradesHidden() ? "–" : pct(r.confidence)}</td>
+        <td class="num">${money(r.value_per_year)}</td>
+        <td class="num">${r.cost_weeks ? `${r.cost_weeks} wks` : "–"}</td>
+        <td class="num">${money(r.delay_per_month)}</td></tr>`).join("")}</tbody>
+    </table>
+    <p class="note">How the suggestions work: a bet worth at least the middle value is <em>back it</em> if its confidence is 65% or more, otherwise <em>test first</em>. A bet worth less is <em>do it if it's cheap</em> if well supported with nothing contradicted, otherwise <em>consider stopping</em>. Within each group, bets losing the most per team-week of delay come first.</p>`;
+  wire($("#file"));
+  $("#estimate")?.addEventListener("click", estimateValue);
+  $("#currency").addEventListener("change", (e) => editBook("/currency", "PATCH", { currency: e.target.value }, openPortfolio).catch((err) => notice("That wasn't saved", esc(err.message))));
+}
+
+function estimateValue() {
+  const bookId = $("#books").value;
+  return runJob($("#estimate"), "Estimating…", async () => {
+    if (STATIC) return notice("Estimate value and cost", `This online demo is read-only. <a href="${REPO}">Run it on your computer</a> to estimate your own roadmap.`);
+    const { live } = await api("/api/status");
+    if (!live) return notice("Estimate value and cost", "This needs an Anthropic key. Add it in Settings.");
+    try {
+      const { id, estimated } = await api(`/api/books/${encodeURIComponent(bookId)}/economics`, { method: "POST" });
+      await loadBooks(id);
+      openPortfolio();
+      if (!estimated) notice("Nothing to estimate", "You've set the numbers for every bet yourself.");
+    } catch (err) {
+      notice("No estimates were made", esc(err.message));
+    }
+  });
+}
+
 // --- Directions ---------------------------------------------------------------------------
 
 const ANGLES = {
@@ -1271,7 +1424,7 @@ function writeDirections() {
 // Jobs that call paid APIs. The button locks the moment it's clicked, before any
 // other request, and every job button stays locked until the job ends, so a
 // double-click can't start a second search. The server refuses overlapping jobs too.
-const JOB_BUTTONS = ["#compete", "#check", "#check-code", "#write-summary", "#write-directions", "#new", "#upload-go", "#reassess"];
+const JOB_BUTTONS = ["#compete", "#check", "#check-code", "#estimate", "#write-summary", "#write-directions", "#new", "#upload-go", "#reassess"];
 let jobRunning = false;
 
 async function runJob(btn, busyText, work) {

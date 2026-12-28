@@ -25,6 +25,7 @@ WEB = HERE / "web.json"
 COMPETITORS = HERE / "competitors.json"
 SUMMARY = HERE / "summary.json"
 DIRECTIONS = HERE / "directions.json"
+ECONOMICS = HERE / "economics.json"
 CHECKED_AT = datetime(2026, 12, 18, 9, 0, tzinfo=timezone.utc)
 
 
@@ -62,6 +63,7 @@ def build_demo_book(with_web_check: bool = True) -> Book:
     _map_demo_competitors(book)
     _summarise_demo(book)
     _demo_directions(book)
+    _demo_economics(book)
     return book
 
 
@@ -80,6 +82,14 @@ def _summarise_demo(book: Book) -> None:
         "next_steps": [cite(x) for x in raw["next_steps"]],
     }
     write_summary(book, RecordedLLM(raw), now=CHECKED_AT)
+
+
+def _demo_economics(book: Book) -> None:
+    from roadmap_underwriter.economics import estimate_economics, refresh
+
+    raw = json.loads(ECONOMICS.read_text(encoding="utf-8"))["economics"]
+    estimate_economics(book, RecordedLLM(raw), now=CHECKED_AT)
+    refresh(book)
 
 
 def _demo_directions(book: Book) -> None:

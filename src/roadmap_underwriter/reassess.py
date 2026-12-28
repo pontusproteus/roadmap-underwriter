@@ -153,6 +153,8 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
         )
         if old and old.edited:  # a person's title and horizon win
             bet.title, bet.horizon, bet.inferred, bet.edited = old.title, old.horizon, False, True
+        if old and old.economics:  # value and cost belong to the bet, not to one assessment
+            bet.economics = old.economics
 
         for ra in raw.get("assumptions", []):
             previous = old_assumptions.get(ra.get("id", ""))

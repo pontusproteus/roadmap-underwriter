@@ -65,8 +65,19 @@ class Assumption(BaseModel):
     links: list[SignalLink] = []
 
 
+class Economics(BaseModel):
+    """Rough value and cost of a bet. Estimates to decide with, never inputs to the rating."""
+
+    value_per_year: float | None = None   # in the book's currency, if it works
+    cost_weeks: float | None = None       # team-weeks to deliver
+    delay_per_month: float | None = None  # value lost for each month it ships later
+    basis: str = ""                        # how the numbers were reached, with references
+    set_by: str = "model"                  # "you" or "model"; your numbers are never overwritten
+    updated_at: datetime | None = None
+
+
 class Bet(BaseModel):
-    """A roadmap item, underwritten like a loan."""
+    """A roadmap item: a bet that rests on assumptions, each with its evidence."""
 
     id: str
     title: str
@@ -78,6 +89,7 @@ class Bet(BaseModel):
     edited: bool = False             # title or horizon changed by you; re-assessment keeps them
     confidence: float = Field(ge=0.0, le=1.0, default=0.5)
     confidence_note: str = ""        # plain-English explanation of the score
+    economics: Economics | None = None
 
 
 class Flag(BaseModel):
@@ -218,6 +230,8 @@ class Book(BaseModel):
     learning_goal: str = ""               # what the team is trying to find out right now
     directions: Directions | None = None
     imports: list[ImportRecord] = []      # Jira and GitHub sources, for updating later
+    currency: str = "£"                   # for value and cost of delay
+    portfolio: list[dict] = []            # derived by economics.portfolio() whenever the book is loaded
     code_repo: str = ""                   # repository Check the code may read source files from; empty: off
     code_checked: datetime | None = None
     code_reads: list[dict] = []           # which files were read for which assumption, and why

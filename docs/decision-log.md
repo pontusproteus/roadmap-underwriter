@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 027 — Put value and cost next to confidence
+
+**Date:** 2026-12-28
+**Decision:** Each bet can carry a rough value a year, a cost in team-weeks and a cost of delay, set by the user or estimated by the model with its reasoning. Numbers the user sets are never overwritten. A Portfolio view suggests, by fixed rules, whether to back a bet, test it first, do it only if cheap or consider stopping it, from its value relative to the rest of the roadmap and its confidence; ties are broken by cost of delay per team-week. Economics never change a rating. The README now leads with the use case: a living record of bets, where AI does the legwork and argues against you, and you decide.
+**Why:** Stepping back to what senior product people are paid for, deciding what to back and what to stop, showed the gap: the tool said how sure you were, not what to do about it. Value and confidence together answer that. Keeping the suggestions rule-based, as with ratings, means they're the same every time and can be explained; letting the model estimate the numbers, labelled as estimates, removes the blank-page problem without hiding that they're guesses.
+
 ## 026 — Check the code reads a few chosen files, not the codebase
 
 **Date:** 2026-12-28

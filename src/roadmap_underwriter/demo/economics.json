@@ -1,0 +1,13 @@
+{
+  "note": "Recorded value and cost estimates for the fictional Ledgerly demo.",
+  "economics": {
+    "estimates": [
+      {"bet_id": "bet-1", "value_per_year": 180000, "cost_weeks": 10, "delay_per_month": 20000,
+       "basis": "Card fees are the cost customers complain about most [bet-1], so pay by bank mainly keeps customers who might leave. Each month of delay matters more now that a competitor offers it free. The value is a guess from the PRD's figures; the cost is the PRD's own estimate."},
+      {"bet_id": "bet-2", "value_per_year": 240000, "cost_weeks": 6, "delay_per_month": 15000,
+       "basis": "Late payment is the users' most pressing problem [bet-2], and faster payment is easy to put a value on. The beta shows the drafting works, so the remaining cost is modest. The value assumes most customers turn it on, which is a guess."},
+      {"bet_id": "bet-3", "value_per_year": 60000, "cost_weeks": 14, "delay_per_month": 2000,
+       "basis": "Only a handful of customers have asked for it [bet-3], and a specialist already serves the ones who need it. Currencies, tax and reporting make it expensive. Mostly a guess: nobody has counted the demand."}
+    ]
+  }
+}

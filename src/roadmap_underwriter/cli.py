@@ -68,6 +68,9 @@ def main() -> None:
     summ = sub.add_parser("summary", help="Write an executive summary of a saved book")
     summ.add_argument("file", type=Path)
 
+    econ = sub.add_parser("economics", help="Estimate value and cost for each bet, and suggest what to back or stop")
+    econ.add_argument("file", type=Path)
+
     dirs = sub.add_parser("directions", help="Suggest directions to take the product, from a saved book")
     dirs.add_argument("file", type=Path)
 
@@ -138,6 +141,25 @@ def main() -> None:
         for p in book.positioning:
             print(f"\n{titles[p.bet_id]}\n  Might stand out: {p.advantage}\n  Exposed: {p.exposure}")
         print(f"\nSaved to {args.file}")
+
+    elif args.command == "economics":
+        from roadmap_underwriter.economics import estimate_economics, portfolio
+        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+
+        book = Book.model_validate_json(read_text(args.file))
+        try:
+            estimate_economics(book, AnthropicLLM())
+        except RuntimeError as exc:
+            raise SystemExit(f"error: {exc}") from None
+        except Exception as exc:
+            raise SystemExit(f"error: {describe_error(exc)}") from None
+        args.file.write_text(book.model_dump_json(indent=2), encoding="utf-8")
+        c = book.currency
+        for r in portfolio(book):
+            nums = "no numbers" if r.value_per_year is None else f"{c}{r.value_per_year:,.0f}/yr, {r.cost_weeks:g} wks"
+            conf = "not rated" if r.confidence is None else f"{r.confidence:.0%}"
+            print(f"{r.label:<20} {r.title} ({nums}, confidence {conf})")
+        print("\nEstimates are rough. Suggestions come from fixed rules, and never change a rating.")
 
     elif args.command == "directions":
         from roadmap_underwriter.directions import ANGLES, write_directions

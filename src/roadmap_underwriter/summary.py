@@ -113,6 +113,9 @@ def digest(book: Book) -> str:
         for p in book.positioning:
             lines.append(f"- Positioning for {p.bet_id} ({titles.get(p.bet_id, '')}): stands out: {p.advantage} | exposed: {p.exposure}")
 
+    from roadmap_underwriter.economics import digest_lines
+
+    lines += digest_lines(book)
     notes = [s for s in book.signals if s.source == "note"]
     if notes:
         lines.append("\nTeam notes (anecdotal evidence the team added, with the trust they gave it):")
