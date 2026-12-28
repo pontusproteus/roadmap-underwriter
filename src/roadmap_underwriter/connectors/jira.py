@@ -2,6 +2,11 @@
 
 Needs JIRA_SITE (https://your-team.atlassian.net), JIRA_EMAIL and JIRA_API_TOKEN
 (https://id.atlassian.com/manage-profile/security/api-tokens).
+
+Both kinds of Atlassian API token work. A classic token is accepted at the site's
+own address. A token with scopes is only accepted through Atlassian's gateway,
+https://api.atlassian.com/ex/jira/<cloudId>, so when the site refuses the token
+the connector looks up the site's cloud id and tries the gateway instead.
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ import httpx
 from roadmap_underwriter.connectors.boards import MAX_ITEMS, BoardItem, BoardError, guess_horizon, http_error
 
 HINT = "Check your Jira site, email and API token in Settings."
+GATEWAY = "https://api.atlassian.com/ex/jira"
 FIELDS = "summary,status,description,comment,labels,issuetype"
 
 
@@ -65,15 +71,37 @@ class JiraConnector:
     def __init__(self, client: httpx.Client | None = None) -> None:
         if not configured():
             raise BoardError("Add your Jira site, email and API token in Settings to import from Jira.")
-        self.base = site()
+        self.base = site()       # for links people open
+        self.api = self.base     # where requests go; switches to the gateway for scoped tokens
         self.client = client or httpx.Client(timeout=30)
         self.auth = (os.environ["JIRA_EMAIL"], os.environ["JIRA_API_TOKEN"])
 
-    def _get(self, path: str, params: dict | None = None) -> dict:
+    def _request(self, path: str, params: dict | None) -> httpx.Response:
         try:
-            r = self.client.get(f"{self.base}{path}", params=params, auth=self.auth, headers={"Accept": "application/json"})
+            return self.client.get(f"{self.api}{path}", params=params, auth=self.auth, headers={"Accept": "application/json"})
         except httpx.HTTPError as exc:
             raise BoardError(f"Couldn't reach {self.base}. Check the Jira site in Settings and your connection.") from exc
+
+    def _cloud_id(self) -> str | None:
+        try:
+            r = self.client.get(f"{self.base}/_edge/tenant_info", headers={"Accept": "application/json"})
+            return r.json().get("cloudId") if r.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            return None
+
+    def _get(self, path: str, params: dict | None = None) -> dict:
+        r = self._request(path, params)
+        if r.status_code == 401 and self.api == self.base:  # maybe a token with scopes: try the gateway
+            cloud_id = self._cloud_id()
+            if cloud_id:
+                self.api = f"{GATEWAY}/{cloud_id}"
+                r = self._request(path, params)
+                if r.status_code in (401, 403):
+                    raise BoardError(
+                        "Jira didn't accept the token, either as a classic token or as a token with scopes. "
+                        "Check the email is the one you sign in to Atlassian with. If the token has scopes, it needs "
+                        "read:jira-work and read:jira-user (or the granular read scopes for issues, projects and users)."
+                    )
         if r.status_code == 400:
             messages = (r.json() if r.headers.get("content-type", "").startswith("application/json") else {}).get("errorMessages") or []
             raise BoardError("Jira couldn't run that search: " + ("; ".join(messages) or "check the project key or JQL."))

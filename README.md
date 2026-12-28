@@ -189,7 +189,7 @@ Answers and context become sources the model can cite, and they take priority ov
 
 Both are read-only, and set up under **Settings**, where **Test** checks the connection.
 
-- **Jira Cloud:** your site (`https://your-team.atlassian.net`), the email you sign in with, and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). Enter a project key such as `PAY` to import its open issues in board order, or any JQL search, such as `project = PAY AND labels = roadmap`. Jira Server and Data Center aren't supported yet.
+- **Jira Cloud:** your site (`https://your-team.atlassian.net`), the email you sign in with, and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). Classic tokens and tokens with scopes both work; a token with scopes needs `read:jira-work` and `read:jira-user`, or the granular read scopes for issues, projects and users. Enter a project key such as `PAY` to import its open issues in board order, or any JQL search, such as `project = PAY AND labels = roadmap`. Jira Server and Data Center aren't supported yet.
 - **GitHub:** a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with read access to issues, and to projects if you use a project board (or a classic token with `repo` and `read:project`). For a board, paste its address, such as `https://github.com/orgs/acme/projects/3`; its Status column sets the horizons. For a repository, enter `owner/name`; milestones and `now`/`next`/`later` labels set the horizons. Public repositories work without a token, but GitHub then allows only 60 requests an hour, so comments aren't read.
 
 Up to 100 open items are imported, with up to five recent comments each. Closed and done items are left out.

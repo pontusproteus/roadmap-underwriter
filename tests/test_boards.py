@@ -190,3 +190,37 @@ def test_import_api_and_assessing_imported_items(monkeypatch, tmp_path):
     assert "PAY-1: Pay by bank" in prompts[0] and "Fees hurt." in prompts[0] and 'id="doc:jira-pay.md#' in prompts[0]
     skipped = [dict(loaded["items"][0], horizon="skip")]
     assert client.post("/api/underwrite", data={"project": "Acme", "imported": json.dumps(skipped)}).status_code == 400
+
+
+def test_jira_scoped_tokens_go_through_the_gateway(monkeypatch):
+    _jira_env(monkeypatch)
+    hosts = []
+
+    def handler(req: httpx.Request):
+        hosts.append((req.url.host, req.url.path))
+        if req.url.path == "/_edge/tenant_info":
+            return httpx.Response(200, json={"cloudId": "abc-123"})
+        if req.url.host == "acme.atlassian.net":
+            return httpx.Response(401)  # the site refuses a token with scopes
+        assert req.url.path.startswith("/ex/jira/abc-123/rest/api/3/")
+        if req.url.path.endswith("/myself"):
+            return httpx.Response(200, json={"displayName": "Henry"})
+        return httpx.Response(200, json={"issues": [_issue("KAN-1", "To Do")], "isLast": True})
+
+    conn = jira.JiraConnector(httpx.Client(transport=httpx.MockTransport(handler)))
+    assert conn.whoami() == "Henry"
+    items = conn.items("KAN")
+    assert items[0].url == "https://acme.atlassian.net/browse/KAN-1", "links still point at the site"
+    assert ("api.atlassian.com", "/ex/jira/abc-123/rest/api/3/search/jql") in hosts
+
+
+def test_jira_token_refused_both_ways(monkeypatch):
+    _jira_env(monkeypatch)
+
+    def handler(req):
+        if req.url.path == "/_edge/tenant_info":
+            return httpx.Response(200, json={"cloudId": "abc"})
+        return httpx.Response(401)
+
+    with pytest.raises(BoardError, match="read:jira-work"):
+        jira.JiraConnector(httpx.Client(transport=httpx.MockTransport(handler))).whoami()
