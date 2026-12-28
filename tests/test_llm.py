@@ -44,3 +44,28 @@ def test_strict_schema_closes_objects_and_drops_bounds():
 def test_unusable_answers_are_explained(text, stop, message):
     with pytest.raises(RuntimeError, match=message):
         AnthropicLLM(client=client(text, stop), model="m").complete_json("s", "p", SCHEMA)
+
+
+def test_long_answers_are_streamed():
+    class Stream:
+        def __init__(self, kwargs):
+            self.kwargs = kwargs
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def get_final_message(self):
+            return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text='{"ok": true}')])
+
+    calls = []
+
+    def stream(**kwargs):
+        calls.append(kwargs)
+        return Stream(kwargs)
+
+    llm = AnthropicLLM(model="m", client=SimpleNamespace(messages=SimpleNamespace(stream=stream)))
+    assert llm.complete_json("s", "p", {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}) == {"ok": True}
+    assert calls[0]["max_tokens"] == 32000 and "output_config" in calls[0]["extra_body"]

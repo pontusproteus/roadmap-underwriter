@@ -66,6 +66,10 @@ that is not evidence. If nothing in the documents bears on it, give an empty lis
 
 {context_rule}
 
+Keep the answer tight, so a long roadmap still fits: at most 6 assumptions per bet, \
+the 3 strongest pieces of evidence for each assumption, and a case of two or three \
+sentences.
+
 {stage_rule}
 
 Also give questions, but only where the team's answer could change this assessment: \

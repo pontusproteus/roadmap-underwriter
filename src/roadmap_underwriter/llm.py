@@ -49,7 +49,7 @@ def strict_schema(schema: Any) -> Any:
 class AnthropicLLM:
     """Claude via the Anthropic API, using structured outputs (output_config.format)."""
 
-    def __init__(self, model: str | None = None, max_tokens: int = 16000, client: Any = None) -> None:
+    def __init__(self, model: str | None = None, max_tokens: int = 32000, client: Any = None) -> None:
         if client is None:
             try:
                 import anthropic
@@ -63,7 +63,7 @@ class AnthropicLLM:
         self.max_tokens = max_tokens
 
     def complete_json(self, system: str, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
-        response = self.client.messages.create(
+        request = dict(
             model=self.model,
             max_tokens=self.max_tokens,
             system=system,
@@ -71,8 +71,19 @@ class AnthropicLLM:
             # Sent as raw body so it works across SDK versions.
             extra_body={"output_config": {"format": {"type": "json_schema", "schema": strict_schema(schema)}}},
         )
+        # Long answers (a big roadmap's assessment) must be streamed: the API refuses
+        # large non-streaming requests. The final message is the same either way.
+        stream = getattr(self.client.messages, "stream", None)
+        if stream is not None:
+            with stream(**request) as s:
+                response = s.get_final_message()
+        else:
+            response = self.client.messages.create(**request)
         if response.stop_reason == "max_tokens":
-            raise RuntimeError("The model's answer was cut off because it ran too long. Try fewer or shorter documents.")
+            raise RuntimeError(
+                "The model's answer was cut off because the roadmap produced more than it can write in one go. "
+                "Try removing items you don't need assessed (choose Leave out when importing), or splitting the roadmap in two."
+            )
         if response.stop_reason == "refusal":
             raise RuntimeError("The model declined to process these documents.")
         text = "".join(block.text for block in response.content if block.type == "text")
