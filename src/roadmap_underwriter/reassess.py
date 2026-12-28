@@ -29,7 +29,7 @@ from roadmap_underwriter.underwriter import (
     score_bet,
 )
 
-CARRIED = ("note", "web", "hackernews", "customer", "code")  # evidence the model didn't produce from the documents
+CARRIED = ("note", "web", "hackernews", "customer", "code", "experiment")  # evidence the model didn't produce from the documents
 
 REVISE = """
 
@@ -106,7 +106,7 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
     sources = [s for s in book.signals if s.source in ("document", "clarification")]
     by_id = {s.id: s for s in book.signals}
     before = {a.id: (b.id, a) for b in book.bets for a in b.assumptions}
-    prompt = format_prompt(sources, book.stage, book.learning_goal, LATER_QUESTIONS) + REVISE.format(current=_current(book))
+    prompt = format_prompt(sources, book.stage, book.learning_goal, LATER_QUESTIONS, idea=book.from_idea and len(book.bets) == 0) + REVISE.format(current=_current(book))
     result = llm.complete_json(SYSTEM, prompt, _schema_with_ids())
 
     old_bets = {b.id: b for b in book.bets}
@@ -172,6 +172,7 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
                 if previous.edited:
                     a.statement, a.type, a.edited = previous.statement, previous.type, True
                 a.unstated = a.unstated or previous.unstated
+                a.importance = a.importance or previous.importance
             bet.assumptions.append(a)
         score_bet(bet)
         bets.append(bet)

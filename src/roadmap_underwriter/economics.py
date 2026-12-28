@@ -167,7 +167,7 @@ SCHEMA = {
     "required": ["estimates"],
 }
 
-_REF = re.compile(r"\[((?:bet-\d+)|(?:web|doc|hn|note|clar|code|cust):[^\]]+)\]")
+_REF = re.compile(r"\[((?:bet-\d+)|(?:web|doc|hn|note|clar|code|cust|exp):[^\]]+)\]")
 
 
 def estimate_economics(book: Book, llm: LLM, now: datetime | None = None) -> int:

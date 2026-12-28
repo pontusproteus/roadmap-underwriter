@@ -90,6 +90,9 @@ def _demo_economics(book: Book) -> None:
     raw = json.loads(ECONOMICS.read_text(encoding="utf-8"))["economics"]
     estimate_economics(book, RecordedLLM(raw), now=CHECKED_AT)
     refresh(book)
+    from roadmap_underwriter import learning
+
+    learning.refresh(book)
 
 
 def _demo_directions(book: Book) -> None:

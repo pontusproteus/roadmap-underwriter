@@ -61,6 +61,7 @@ class Assumption(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0, default=0.5)
     base_confidence: float | None = None  # the model's judgement, before scoring rules
     unstated: bool = False                # relied on by the documents but never said
+    importance: str | None = None         # "high" (the bet fails without it), "medium" or "low"
     edited: bool = False                  # changed or added by you; re-assessment keeps your wording
     links: list[SignalLink] = []
 
@@ -227,9 +228,13 @@ class Book(BaseModel):
     assessed_at: datetime | None = None
     needs_reassessment: bool = False      # context or sources changed since the last assessment
     stage: Stage = Stage.VALIDATING       # how mature the product is; shapes what the review asks
+    from_idea: bool = False               # started from an idea brief rather than a roadmap
     learning_goal: str = ""               # what the team is trying to find out right now
     directions: Directions | None = None
     imports: list[ImportRecord] = []      # Jira and GitHub sources, for updating later
+    experiments: list[dict] = []          # tests: suggested, planned, running, done or dropped
+    interview_guide: dict | None = None
+    risks: list[dict] = []                # derived by learning.riskiest() whenever the book is loaded
     pending_evidence: list[dict] = []     # customer evidence the model found, waiting for a person to accept
     jira_posts: list[dict] = []           # assessments posted to Jira tickets: bet_id, key, url, posted_at
     currency: str = "£"                   # for value and cost of delay

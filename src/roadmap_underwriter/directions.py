@@ -90,7 +90,7 @@ SCHEMA = {
     "required": ["ideas"],
 }
 
-_ANY_REF = re.compile(r"\[((?:bet-\d+)|(?:web|doc|hn|note|clar|code|cust):[^\]]+)\]")
+_ANY_REF = re.compile(r"\[((?:bet-\d+)|(?:web|doc|hn|note|clar|code|cust|exp):[^\]]+)\]")
 
 
 def write_directions(book: Book, llm: LLM, now: datetime | None = None) -> Directions:

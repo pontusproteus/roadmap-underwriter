@@ -140,9 +140,10 @@ def get_book(book_id: str) -> Book:
     for bet in book.bets:  # scoring and labelling are deterministic, so older books pick up rule changes
         score_bet(bet)
     attribute_sources(book)
-    from roadmap_underwriter.economics import refresh
+    from roadmap_underwriter import economics, learning
 
-    refresh(book)
+    economics.refresh(book)
+    learning.refresh(book)
     return book
 
 
@@ -152,6 +153,7 @@ def underwrite_documents(
     roadmap: str = Form(""),
     stage: str = Form("validating"),
     goal: str = Form(""),
+    idea: str = Form(""),
     imported: str = Form(""),
     import_source: str = Form(""),
     import_kind: str = Form(""),
@@ -164,6 +166,17 @@ def underwrite_documents(
 
     with tempfile.TemporaryDirectory() as tmp:
         saved = []
+        if idea.strip():
+            from roadmap_underwriter.idea import idea_markdown
+
+            try:
+                answers = json.loads(idea)
+                text = idea_markdown(project.strip() or "Untitled project", answers if isinstance(answers, dict) else {})
+            except ValueError as exc:
+                raise HTTPException(400, str(exc) if "idea" in str(exc).lower() else "The idea couldn't be read.") from None
+            dest = Path(tmp) / "idea-brief.md"
+            dest.write_text(text, encoding="utf-8")
+            saved.append(dest)
         if imported.strip():
             from roadmap_underwriter.connectors.boards import BoardItem, items_to_markdown
 
@@ -202,7 +215,7 @@ def underwrite_documents(
         try:
             book = underwrite(
                 signals, AnthropicLLM(), project=project.strip() or "Untitled project",
-                stage=_stage(stage), goal=goal[:500],
+                stage=_stage(stage), goal=goal[:500], idea=bool(idea.strip()),
             )
         except Exception as exc:  # surface model failures in plain English
             raise HTTPException(502, describe_error(exc)) from exc
@@ -392,6 +405,66 @@ def review_customer_evidence(book_id: str, accept: list[str] = Body([]), reject:
 
     result = _change_book(book_id, change)
     return {**result, **holder}
+
+
+@app.post("/api/books/{book_id}/tests")
+def suggest_tests_job(book_id: str) -> dict:
+    from roadmap_underwriter.learning import suggest_tests
+
+    new_id, _, n = _run_web_job(book_id, suggest_tests, needs_web=False)
+    return {"id": new_id, "suggested": n}
+
+
+@app.post("/api/books/{book_id}/interview-guide")
+def interview_guide_job(book_id: str) -> dict:
+    from roadmap_underwriter.learning import write_interview_guide
+
+    def run(book, llm):
+        try:
+            return write_interview_guide(book, llm)
+        except ValueError as exc:
+            raise RuntimeError(str(exc)) from None
+
+    new_id, _, guide = _run_web_job(book_id, run, needs_web=False)
+    return {"id": new_id, "questions": len(guide.questions)}
+
+
+@app.post("/api/books/{book_id}/experiments")
+def create_experiment(
+    book_id: str, assumption_id: str = Body(...), title: str = Body(...), method: str = Body(""), plan: str = Body(""),
+    success: str = Body(""), effort: str = Body(""), due: str = Body(""),
+) -> dict:
+    from roadmap_underwriter.learning import add_experiment
+
+    return _change_book(book_id, lambda b: add_experiment(b, assumption_id, title, method, plan, success, effort, due) and None)
+
+
+@app.patch("/api/books/{book_id}/experiments/{experiment_id}")
+def patch_experiment(
+    book_id: str, experiment_id: str, status: str | None = Body(None), title: str | None = Body(None),
+    method: str | None = Body(None), plan: str | None = Body(None), success: str | None = Body(None),
+    effort: str | None = Body(None), due: str | None = Body(None),
+) -> dict:
+    from roadmap_underwriter.learning import update_experiment
+
+    return _change_book(book_id, lambda b: update_experiment(
+        b, experiment_id, status=status, title=title, method=method, plan=plan, success=success, effort=effort, due=due) and None)
+
+
+@app.post("/api/books/{book_id}/experiments/{experiment_id}/result")
+def experiment_result(
+    book_id: str, experiment_id: str, result: str = Body(...), outcome: str = Body(...), trust: str = Body("medium"),
+) -> dict:
+    from roadmap_underwriter.learning import record_result
+
+    return _change_book(book_id, lambda b: record_result(b, experiment_id, result, outcome, trust) and None)
+
+
+@app.delete("/api/books/{book_id}/experiments/{experiment_id}")
+def delete_experiment(book_id: str, experiment_id: str) -> dict:
+    from roadmap_underwriter.learning import remove_experiment
+
+    return _change_book(book_id, lambda b: remove_experiment(b, experiment_id))
 
 
 @app.get("/api/books/{book_id}/bets/{bet_id}/jira-comment")

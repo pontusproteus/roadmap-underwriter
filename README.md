@@ -8,7 +8,12 @@ As a product leader I used AI chat for the parts of the job it's genuinely good 
 
 A roadmap is a set of bets. Deciding well means knowing, for each one, what it rests on, how sure you are, what it's worth and what has changed. That needs a record that lasts, is structured, and changes over time, which a chat can't be. This is that record.
 
-**How it's meant to be used: as a pre-review thinking tool.** Before a roadmap review, a planning session or a decision on one big bet, run your roadmap through it, read the sceptical report, and take that into the room. It doesn't replace your roadmap tool or the conversation; it makes you better prepared for both.
+**Two ways to use it**, on the same record:
+
+- **Exploring a new product.** Start from an idea, not a roadmap. Work out what has to be true for it to work, rank those assumptions by how badly a wrong one would hurt, and test the riskiest first with the cheapest test that would tell you. Each result you record becomes evidence and the bet is re-scored. Interview guides help you talk to people without leading them.
+- **Reviewing an existing roadmap.** Before a roadmap review, a planning session or a decision on one big bet, get a sceptical second opinion: what each bet rests on, what the evidence says, and what each is worth against how well supported it is. Take that into the room.
+
+The product's stage decides which the app leads with. Exploring products start from what to learn next; established ones start from the evidence and the portfolio. Neither replaces your roadmap tool or the conversation; it makes you better prepared for both.
 
 ## What it does for you
 
@@ -18,7 +23,9 @@ A roadmap is a set of bets. Deciding well means knowing, for each one, what it r
 
 **3. Keeps the record.** Ratings come from fixed rules you can read, not from the model. When new evidence changes an assumption, the bet is flagged with the reason; otherwise it stays quiet. You can see what each re-assessment changed and why, and the reasoning stays attached to every bet.
 
-**4. Weighs value against confidence.** Each bet gets a rough value, cost and cost of delay, set by you or estimated by the model as a labelled starting point. The Portfolio view puts every bet's value next to how well supported it is, and suggests by fixed rules which to back, which to test first, which to do only if cheap and which to consider stopping.
+**4. Says what to learn next.** It ranks assumptions by fixed rules (how much the bet depends on it, how untested it is, how soon the bet is) and suggests the cheapest test for each of the riskiest: a handful of conversations, a fake door, a manual version. You plan the tests worth running, record what happened, and the result counts as evidence with the trust you give it. It writes interview guides that ask about past behaviour, not hypotheticals.
+
+**5. Weighs value against confidence.** Each bet gets a rough value, cost and cost of delay, set by you or estimated by the model as a labelled starting point. The Portfolio view puts every bet's value next to how well supported it is, and suggests by fixed rules which to back, which to test first, which to do only if cheap and which to consider stopping.
 
 It all lives in one app rather than a chat: a page per bet, the evidence one click from each claim, and a summary you can share. When a bet's assessment should reach the team, **Post to Jira** adds it as a comment on the bet's ticket, after you've seen the exact text.
 
@@ -79,6 +86,7 @@ The model reads and suggests; fixed rules score. That split is deliberate: a rat
 - **Legwork:** write in, upload (Markdown, text, PDF) or import from Jira Cloud or GitHub; bulk customer evidence (transcripts, tickets, call notes) with review before it counts; add sources to an existing roadmap and update them later; web and Hacker News checks; competitor maps; repository docs and activity; Check the code.
 - **Sceptic:** assumptions including unstated ones; quoted, checked evidence; trust levels; direct and indirect evidence; questions that end, with suggested answers; product stage; Directions.
 - **Record:** rule-based ratings; quiet flags; what each re-assessment changed; editing and correcting the model; executive summary; shareable pages and cards; posting a bet's assessment to its Jira ticket.
+- **Learning:** start from an idea; riskiest assumptions ranked by rules; suggested tests; tests with results that count as evidence; interview guides.
 - **Economics:** value, cost and cost of delay per bet; Portfolio view with rule-based suggestions.
 - Plus key management in the app, an [evaluation suite](evals/README.md), and a public demo.
 
@@ -173,6 +181,7 @@ Keys take effect straight away, with no restart. They're saved in the `.env` fil
 ### 5. Assess your own roadmap
 
 1. Select **New roadmap**. Then either:
+   - **Start from an idea:** no roadmap yet? Describe the idea, who has the problem, how they cope today, and optionally what you believe and what you're unsure about. The model proposes the first two to four bets worth testing and what each depends on, and the stage is set to Exploring. Then go to [What to learn next](#what-to-learn-next).
    - **Write it here:** describe the product and add each roadmap item with Now, Next or Later and what you know about it: customer evidence, estimates, risks, competitors. The more you write, the more evidence there is to cite.
    - **Upload documents:** Markdown (`.md`), plain text (`.txt`) or PDF. A roadmap plus the PRDs or briefs behind its main items works best. Headings help, because each section becomes a citable source.
    - **Import from Jira or GitHub:** a Jira project key or JQL search, a GitHub project board, or a repository's open issues. Select **Load items** and check where each item goes: the app guesses Now, Next or Later from its status, column, milestone or a `now`/`next`/`later` label, and you can change any of them or leave items out. Each item's description and recent comments become a citable source. Nothing is changed in Jira or GitHub. See [Jira and GitHub](#jira-and-github) for setting up access.
@@ -192,18 +201,31 @@ Every roadmap opens on **Next steps**, at the top of the sidebar. It lists the w
 1. Assess the roadmap
 2. Answer the model's questions
 3. Re-assess, when you've changed answers, sources or the stage
-4. Find evidence online
-5. Map competitors
-6. Check the code (optional, once a repository is added)
-7. Put value and cost on bets
-8. Write the executive summary
-9. Suggest directions (optional)
+4. Plan tests for the riskiest assumptions (optional unless the product is exploring), record their results, and write an interview guide (optional)
+5. Add customer evidence (optional)
+6. Find evidence online
+7. Map competitors
+8. Check the code (optional, once a repository is added)
+9. Put value and cost on bets
+10. Write the executive summary
+11. Suggest directions (optional)
 
 **Bring everything up to date** runs the steps that are due, in that order, and re-checks after each one, because one step can make a later one out of date (a re-assessment adds assumptions the last search hasn't seen). It stops at the first failure and keeps what was done. Answering questions is up to you, so it's never run for you. Searches and competitor maps count as out of date after 30 days. Below the steps, **What changed recently** lists the bets flagged in the last search and links to what the last re-assessment changed.
 
 ![Next steps: the order to work in, with what's done and what's out of date](docs/img/steps.png)
 
-The sidebar follows the same shape: **Overview** (Next steps, summary, portfolio, directions), then the bets by horizon, then **Evidence** (questions and answers, sources, competitors).
+The sidebar follows the same shape: **Overview** (Next steps, what to learn next, summary, portfolio, directions), then the bets by horizon, then **Evidence** (questions and answers, sources, competitors).
+
+### What to learn next
+
+**What to learn next**, in the sidebar's Overview, is where exploring work happens, though it works at any stage.
+
+- **Riskiest assumptions** are ranked by a rule you can read: how much the bet depends on the assumption (the model says high, medium or low when it assesses), times how untested it is (untested or contradicted counts fully; otherwise one minus its confidence), a little more for Now than Later. Holding assumptions aren't listed.
+- **Suggest tests for the riskiest** asks the model for the cheapest test that would tell you something about each risky assumption without one, with what result would count either way. Suggestions wait for you: **Plan it** or **Not now**. You can also **Plan a test** of your own.
+- **Record the result** when a test is done: what happened in your words, whether it supported the assumption, went against it or was inconclusive, and how much it should count. The result becomes evidence on the assumption, quoted and checked like any other, and the bet is re-scored straight away. Removing a test removes its evidence.
+- **Write an interview guide** turns the untested assumptions into 8 to 12 questions about what people have actually done, with what to listen for and what not to ask. After the interviews, upload the transcripts as [customer evidence](#customer-evidence).
+
+Tests and their results are kept through re-assessments.
 
 ### 6. Find evidence online
 

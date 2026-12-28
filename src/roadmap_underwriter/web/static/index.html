@@ -224,6 +224,19 @@
   .review-item { display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.4rem; margin: 0.4rem 0; cursor: pointer; }
   .review-item blockquote { margin: 0; font-style: italic; }
   .review-item .meta { display: block; font-size: 0.86rem; color: var(--ink-soft); margin-top: 0.15rem; }
+  .risk-list { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; max-width: 72ch; }
+  .risk-list li { display: grid; grid-template-columns: 1fr auto; gap: 0.75rem; padding: 0.65rem 0; border-top: 1px solid var(--rule); align-items: start; }
+  .risk-list li:first-child { border-top: 0; }
+  .imp { font-size: 0.8rem; padding: 0.05rem 0.4rem; border: 1px solid var(--rule); border-radius: 3px; margin-left: 0.4rem; white-space: nowrap; }
+  .imp.high { border-color: var(--bad, #9b2c2c); color: var(--bad, #9b2c2c); }
+  .test-card { max-width: 72ch; padding: 0.8rem 1rem; border: 1px solid var(--rule); background: #fff; margin: 0.6rem 0; }
+  .test-card h4 { margin: 0 0 0.2rem; font: 600 1rem/1.4 var(--sans); }
+  .test-card p { margin: 0.3rem 0; }
+  .test-card .label { font-weight: 600; }
+  .test-card .actions { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+  .outcome { font-weight: 600; } .outcome.supports { color: var(--good, #2f6b3a); } .outcome.contradicts { color: var(--bad, #9b2c2c); } .outcome.inconclusive { color: var(--ink-soft); }
+  .guide { max-width: 72ch; background: #fff; border: 1px solid var(--rule); padding: 1rem; margin: 0.5rem 0 1.5rem; }
+  .guide ol { padding-left: 1.3rem; } .guide li { margin: 0.5rem 0; } .guide .listen { display: block; font-size: 0.88rem; color: var(--ink-soft); }
   .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
@@ -501,10 +514,19 @@
         <input type="text" id="goal" maxlength="500" placeholder="e.g. Would PMs use this instead of a chat with an AI?">
       </label>
       <div class="modes" role="radiogroup" aria-label="How to add your roadmap">
+        <label><input type="radio" name="mode" value="idea"> Start from an idea</label>
         <label><input type="radio" name="mode" value="write" checked> Write it here</label>
         <label><input type="radio" name="mode" value="upload"> Upload documents</label>
         <label><input type="radio" name="mode" value="import"> Import from Jira or GitHub</label>
         <label><input type="radio" name="mode" value="sample"> Try a sample</label>
+      </div>
+      <div id="mode-idea" hidden>
+        <p class="note">No roadmap yet? Describe the idea. The model proposes the first bets worth testing and what each depends on. The stage is set to Exploring.</p>
+        <label>The idea <span class="hint">What would it do, and for whom?</span><textarea id="idea-idea" rows="3" maxlength="4000"></textarea></label>
+        <label>Who has the problem <span class="hint">As specific as you can: a role, a situation, a kind of business.</span><textarea id="idea-who" rows="2" maxlength="4000"></textarea></label>
+        <label>How they cope today <span class="hint">Spreadsheets, a rival product, putting up with it.</span><textarea id="idea-today" rows="2" maxlength="4000"></textarea></label>
+        <label>What you believe <span class="hint">Optional. Why you think it could work.</span><textarea id="idea-believe" rows="2" maxlength="4000"></textarea></label>
+        <label>What you're unsure about <span class="hint">Optional.</span><textarea id="idea-unsure" rows="2" maxlength="4000"></textarea></label>
       </div>
       <div id="mode-sample" hidden>
         <p class="note">Fictional roadmaps, written to read like real ones. Each has a weak spot or two.</p>
@@ -635,6 +657,7 @@ $("#delete-book").addEventListener("click", async () => {
 });
 
 const VIEWS = {
+  learn: () => openLearn(),
   steps: () => openSteps(), summary: () => openSummary(), portfolio: () => openPortfolio(), directions: () => openDirections(),
   context: () => openContext(), sources: () => openSources(), competitors: () => openCompetitors(),
 };
@@ -680,6 +703,7 @@ function renderLedger() {
   nav.innerHTML = `
     <h2>Overview</h2>
     ${STATIC || EXPORTED ? "" : row("steps", "✓", "Next steps", todo ? `${todo} to do` : "", "")}
+    ${row("learn", "◎", "What to learn next", "", (book.experiments || []).filter((e) => e.status === "planned" || e.status === "running").length)}
     ${row("summary", "§", "Executive summary", book.summary && isStale() ? "Out of date" : "", "")}
     ${row("portfolio", "£", "Portfolio", "", "")}
     ${row("directions", "↗", "Directions", book.directions && directionsStale() ? "Out of date" : "", book.directions ? book.directions.ideas.length : "")}`
@@ -698,7 +722,8 @@ function renderLedger() {
     ${row("sources", "⇣", "Sources", "", (book.imports || []).length)}
     ${row("competitors", "vs", "Competitors", "", book.competitors_mapped ? book.competitors.length : "")}`;
   nav.querySelectorAll(".bet-row[data-bet]").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.bet)));
-  nav.querySelector("[data-view=steps]")?.addEventListener("click", openSteps);
+  nav.querySelector("[data-view=steps]")?.addEventListener("click", () => openSteps());
+  nav.querySelector("[data-view=learn]")?.addEventListener("click", () => openLearn());
   nav.querySelector("[data-view=competitors]").addEventListener("click", openCompetitors);
   nav.querySelector("[data-view=summary]").addEventListener("click", openSummary);
   nav.querySelector("[data-view=context]").addEventListener("click", () => openContext());
@@ -1346,6 +1371,150 @@ async function applySource() {
   }
 }
 
+// --- What to learn next: riskiest assumptions, tests and interview guides -------------------
+// The ranking comes from book.risks, derived on the server by fixed rules (learning.riskiest).
+
+const OUTCOME_WORD = { supports: "Supported it", contradicts: "Went against it", inconclusive: "Inconclusive" };
+const expFor = (aid) => (book.experiments || []).filter((e) => e.assumption_id === aid && e.status !== "dropped");
+function testTag(aid) {
+  const e = expFor(aid).slice(-1)[0];
+  if (!e) return "";
+  return e.status === "done" ? `<span class="tag">Tested: ${esc(OUTCOME_WORD[e.outcome] || "done").toLowerCase()}</span>`
+    : e.status === "suggested" ? "" : `<span class="tag">Test ${e.status === "running" ? "running" : "planned"}</span>`;
+}
+
+function testCard(e) {
+  const a = (book.risks || []).find((r) => r.assumption_id === e.assumption_id);
+  const overdue = e.due && e.status !== "done" && new Date(e.due) < new Date(new Date().toDateString());
+  return `<article class="test-card" id="exp-${esc(e.id)}">
+    <h4>${esc(e.title)}${e.effort ? ` <span class="imp">${esc(e.effort)}</span>` : ""}</h4>
+    <p class="note">Tests: ${a ? `<button class="link" data-goto-a="${esc(a.bet_id)}|${esc(a.assumption_id)}">${esc(a.statement)}</button>` : esc(e.assumption_id)}</p>
+    ${e.method ? `<p><span class="label">How:</span> ${esc(e.method)}. ${esc(e.plan)}</p>` : e.plan ? `<p>${esc(e.plan)}</p>` : ""}
+    ${e.success ? `<p><span class="label">What would count:</span> ${esc(e.success)}</p>` : ""}
+    ${e.due ? `<p class="${overdue ? "error" : "note"}">Due ${day(e.due)}${overdue ? ": overdue" : ""}</p>` : ""}
+    ${e.status === "done" ? `<p><span class="outcome ${esc(e.outcome)}">${esc(OUTCOME_WORD[e.outcome] || "")}.</span> ${esc(e.result)} <span class="tag">${esc(e.trust)} trust</span></p>` : ""}
+    <div class="actions">
+      ${e.status === "suggested" ? `<button class="btn" data-exp-status="planned" data-exp="${esc(e.id)}">Plan it</button><button class="btn quiet" data-exp-status="dropped" data-exp="${esc(e.id)}">Not now</button>` : ""}
+      ${e.status === "planned" ? `<button class="btn quiet" data-exp-status="running" data-exp="${esc(e.id)}">Mark as running</button>` : ""}
+      ${e.status === "planned" || e.status === "running" ? `<button class="btn" data-exp-record="${esc(e.id)}">Record the result</button>` : ""}
+      ${e.status === "done" ? `<button class="link" data-exp-record="${esc(e.id)}">Change the result</button>` : ""}
+      <button class="link" data-exp-remove="${esc(e.id)}">Remove</button>
+    </div>
+    <form class="value-form" data-exp-form="${esc(e.id)}" hidden style="grid-template-columns: 1fr 1fr">
+      <label class="wide">What happened <span class="hint">In your words, with numbers where you have them. This becomes the evidence.</span><textarea name="result" rows="3" maxlength="4000" required>${esc(e.result || "")}</textarea></label>
+      <label>Result<select name="outcome">${Object.entries(OUTCOME_WORD).map(([k, l]) => `<option value="${k}" ${k === e.outcome ? "selected" : ""}>${l === "Inconclusive" ? l : `${l.replace("it", "the assumption")}`}</option>`).join("")}</select></label>
+      <label>How much should it count?<select name="trust">${["medium", "high", "low"].map((t) => `<option value="${t}" ${t === e.trust ? "selected" : ""}>${t[0].toUpperCase() + t.slice(1)}</option>`).join("")}</select></label>
+      <p class="error wide" role="alert"></p>
+      <p class="wide"><button class="btn" type="submit">Save result</button></p>
+    </form>
+  </article>`;
+}
+
+function openLearn(planFor) {
+  current = null;
+  document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.view === "learn"));
+  const risks = (book.risks || []).filter((r) => r.status !== "holding");
+  const exps = book.experiments || [];
+  const by = (st) => exps.filter((e) => e.status === st);
+  const g = book.interview_guide;
+  $("#file").innerHTML = `
+    <div class="file-head" style="grid-template-columns: 1fr"><div>
+      <h2>What to learn next</h2>
+      <p>The assumptions that would sink a bet if they're wrong, and the cheapest ways to find out. Plan a test, run it, record what happened: the result becomes evidence and the bet is re-scored.${book.stage === "exploring" ? "" : " Most useful while a product is exploring, but it works at any stage."}</p>
+      ${stageLine()}
+    </div></div>
+    <p><button class="btn" id="suggest-tests" data-job>Suggest tests for the riskiest</button>
+      <button class="btn quiet" id="write-guide" data-job>${g ? "Rewrite the interview guide" : "Write an interview guide"}</button></p>
+
+    <h3>Riskiest assumptions</h3>
+    <p class="note">Ranked by fixed rules: how much the bet depends on it, times how untested it is, a little more for Now than Later.</p>
+    ${risks.length ? `<ol class="risk-list">${risks.slice(0, 10).map((r) => `<li>
+      <span><button class="link" data-goto-a="${esc(r.bet_id)}|${esc(r.assumption_id)}">${esc(r.statement)}</button><span class="imp ${r.importance}">${r.importance === "high" ? "Bet fails without it" : r.importance === "medium" ? "Matters" : "Minor"}</span>
+        <span class="step-what">${esc(r.reason)} ${esc(r.bet)}.</span></span>
+      <span>${r.experiment ? `<button class="link" data-goto-exp="${esc(r.experiment)}">See its test</button>` : `<button class="btn quiet" data-plan="${esc(r.assumption_id)}">Plan a test</button>`}</span>
+    </li>`).join("")}</ol>` : `<p class="note">Every assumption is holding. Nothing urgent to learn.</p>`}
+    <form class="value-form" id="plan-form" hidden style="grid-template-columns: 1fr 1fr">
+      <input type="hidden" name="assumption_id">
+      <p class="wide step-title" id="plan-for"></p>
+      <label class="wide">Test <span class="hint">A short name, e.g. "Five calls with bookkeepers"</span><input name="title" maxlength="200" required></label>
+      <label>How <span class="hint">Conversations, landing page, manual version…</span><input name="method" maxlength="200"></label>
+      <label>By when <span class="hint">Optional</span><input type="date" name="due"></label>
+      <label class="wide">Plan<textarea name="plan" rows="2" maxlength="2000"></textarea></label>
+      <label class="wide">What result would count <span class="hint">Decide before you look: what would support it, and what would go against it?</span><textarea name="success" rows="2" maxlength="1000"></textarea></label>
+      <p class="error wide" role="alert"></p>
+      <p class="wide"><button class="btn" type="submit">Plan the test</button> <button class="btn quiet" type="button" id="plan-cancel">Cancel</button></p>
+    </form>
+
+    ${by("suggested").length ? `<h3>Suggested tests</h3><p class="note">From the model. Plan the ones worth doing.</p>${by("suggested").map(testCard).join("")}` : ""}
+    ${by("running").length || by("planned").length ? `<h3>Your tests</h3>${[...by("running"), ...by("planned")].map(testCard).join("")}` : ""}
+    ${by("done").length ? `<h3>Finished</h3>${by("done").map(testCard).join("")}` : ""}
+
+    ${g ? `<h3>Interview guide</h3><section class="guide">
+      <p><span class="label">Who to talk to:</span> ${esc(g.who)}</p>
+      <p><span class="label">Opening:</span> ${esc(g.opening)}</p>
+      <ol>${g.questions.map((q) => `<li>${esc(q.question)}${q.listen_for ? `<span class="listen">Listen for: ${esc(q.listen_for)}</span>` : ""}</li>`).join("")}</ol>
+      ${g.avoid.length ? `<p class="label">Don't ask</p><ul>${g.avoid.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      <p><button class="btn quiet" id="copy-guide">Copy the guide</button> <span class="note">Written ${day(g.written_at)}. After the interviews, upload the transcripts under Sources, in Customer evidence.</span></p>
+    </section>` : ""}`;
+  wire($("#file"));
+  wireLearn();
+  if (planFor) showPlan(planFor);
+}
+
+function showPlan(aid) {
+  const form = $("#plan-form"), r = (book.risks || []).find((x) => x.assumption_id === aid);
+  form.hidden = false;
+  form.assumption_id.value = aid;
+  $("#plan-for").textContent = `Test for: ${r ? r.statement : aid}`;
+  form.title.focus();
+  form.scrollIntoView({ block: "center" });
+}
+
+function wireLearn() {
+  const f = $("#file"), id = () => $("#books").value;
+  const reopen = () => openLearn();
+  const job = (btn, path, busy, done) => runJob(btn, busy, async () => {
+    if (STATIC) return notice(btn.textContent, `This online demo is read-only. <a href="${REPO}">Run it on your computer</a> to use it on your own idea.`);
+    try {
+      const res = await api(`/api/books/${encodeURIComponent(id())}/${path}`, { method: "POST" });
+      await loadBooks(res.id, "learn");
+      done?.(res);
+    } catch (err) {
+      notice("That didn't finish", esc(err.message));
+    }
+  });
+  $("#suggest-tests").addEventListener("click", (e) => job(e.target, "tests", "Suggesting…", (r) => { if (!r.suggested) notice("No new tests", "Every risky assumption already has a test."); }));
+  $("#write-guide").addEventListener("click", (e) => job(e.target, "interview-guide", "Writing…"));
+  f.querySelectorAll("[data-goto-a]").forEach((b) => b.addEventListener("click", () => { const [bet, aid] = b.dataset.gotoA.split("|"); openBet(bet, aid); }));
+  f.querySelectorAll("[data-goto-exp]").forEach((b) => b.addEventListener("click", () => document.getElementById(`exp-${b.dataset.gotoExp}`)?.scrollIntoView({ block: "center" })));
+  f.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => showPlan(b.dataset.plan)));
+  $("#plan-cancel").addEventListener("click", () => { $("#plan-form").hidden = true; });
+  $("#plan-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    editBook("/experiments", "POST", Object.fromEntries(new FormData(e.target)), reopen).catch((err) => formError(e.target, err));
+  });
+  f.querySelectorAll("[data-exp-status]").forEach((b) => b.addEventListener("click", () =>
+    editBook(`/experiments/${encodeURIComponent(b.dataset.exp)}`, "PATCH", { status: b.dataset.expStatus }, reopen).catch((err) => notice("That wasn't saved", esc(err.message)))));
+  f.querySelectorAll("[data-exp-record]").forEach((b) => b.addEventListener("click", () => {
+    const form = f.querySelector(`[data-exp-form="${CSS.escape(b.dataset.expRecord)}"]`);
+    form.hidden = false; form.result.focus();
+  }));
+  f.querySelectorAll("[data-exp-form]").forEach((form) => form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    editBook(`/experiments/${encodeURIComponent(form.dataset.expForm)}/result`, "POST", Object.fromEntries(new FormData(form)), reopen).catch((err) => formError(form, err));
+  }));
+  f.querySelectorAll("[data-exp-remove]").forEach((b) => b.addEventListener("click", () => {
+    if (!confirm("Remove this test? If it has a result, that evidence goes too and the bet is re-scored.")) return;
+    editBook(`/experiments/${encodeURIComponent(b.dataset.expRemove)}`, "DELETE", undefined, reopen).catch((err) => notice("That wasn't saved", esc(err.message)));
+  }));
+  $("#copy-guide")?.addEventListener("click", async () => {
+    const g = book.interview_guide;
+    const text = [`Who to talk to: ${g.who}`, `Opening: ${g.opening}`, "", ...g.questions.map((q, i) => `${i + 1}. ${q.question}${q.listen_for ? `\n   Listen for: ${q.listen_for}` : ""}`),
+      ...(g.avoid.length ? ["", "Don't ask:", ...g.avoid.map((x) => `- ${x}`)] : [])].join("\n");
+    try { await navigator.clipboard.writeText(text); $("#copy-guide").textContent = "Copied"; } catch { notice("Copy the guide", `<pre style="white-space:pre-wrap">${esc(text)}</pre>`); }
+  });
+}
+
 // --- Post to Jira ---------------------------------------------------------------------------
 
 let jiraPostBet = null;
@@ -1392,6 +1561,8 @@ $("#jira-post-form").addEventListener("submit", async (e) => {
 // --- Next steps: the order of work, what's done, and what's out of date ---------------------
 
 let svc = { live: true, web: true };     // refreshed from /api/status when Next steps opens
+const untestedRisky = () => (book.risks || []).filter((r) => r.risk >= 0.5 && !r.experiment && r.status !== "holding"
+  && !(book.experiments || []).some((e) => e.assumption_id === r.assumption_id && e.status === "suggested")).length;
 const STALE_DAYS = 30;
 const after = (a, b) => a && b && new Date(a) > new Date(b);
 const old = (t) => t && (Date.now() - new Date(t)) / 864e5 > STALE_DAYS;
@@ -1413,6 +1584,20 @@ function steps() {
       state: book.needs_reassessment ? "stale" : "done",
       status: book.needs_reassessment ? "You've changed answers, sources or the stage since the last assessment" : "Nothing new to apply",
       action: "Re-assess", run: "reassess" },
+    { key: "tests", title: "Plan tests for the riskiest assumptions", optional: book.stage !== "exploring",
+      what: "The cheapest way to find out about each assumption that would sink a bet. You decide which to run.",
+      state: !untestedRisky() ? "done" : "todo",
+      status: untestedRisky() ? `${untestedRisky()} risky ${untestedRisky() === 1 ? "assumption has" : "assumptions have"} no test` : "Each risky assumption has a test",
+      action: "Suggest tests", run: "tests" },
+    { key: "results", title: "Record test results", optional: true,
+      what: "What happened in each test becomes evidence for or against its assumption, and the bet is re-scored.",
+      state: (book.experiments || []).some((e) => e.status === "running" || e.status === "planned") ? "todo" : (book.experiments || []).some((e) => e.status === "done") ? "done" : "off",
+      status: (() => { const open = (book.experiments || []).filter((e) => e.status === "running" || e.status === "planned").length; return open ? `${open} ${open === 1 ? "test" : "tests"} under way` : (book.experiments || []).some((e) => e.status === "done") ? "All results in" : "No tests planned yet"; })(),
+      action: "Open", open: () => openLearn() },
+    { key: "guide", title: "Write an interview guide", optional: true,
+      what: "Non-leading questions for talking to real people about your untested assumptions. Upload the transcripts afterwards as customer evidence.",
+      state: book.interview_guide ? "done" : "todo", status: book.interview_guide ? `Written ${ago(book.interview_guide.written_at)}` : "Not written yet",
+      action: book.interview_guide ? "Rewrite" : "Write it", run: "interview-guide" },
     { key: "customer", title: (book.pending_evidence || []).length ? `Review ${(book.pending_evidence || []).length} pieces of customer evidence` : "Add customer evidence", optional: true,
       what: "Optional, but the strongest evidence there is. Upload interview transcripts, support tickets or call notes; the model suggests quotes and you accept the fair ones.",
       state: (book.pending_evidence || []).length ? "todo" : book.signals.some((x) => x.source === "customer") ? "done" : "off",
@@ -1445,7 +1630,7 @@ function steps() {
   ];
 }
 
-const STEP_VIEW = { check: null, competitors: "competitors", code: "sources", economics: "portfolio", summary: "summary", directions: "directions", reassess: "context" };
+const STEP_VIEW = { tests: "learn", "interview-guide": "learn", check: null, competitors: "competitors", code: "sources", economics: "portfolio", summary: "summary", directions: "directions", reassess: "context" };
 const STEP_MARK = { done: "✓", todo: "○", stale: "!", off: "–", running: "…" };
 
 // Draws straight away from the last known service status, then checks it in the background and
@@ -2154,7 +2339,7 @@ function renderAssumption(a) {
       <button class="a-head" aria-expanded="false" data-aid="${esc(a.id)}">
         <span class="mark ${cls}" aria-label="${{ untested: "Untested", holding: "Holding", weak: "Weakly supported", failing: "Not holding: the evidence goes against it" }[state]}" title="${{ untested: "Untested: no evidence for or against", holding: "Holding", weak: "Weakly supported: some real support, not enough to hold", failing: "Not holding: the evidence goes against it" }[state]}">${{ untested: "?", holding: "✓", weak: "~", failing: "✗" }[state]}</span>
         <span class="type">${TYPE[a.type]}</span>
-        <span class="statement">${esc(a.statement)}${a.unstated ? `<span class="tag" title="The documents rely on this but never say it">Unstated</span>` : ""}${a.edited ? `<span class="tag">Edited by you</span>` : ""}${changeFor(a.id) ? `<span class="moved" title="In the last re-assessment">Last re-assessment: ${esc(movedText(changeFor(a.id)))}</span>` : ""}</span>
+        <span class="statement">${esc(a.statement)}${a.unstated ? `<span class="tag" title="The documents rely on this but never say it">Unstated</span>` : ""}${a.edited ? `<span class="tag">Edited by you</span>` : ""}${changeFor(a.id) ? `<span class="moved" title="In the last re-assessment">Last re-assessment: ${esc(movedText(changeFor(a.id)))}</span>` : ""}${testTag(a.id)}</span>
         <span class="meter ${cls}">${state === "untested"
           ? `<span class="track"></span>Untested`
           : `<span class="track"><span class="fill" style="width:${pct(a.confidence)}"></span></span>${pct(a.confidence)}`}</span>
@@ -2353,7 +2538,7 @@ $("#new").addEventListener("click", async () => {
   $("#live-note").innerHTML = STATIC
     ? `This online demo is read-only. To assess your own roadmap, <a href="${REPO}">run it on your computer</a>. Your documents stay with you.`
     : live
-      ? "Write your roadmap in, or upload the documents behind it. The model finds each bet and what it depends on, then checks the evidence. Usually under a minute."
+      ? "Start from an idea, write your roadmap in, or upload the documents behind it. The model finds each bet and what it depends on, then checks the evidence. Usually under a minute."
       : "Assessing a roadmap needs an Anthropic key. Add it in Settings. The demo works without one.";
   $("#upload-go").disabled = !live;
   $("#upload-error").textContent = "";
@@ -2402,6 +2587,8 @@ document.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListene
   $("#mode-upload").hidden = mode !== "upload";
   $("#mode-sample").hidden = mode !== "sample";
   $("#mode-import").hidden = mode !== "import";
+  $("#mode-idea").hidden = mode !== "idea";
+  if (mode === "idea") $("#stage").value = "exploring";
   $("#upload-go").textContent = mode === "sample" ? "Assess sample" : "Assess roadmap";
   if (mode === "sample") showSamples().catch((err) => ($("#upload-error").textContent = err.message));
 }));
@@ -2489,7 +2676,11 @@ $("#upload-form").addEventListener("submit", async (e) => {
   body.append("stage", $("#stage").value);
   body.append("goal", $("#goal").value.trim());
   const mode = $('input[name="mode"]:checked').value;
-  if (mode === "import") {
+  if (mode === "idea") {
+    const answers = Object.fromEntries(["idea", "who", "today", "believe", "unsure"].map((k) => [k, $(`#idea-${k}`).value.trim()]));
+    if (!answers.idea) { $("#upload-error").textContent = "Describe the idea."; return; }
+    body.append("idea", JSON.stringify(answers));
+  } else if (mode === "import") {
     if (!imported) { $("#upload-error").textContent = "Load the items first."; return; }
     const chosen = imported.items.filter((i) => i.horizon !== "skip");
     if (!chosen.length) { $("#upload-error").textContent = "Choose at least one item to include."; return; }

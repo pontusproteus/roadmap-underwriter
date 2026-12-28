@@ -4,6 +4,13 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 030 — Two uses on one record: exploring a new product, and reviewing a roadmap
+
+**Date:** 2026-12-28
+**Decision:** The tool serves two uses rather than one. Exploring: start from an idea, rank assumptions by fixed rules (importance × how untested × horizon), suggest the cheapest test for each of the riskiest, record test results as evidence, and write interview guides. Reviewing: the sceptical second opinion before a review or decision. Both use the same record; the stage decides which the app leads with. The model now says how much each bet depends on each assumption; the ranking itself is a rule.
+**Why:** I was using it for the exploratory stage of a new product, where the job isn't defending a roadmap but finding out what has to be true and testing the riskiest parts first. Calling it only a pre-review tool undersold that, and the app lacked the pieces exploring needs: somewhere to start without a roadmap, a ranked list of what to learn, and a way for test results to count. Recording results as evidence, rather than as a separate log, keeps one rule-based score for both uses.
+**Trade-off:** Importance is the model's judgement, so the ranking is only as good as that call. It's shown on every row so a bad call is easy to spot.
+
 ## 029 — Customer evidence in bulk, reviewed before it counts; conclusions posted to Jira
 
 **Date:** 2026-12-28

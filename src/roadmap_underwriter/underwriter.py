@@ -66,6 +66,10 @@ that is not evidence. If nothing in the documents bears on it, give an empty lis
 
 {context_rule}
 
+For each assumption, also say how much the bet depends on it: "importance" is high \
+if the bet fails without it, medium if it would be badly hurt, low if it matters only \
+a little.
+
 Keep the answer tight, so a long roadmap still fits: at most 6 assumptions per bet, \
 the 3 strongest pieces of evidence for each assumption, and a case of two or three \
 sentences.
@@ -143,9 +147,10 @@ SCHEMA = {
                                 "type": {"type": "string", "enum": [t.value for t in AssumptionType]},
                                 "confidence": {"type": "number", "minimum": 0, "maximum": 1},
                                 "unstated": {"type": "boolean"},
+                                "importance": {"type": "string", "enum": ["high", "medium", "low"]},
                                 "evidence": {"type": "array", "items": _LINK},
                             },
-                            "required": ["statement", "type", "confidence", "unstated", "evidence"],
+                            "required": ["statement", "type", "confidence", "unstated", "importance", "evidence"],
                         },
                     },
                 },
@@ -270,18 +275,26 @@ def _clean_statement(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+IDEA_RULE = """There is no roadmap yet: the sources are an idea brief for a new product. \
+Propose the first 2 to 4 bets: the smallest things worth building or testing to find out \
+whether the idea works, starting with whether the problem is real for the people named. Put \
+the first under now. Mark them inferred: false, since the team asked for them. Their \
+assumptions should include the problem being real and painful, the people named being the \
+ones who have it, and today's alternatives falling short."""
+
 FIRST_QUESTIONS = 5   # on the first assessment
 LATER_QUESTIONS = 2   # on each re-assessment, so answering doesn't just produce more questions
 
 
 def format_prompt(
     signals: list[Signal], stage: Stage = Stage.VALIDATING, goal: str = "", max_questions: int = FIRST_QUESTIONS,
+    idea: bool = False,
 ) -> str:
     from roadmap_underwriter.stage import review_rule
 
     return PROMPT.format(
         sources=sources_block(signals), strength_rule=STRENGTH_RULE, context_rule=CONTEXT_RULE,
-        stage_rule=review_rule(stage, goal), max_questions=max_questions,
+        stage_rule=review_rule(stage, goal) + ("\n\n" + IDEA_RULE if idea else ""), max_questions=max_questions,
     )
 
 
@@ -313,6 +326,7 @@ def build_assumption(ra: dict, assumption_id: str, by_id: dict[str, Signal]) -> 
         type=AssumptionType(ra["type"].lower()),
         confidence=confidence,
         base_confidence=confidence,
+        importance=ra.get("importance") if ra.get("importance") in ("high", "medium", "low") else None,
         links=build_links(ra.get("evidence", []), by_id),
     )
 
@@ -343,10 +357,10 @@ def sources_block(signals: list[Signal]) -> str:
 
 def underwrite(
     signals: list[Signal], llm: LLM, project: str = "Untitled project",
-    stage: Stage = Stage.VALIDATING, goal: str = "",
+    stage: Stage = Stage.VALIDATING, goal: str = "", idea: bool = False,
 ) -> Book:
     by_id = {s.id: s for s in signals}
-    result = llm.complete_json(SYSTEM, format_prompt(signals, stage, goal), SCHEMA)
+    result = llm.complete_json(SYSTEM, format_prompt(signals, stage, goal, idea=idea), SCHEMA)
 
     bets: list[Bet] = []
     for i, raw in enumerate(result.get("bets", []), start=1):
@@ -372,6 +386,7 @@ def underwrite(
         assessed_at=datetime.now(timezone.utc),
         stage=stage,
         learning_goal=goal.strip(),
+        from_idea=idea,
     )
 
 
