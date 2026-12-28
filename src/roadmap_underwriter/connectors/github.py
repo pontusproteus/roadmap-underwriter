@@ -266,3 +266,55 @@ class _RepoMixin:
 
 
 GitHubConnector.repo_code = _RepoMixin.repo_code
+
+
+# --- Reading selected source files, for Check the code --------------------------------------
+
+CODE_FILE_MAX = 12_000    # characters read per file
+_NOT_CODE = re.compile(
+    r"(^|/)(node_modules|vendor|dist|build|\.git|__pycache__|\.venv|venv)/|"
+    r"\.(png|jpe?g|gif|svg|ico|pdf|zip|gz|lock|min\.js|map|woff2?|ttf|mp4|mov|bin|exe|dll|so)$|"
+    r"(^|/)(package-lock\.json|yarn\.lock|poetry\.lock|pnpm-lock\.yaml|Cargo\.lock)$|"
+    # never offer anything that might hold a secret, even an example of one
+    r"(^|/)\.env(\.[\w-]+)?$|(^|/)(id_rsa|id_ed25519)[^/]*$|\.(pem|key|p12|pfx|keystore)$|(^|/)[^/]*(secret|credential|password)[^/]*$",
+    re.I)
+
+
+class RepoCode:
+    """Lists a repository's files and reads the few that Check the code asks for."""
+
+    def __init__(self, ref: str, connector: GitHubConnector | None = None) -> None:
+        self.repo = parse_repo(ref)
+        self.gh = connector or GitHubConnector()
+        self._tree: list[dict] | None = None
+        self.branch = "main"
+
+    def tree(self) -> list[dict]:
+        if self._tree is None:
+            info = self.gh._send("GET", f"{API}/repos/{self.repo}").json()
+            self.branch = info.get("default_branch", "main")
+            data = self.gh._send("GET", f"{API}/repos/{self.repo}/git/trees/{self.branch}", params={"recursive": "1"}).json()
+            self._tree = [b for b in data.get("tree", []) if b.get("type") == "blob" and not _NOT_CODE.search(b["path"])]
+        return self._tree
+
+    def search(self, term: str, limit: int = 3) -> list[str]:
+        """GitHub's code search needs a token; without one, match the term against file paths."""
+        paths = {b["path"] for b in self.tree()}
+        if token():
+            try:
+                r = self.gh._send("GET", f"{API}/search/code", params={"q": f"{term} repo:{self.repo}", "per_page": limit})
+                return [i["path"] for i in r.json().get("items", []) if i.get("path") in paths][:limit]
+            except BoardError:
+                pass  # code search is rate-limited separately; fall back to paths
+        words = [w for w in re.split(r"\W+", term.lower()) if len(w) > 2]
+        scored = sorted(((sum(w in p.lower() for w in words), p) for p in paths), reverse=True)
+        return [p for n, p in scored if n][:limit]
+
+    def read(self, path: str) -> str:
+        r = self.gh._send("GET", f"{API}/repos/{self.repo}/contents/{path}", params={"ref": self.branch},
+                          headers={"Accept": "application/vnd.github.raw+json"})
+        text = r.text
+        return text if len(text) <= CODE_FILE_MAX else text[:CODE_FILE_MAX].rsplit("\n", 1)[0] + "\n[Cut here: the file is longer.]"
+
+    def url(self, path: str) -> str:
+        return f"https://github.com/{self.repo}/blob/{self.branch}/{path}"

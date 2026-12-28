@@ -173,6 +173,13 @@
   .add-source select, .add-source input[type=text] { font: inherit; padding: 0.35rem 0.5rem; }
   .source-result { max-width: 72ch; padding: 0.8rem 1rem; border-left: 3px solid var(--ink); background: #fff; margin: 0.5rem 0 1.25rem; }
   .source-result ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+  #source-text.code { font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
+  .code-check { max-width: 72ch; margin: 0 0 1.5rem; }
+  .code-check label.switch { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.4rem 0; }
+  .code-reads { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+  .code-reads li { padding: 0.5rem 0; border-top: 1px solid var(--rule); }
+  .code-reads code { font-size: 0.85rem; }
+  .code-reads .meta { display: block; color: var(--ink-soft); font-size: 0.88rem; margin-top: 0.15rem; }
   .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
@@ -384,7 +391,7 @@
         <dt>Tavily and Hacker News</dt>
         <dd>When you check the web or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents.</dd>
         <dt>Jira and GitHub</dt>
-        <dd>Only when you import from them: the app reads the issues, or the repository docs and activity, you ask for, with your own token, and never changes anything there. Source code is never read. What you choose to include is then sent to Anthropic to be assessed, like any roadmap.</dd>
+        <dd>Only when you import from them: the app reads the issues, or the repository docs and activity, you ask for, with your own token, and never changes anything there. Source code is read only if you turn on Check the code for a repository, and then only the few files it lists for each assumption. What you choose to include is then sent to Anthropic to be assessed, like any roadmap.</dd>
         <dt>Google Fonts</dt>
         <dd>The page loads its typefaces from Google, which sees that request.</dd>
         <dt>Nothing else</dt>
@@ -1023,6 +1030,7 @@ function openSources(result) {
         <span class="meta">${r.kind === "github-code" ? `${r.files.length} ${r.files.length === 1 ? "file" : "files"} and recent activity` : `${r.items.length} items`}, imported ${day(r.imported_at)}</span></span>
         <button class="btn quiet" data-update-source="${k}">Update</button></li>`).join("")}</ul>`
       : `<p class="note">Nothing imported yet.</p>`}
+    ${codeSection()}
     <div class="add-source" id="add-source">
       <h3 style="margin-top:0">${src?.record ? `Update ${esc(src.record.label)}` : "Add a source"}</h3>
       <label>Where from
@@ -1042,6 +1050,41 @@ function openSources(result) {
     <h3>All documents</h3>
     <ul class="source-list">${docs.map((d) => `<li><span>${esc(d)}<span class="meta">${book.signals.filter((x) => x.id.startsWith(`doc:${d}#`)).length} sections${fromImports.has(d) ? ", imported" : ""}</span></span><span></span></li>`).join("")}</ul>`;
   wireSources();
+}
+
+function codeSection() {
+  const repos = (book.imports || []).filter((r) => r.kind === "github-code").map((r) => r.label.replace(/^GitHub repository /, ""));
+  if (!repos.length && !book.code_repo) return "";
+  const repo = book.code_repo || repos[0];
+  const reads = book.code_reads || [];
+  const statement = Object.fromEntries(book.bets.flatMap((b) => b.assumptions.map((a) => [a.id, [b.id, a.statement]])));
+  return `<section class="code-check" aria-labelledby="code-title">
+    <h3 id="code-title">Check the code</h3>
+    <p class="note">Tests assumptions about effort, feasibility, dependencies and what already exists against the source itself. The model picks a few files for each assumption (at most 15 in all) and quotes the lines that matter. Source code is only read while this is on.</p>
+    <label class="switch"><input type="checkbox" id="code-on" ${book.code_repo ? "checked" : ""}>
+      <span>Let Check the code read source files from <strong>${esc(repo)}</strong></span></label>
+    ${book.code_repo ? `<p><button class="btn" id="check-code">${book.code_checked ? "Check the code again" : "Check the code"}</button>
+      ${book.code_checked ? `<span class="note"> Last checked ${day(book.code_checked)}.</span>` : ""}</p>` : ""}
+    ${reads.length ? `<h4>Files read last time</h4><ul class="code-reads">${reads.map((r) => `<li>
+        ${statement[r.assumption_id] ? `<button class="link" data-goto-a="${esc(statement[r.assumption_id][0])}|${esc(r.assumption_id)}">${esc(statement[r.assumption_id][1])}</button>` : esc(r.assumption_id)}
+        <span class="meta">${esc(r.why)}</span>
+        <span class="meta">${r.paths.map((p) => `<code>${esc(p)}</code>`).join(", ")}</span></li>`).join("")}</ul>` : ""}
+  </section>`;
+}
+
+function checkCode() {
+  const bookId = $("#books").value;
+  return runJob($("#check-code"), "Reading the code…", async () => {
+    if (STATIC) return notice("Check the code", `This online demo is read-only. <a href="${REPO}">Run it on your computer</a> to check your own code.`);
+    try {
+      const { id, flags, files } = await api(`/api/books/${encodeURIComponent(bookId)}/code`, { method: "POST" });
+      await loadBooks(id);
+      openSources();
+      notice("Code checked", `Read ${files} ${files === 1 ? "file" : "files"}. ${flags ? `${flags} ${flags === 1 ? "bet was" : "bets were"} flagged because an assumption changed.` : "No bet's rating or assumptions changed."} The files read for each assumption are listed under Check the code.`);
+    } catch (err) {
+      notice("The code wasn't checked", esc(err.message));
+    }
+  });
 }
 
 function sourceResult(r) {
@@ -1096,6 +1139,15 @@ function wireSources() {
   $("#src-cancel")?.addEventListener("click", () => { src = null; openSources(); });
   $("#src-apply")?.addEventListener("click", applySource);
   $("#src-reassess")?.addEventListener("click", () => { openContext(); $("#reassess").click(); });
+  $("#check-code")?.addEventListener("click", checkCode);
+  $("#code-on")?.addEventListener("change", (e) => {
+    const repo = e.target.checked ? ((book.imports || []).find((r) => r.kind === "github-code")?.label.replace(/^GitHub repository /, "") || book.code_repo) : "";
+    editBook("/code-repo", "PATCH", { repo }, () => openSources()).catch((err) => notice("That wasn't saved", esc(err.message)));
+  });
+  f.querySelectorAll("[data-goto-a]").forEach((b) => b.addEventListener("click", () => {
+    const [bet, aid] = b.dataset.gotoA.split("|");
+    openBet(bet, aid);
+  }));
   f.querySelectorAll("#src-preview select[data-k]").forEach((sel) => sel.addEventListener("change", () => {
     src.data.items[+sel.dataset.k].horizon = sel.value;
     openSources();
@@ -1219,7 +1271,7 @@ function writeDirections() {
 // Jobs that call paid APIs. The button locks the moment it's clicked, before any
 // other request, and every job button stays locked until the job ends, so a
 // double-click can't start a second search. The server refuses overlapping jobs too.
-const JOB_BUTTONS = ["#compete", "#check", "#write-summary", "#write-directions", "#new", "#upload-go", "#reassess"];
+const JOB_BUTTONS = ["#compete", "#check", "#check-code", "#write-summary", "#write-directions", "#new", "#upload-go", "#reassess"];
 let jobRunning = false;
 
 async function runJob(btn, busyText, work) {
@@ -1318,6 +1370,8 @@ function renderEvidence(l) {
     ? `<span class="unverified">Not found in ${esc(l.signal_id)}, so it doesn't count as evidence</span>`
     : external(s)
       ? `<span class="verified">Found on ${s.source === "hackernews" ? "Hacker News" : "the web page"}</span>${show(`Show ${esc(s.title)}`)}`
+      : s?.source === "code"
+      ? `<span class="verified">Found in the code</span>${show(`Show ${esc(s.title.split("/").slice(2).join("/") || s.title)}`)}`
       : `<span class="verified">Found in source</span>${show(`Show in ${esc(s?.title || l.signal_id)}`)}`;
   return `
     <div class="ev ${esc(l.stance)}">
@@ -1666,9 +1720,10 @@ function showSource(id, quote) {
   }
   $("#source-text").innerHTML = html;
   const link = $("#source-link");
-  link.hidden = !external(s) || !/^https?:\/\//.test(s.url || "");
+  link.hidden = !(external(s) || s.source === "code") || !/^https?:\/\//.test(s.url || "");
+  $("#source-text").classList.toggle("code", s.source === "code");
   if (!link.hidden) link.href = s.url;
-  $("#source-id").textContent = s.source === "note" ? `Your note, from ${day(s.observed_at)}` : external(s) ? sourceName(s) : id;
+  $("#source-id").textContent = s.source === "note" ? `Your note, from ${day(s.observed_at)}` : external(s) ? sourceName(s) : s.source === "code" ? s.title : id;
   $("#source").showModal();
   $("#source-text mark")?.scrollIntoView({ block: "center" });
 }

@@ -218,5 +218,8 @@ class Book(BaseModel):
     learning_goal: str = ""               # what the team is trying to find out right now
     directions: Directions | None = None
     imports: list[ImportRecord] = []      # Jira and GitHub sources, for updating later
+    code_repo: str = ""                   # repository Check the code may read source files from; empty: off
+    code_checked: datetime | None = None
+    code_reads: list[dict] = []           # which files were read for which assumption, and why
     changes: list[Change] = []            # what the latest re-assessment moved
     changes_at: datetime | None = None

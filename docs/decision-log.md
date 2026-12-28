@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 026 — Check the code reads a few chosen files, not the codebase
+
+**Date:** 2026-12-28
+**Decision:** A "Check the code" step, off until turned on for a repository, tests assumptions the code can inform: effort, feasibility, dependencies, what already exists. The model sees the file list (paths only), names up to four files per assumption and two search terms; the app reads at most 15 files, each cut to 12,000 characters, and the model quotes lines from them. Each assumption may only cite files read for it. Which files were read for which assumption, and why, is saved and shown. Files that might hold secrets, lock files, build output and binaries are never offered.
+**Why:** Decision 025 left source code out entirely, which was too blunt: for effort and feasibility, code is the best evidence there is. Sending a whole codebase is too big for one call, costly on every check, mostly irrelevant to any one bet, and invites quotes of unrelated code. Retrieval by stated reason keeps the cost to a handful of files, keeps each quote tied to a file chosen for that assumption, and lets the user see exactly what was read.
+
 ## 025 — Sources can be added to any roadmap, updated, and include a repository's docs
 
 **Date:** 2026-12-28

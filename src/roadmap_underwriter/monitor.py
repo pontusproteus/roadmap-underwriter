@@ -193,6 +193,13 @@ def check_web(
     cited = {link.signal_id for links in added.values() for link in links}
     book.signals += [known[sid] for sid in web_ids if sid in cited and sid not in {s.id for s in book.signals}]
 
+    return raise_flags(book, before, added, known, now)
+
+
+def raise_flags(
+    book: Book, before: dict, added: dict[str, list[SignalLink]], known: dict[str, Signal], now: datetime,
+) -> list[Flag]:
+    """Re-score every bet and flag those whose rating or assumptions changed, naming the evidence that did it."""
     flags = []
     for bet in book.bets:
         score_bet(bet)

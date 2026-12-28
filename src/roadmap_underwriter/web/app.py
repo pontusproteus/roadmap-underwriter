@@ -278,6 +278,38 @@ def summarise_book(book_id: str) -> dict:
     return {"id": new_id}
 
 
+@app.patch("/api/books/{book_id}/code-repo")
+def set_code_repo(book_id: str, repo: str = Body("", embed=True)) -> dict:
+    """Turn Check the code on for a repository, or off with an empty value."""
+    from roadmap_underwriter.connectors.boards import BoardError
+    from roadmap_underwriter.connectors.github import parse_repo
+
+    def change(book):
+        try:
+            book.code_repo = parse_repo(repo) if repo.strip() else ""
+        except BoardError as exc:
+            raise ValueError(str(exc)) from None
+
+    return _change_book(book_id, change)
+
+
+@app.post("/api/books/{book_id}/code")
+def check_the_code(book_id: str) -> dict:
+    from roadmap_underwriter.code_check import check_code
+    from roadmap_underwriter.connectors.github import RepoCode
+
+    book = get_book(book_id)
+    if not book.code_repo:
+        raise HTTPException(400, "Turn on Check the code for a repository in Sources first.")
+
+    def run(b, llm):  # connector errors (BoardError) are readable and come back as they are
+        return check_code(b, llm, RepoCode(b.code_repo))
+
+    new_id, _, flags = _run_web_job(book_id, run, needs_web=False)
+    reloaded = get_book(new_id)
+    return {"id": new_id, "flags": len(flags), "files": len({p for r in reloaded.code_reads for p in r["paths"]})}
+
+
 @app.post("/api/books/{book_id}/directions")
 def suggest_directions(book_id: str) -> dict:
     from roadmap_underwriter.directions import write_directions

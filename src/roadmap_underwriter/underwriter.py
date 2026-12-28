@@ -114,7 +114,9 @@ Sources whose id starts with "doc:repo-" come from the product's code repository
 its documents, structure and recent activity. Use them as evidence about what has \
 been built, how, how fast, and why the team made its choices, especially for effort \
 and feasibility assumptions and for whether an item is already partly built. Never \
-use them as evidence that customers or the market want something."""
+use them as evidence that customers or the market want something. Sources whose \
+id starts with "code:" are source files read from that repository; the same rule \
+applies to them."""
 
 SCHEMA = {
     "type": "object",

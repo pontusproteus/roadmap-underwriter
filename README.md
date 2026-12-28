@@ -57,7 +57,7 @@ The hidden failure isn't a lack of evidence. It's **unstated assumptions that qu
 
 ## What it does today, and what's next
 
-**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); questions from the model, your answers and corrections, and re-assessment; editing bets and assumptions; quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; importing a roadmap from Jira or GitHub, adding them to an existing roadmap and updating them later; reading a GitHub repository's docs and activity as evidence; notes with trust levels; executive summaries; product stage (exploring, validating, scaling); directions, a separate step that suggests where the product could go; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
+**Working now:** assessing a roadmap you write in or upload (Markdown, text, PDF); questions from the model, your answers and corrections, and re-assessment; editing bets and assumptions; quoted, checked evidence; ratings; web and Hacker News checks with flags; competitor maps; importing a roadmap from Jira or GitHub, adding them to an existing roadmap and updating them later; reading a GitHub repository's docs and activity as evidence; Check the code, which tests effort and feasibility assumptions against a few chosen source files; notes with trust levels; executive summaries; product stage (exploring, validating, scaling); directions, a separate step that suggests where the product could go; key management in the app; and a public demo. See the [decision log](docs/decision-log.md) for why it works the way it does.
 
 **Not yet:** scheduled re-checks (checks run when you ask); Linear and Trello.
 
@@ -89,7 +89,7 @@ It runs on your own computer. **What leaves it:**
 |---|---|
 | Anthropic | When you assess or re-assess a roadmap, check the web, map competitors or write a summary: the text of your roadmap and documents, your answers and context, and your notes. Sent under your own API account. |
 | Tavily and Hacker News | When you check the web or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents. |
-| Jira and GitHub | Only when you import: the app reads the issues, or the repository docs and activity, you ask for, with your own token, and changes nothing there. What you choose to include is then sent to Anthropic like any roadmap. Source code is never read. |
+| Jira and GitHub | Only when you import: the app reads the issues, or the repository docs and activity, you ask for, with your own token, and changes nothing there. What you choose to include is then sent to Anthropic like any roadmap. Source code is read only if you turn on Check the code, and then only the few files listed for each assumption. |
 | Google Fonts | The page loads its typefaces from Google, which sees that request. |
 
 Nothing else: no accounts and no analytics. Roadmaps are saved in a local `books/` folder and keys in `.env`. Exported pages contain only what you choose. The same summary is in the app, under **Settings**.
@@ -196,7 +196,13 @@ Up to 100 open items are imported, with up to five recent comments each. Closed 
 
 **Adding to an existing roadmap.** Open **Sources** on any roadmap to add Jira or GitHub to it, alongside what's already there. **Update** imports the same source again: changed tickets replace their old text, new ones are added, and tickets no longer open are listed under "No longer open" so the assessment can see they left the board. The horizons you chose last time are kept. Quotes already cited follow their passage to wherever it now sits, and your notes, answers, edits and web evidence are untouched. Re-assess afterwards to use the changes.
 
-**A repository's docs and activity.** Under **Sources**, choose *GitHub: a repository's docs and activity*. It reads the README and other top-level Markdown, Markdown under `docs/` (and `adr/`, `decisions/`, `rfcs/`, `design/`), the changelog, a summary of the folder structure and languages, and commits and merged pull requests from the last 90 days. It doesn't read the source code. You see every file and can untick any before anything is sent; files you untick stay unticked when you update. The assessment treats all of it as evidence about what has been built, how and how fast, which matters most for effort and feasibility assumptions, and never as evidence that customers want something.
+**A repository's docs and activity.** Under **Sources**, choose *GitHub: a repository's docs and activity*. It reads the README and other top-level Markdown, Markdown under `docs/` (and `adr/`, `decisions/`, `rfcs/`, `design/`), the changelog, a summary of the folder structure and languages, and commits and merged pull requests from the last 90 days. It doesn't read the source code (for that, see Check the code below). You see every file and can untick any before anything is sent; files you untick stay unticked when you update. The assessment treats all of it as evidence about what has been built, how and how fast, which matters most for effort and feasibility assumptions, and never as evidence that customers want something.
+
+### Check the code
+
+Docs say what the team believes about effort and feasibility; the code shows whether it's true. Once a repository is added under **Sources**, tick **Let Check the code read source files** and select **Check the code**. For each assumption the code can inform (how much work something is, whether it's feasible, what it depends on, whether part of it already exists), the model looks at the repository's file list and names the files to read, plus a couple of terms to search for. The app reads at most four files per assumption and 15 in all, each cut to 12,000 characters, and the model quotes the lines that matter. Quotes are checked word for word, bets are re-scored, and changes are flagged as with a web check. **Files read last time** lists which files were read for which assumption, and why.
+
+It never reads demand assumptions, and it skips files that might hold secrets (`.env` files, keys, anything named like secrets or credentials), lock files, build output and binaries. With a GitHub token it uses GitHub's code search; without one it matches the search terms against file paths. Untick the box to turn it off; code evidence already gathered stays until you check again or re-assess.
 
 ### Hacker News
 
