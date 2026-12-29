@@ -43,7 +43,7 @@ CONNECTORS = [
     },
     {
         "id": "brave",
-        "name": "Brave Search",
+        "name": "Brave Search (Search by Brave)",
         "purpose": "Web search from Brave's own index, used alongside the others. A second index means fewer blind spots. "
         "Free monthly credit covers light use.",
         "settings": ["BRAVE_API_KEY"],

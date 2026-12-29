@@ -173,7 +173,7 @@ Then go to **http://127.0.0.1:8000** in your browser. The Ledgerly demo always o
 
 ### 4. Add your keys
 
-Open the app, select **Settings**, paste your Anthropic key and select **Save**. **Test** checks the key with Anthropic without using any credit. Add a web search key the same way if you want to find evidence online and map competitors: [Tavily](https://tavily.com), [Brave Search](https://brave.com/search/api/) or [Exa](https://exa.ai), or several. Each one you add is searched alongside the others, and a page two of them find counts once. Brave searches its own index, so it fills gaps the others miss; Exa searches by meaning, which is good at finding products like yours for the competitor map. The free tiers are enough for one person. **Test** beside each key runs one search.
+Open the app, select **Settings**, paste your Anthropic key and select **Save**. **Test** checks the key with Anthropic without using any credit. Add a web search key the same way if you want to find evidence online and map competitors: [Tavily](https://tavily.com), [Brave Search](https://brave.com/search/api/) or [Exa](https://exa.ai), or several. Each one you add is searched alongside the others, and a page two of them find counts once. Brave searches its own index, so it fills gaps the others miss; Exa searches by meaning, which is good at finding products like yours for the competitor map. The free tiers are enough for one person (Brave asks for a card, and its monthly credit covers about 1,000 searches; set any top-up to zero). **Test** beside each key runs one search.
 
 Keys take effect straight away, with no restart. They're saved in the `.env` file in the folder you started the app from, so you can also edit that file directly (`.env.example` shows the format). Settings shows a shortened version of each key; the full key never goes back to the browser. **Remove** deletes a key from `.env`.
 
@@ -400,3 +400,7 @@ The tests use recorded model and search responses, so they run without API keys.
 ## Licence
 
 MIT
+
+---
+
+Web search results come from the services you turn on: [Tavily](https://tavily.com), [Search by Brave](https://brave.com/search/api/) (Brave Search API), [Exa](https://exa.ai) and [Hacker News](https://news.ycombinator.com).
