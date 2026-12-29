@@ -92,7 +92,7 @@ def web_enabled() -> bool:
     """Web jobs need the model plus at least one search source (Tavily or Hacker News)."""
     from roadmap_underwriter.connectors import hacker_news_enabled
 
-    return live_enabled() and (bool(os.environ.get("TAVILY_API_KEY")) or hacker_news_enabled())
+    return live_enabled() and (any(os.environ.get(k) for k in ("TAVILY_API_KEY", "BRAVE_API_KEY", "EXA_API_KEY")) or hacker_news_enabled())
 
 
 @app.get("/api/status")
@@ -815,6 +815,17 @@ def test_board_service(service: str) -> dict:
 
     if service == "anthropic":  # this route is matched first, so hand over
         return test_anthropic()
+    if service in ("tavily", "brave", "exa"):
+        try:
+            if service == "tavily":
+                from roadmap_underwriter.connectors.tavily import TavilyConnector as C
+            elif service == "brave":
+                from roadmap_underwriter.connectors.brave import BraveConnector as C
+            else:
+                from roadmap_underwriter.connectors.exa import ExaConnector as C
+            return {"ok": True, "message": C().check() + " That test used one search."}
+        except RuntimeError as exc:
+            raise HTTPException(502, str(exc)) from None
     if service not in ("jira", "github"):
         raise HTTPException(404, "Unknown service")
     try:

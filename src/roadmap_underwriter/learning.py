@@ -34,6 +34,7 @@ class Experiment(BaseModel):
     id: str
     bet_id: str
     assumption_id: str
+    also: list[str] = []        # other assumptions the same test settles; one test, several answers
     title: str
     method: str = ""            # e.g. "Five customer conversations", "Landing page"
     plan: str = ""              # what you'll actually do
@@ -66,6 +67,11 @@ def importance_of(a: Assumption) -> str:
     return a.importance or TYPE_IMPORTANCE.get(a.type.value, "medium")
 
 
+def covers(e: dict) -> list[str]:
+    """Every assumption a test settles: its own, then any it was found to settle too."""
+    return [e["assumption_id"]] + [a for a in e.get("also") or [] if a != e["assumption_id"]]
+
+
 RISK_BAR = 0.5  # at or above this, an assumption that isn't holding should have a test, or a decision not to
 
 
@@ -75,8 +81,8 @@ def riskiest(book: Book) -> list[RiskRow]:
     `needs_test` is the one rule the app uses everywhere (Next up, the step, the suggester):
     risky enough, not holding, and no test of any kind yet. A suggested test waiting for
     review, a finished one, or one you set aside with "Not now" all count as dealt with."""
-    open_exp = {e["assumption_id"]: e["id"] for e in book.experiments if e["status"] in ("planned", "running")}
-    covered = {e["assumption_id"] for e in book.experiments}
+    open_exp = {aid: e["id"] for e in book.experiments if e["status"] in ("planned", "running") for aid in covers(e)}
+    covered = {aid for e in book.experiments for aid in covers(e)}
     rows = []
     for bet in book.bets:
         for a in bet.assumptions:
@@ -173,19 +179,24 @@ def record_result(book: Book, experiment_id: str, result: str, outcome: str, tru
     if trust not in ("low", "medium", "high"):
         raise ValueError("Choose low, medium or high trust.")
     result = _text(result, "what happened", 4000, required=True)
-    bet, a = _find(book, e["assumption_id"])
+    _find(book, e["assumption_id"])
     now = now or datetime.now(timezone.utc)
     sid = f"exp:{e['id']}"
-    a.links = [l for l in a.links if l.signal_id != sid]  # recording again replaces the earlier result
     book.signals = [s for s in book.signals if s.id != sid]
     book.signals.append(Signal(id=sid, source="experiment", title=f"Test: {e['title']}",
                                url=None, excerpt=result, observed_at=now))
     quote = re.split(r"(?<=[.!?])\s+", result)[0][:300]
-    a.links.append(SignalLink(signal_id=sid, quote=quote, stance=OUTCOMES[outcome], verified=True, trust=trust,
-                              strength="direct", rationale=f"Result of a test you ran: {e['title']}."))
+    for aid in covers(e):  # one result, evidence on every assumption the test settles
+        try:
+            bet, a = _find(book, aid)
+        except ValueError:
+            continue  # removed since the test was planned
+        a.links = [l for l in a.links if l.signal_id != sid]  # recording again replaces the earlier result
+        a.links.append(SignalLink(signal_id=sid, quote=quote, stance=OUTCOMES[outcome], verified=True, trust=trust,
+                                  strength="direct", rationale=f"Result of a test you ran: {e['title']}."))
+        score_bet(bet)
     e.update(status="done", result=result, outcome=outcome, trust=trust, signal_id=sid,
              finished_at=now.isoformat())
-    score_bet(bet)
     return e
 
 
@@ -217,9 +228,18 @@ TEST_PROMPT = """Product: {project}
 Assumptions to test, riskiest first:
 {assumptions}
 
-For each, give: assumption_id, a short title, the method, the plan (two or three sentences: \
-who, how many, what you'll show or ask), what result would count (say what would support it \
-and what would go against it, with a number where you can), and the effort."""
+Tests the team already has (planned, running or suggested):
+{existing}
+
+Fewer, better tests are worth more than one per assumption. Where one test would settle \
+several of these assumptions, give one test and list them all in assumption_ids. Where a \
+test the team already has would settle an assumption, don't write a new one: give that \
+test's id as reuse, the assumption in assumption_ids, and leave the other fields empty.
+
+For each new test, give: assumption_ids, a short title, the method, the plan (two or three \
+sentences: who, how many, what you'll show or ask), what result would count (say what would \
+support it and what would go against it, with a number where you can), and the effort. \
+Leave reuse empty for a new test."""
 
 TEST_SCHEMA = {
     "type": "object",
@@ -229,10 +249,12 @@ TEST_SCHEMA = {
             "items": {
                 "type": "object",
                 "properties": {
-                    "assumption_id": {"type": "string"}, "title": {"type": "string"}, "method": {"type": "string"},
+                    "reuse": {"type": "string"},
+                    "assumption_ids": {"type": "array", "items": {"type": "string"}},
+                    "title": {"type": "string"}, "method": {"type": "string"},
                     "plan": {"type": "string"}, "success": {"type": "string"}, "effort": {"type": "string"},
                 },
-                "required": ["assumption_id", "title", "method", "plan", "success", "effort"],
+                "required": ["reuse", "assumption_ids", "title", "method", "plan", "success", "effort"],
             },
         }
     },
@@ -240,34 +262,60 @@ TEST_SCHEMA = {
 }
 
 
-def suggest_tests(book: Book, llm: LLM, limit: int = 8, only: list[str] | None = None) -> int:
-    """Suggest a test for the riskiest assumptions that don't already have one. Returns how many.
+WAITING_CAP = 8  # suggestions waiting for review; past this, review before asking for more
 
-    With `only`, just those assumptions (from one bet's "what would change this decision"):
-    any of them that isn't holding and has no test yet, whatever its risk."""
+
+def suggest_tests(book: Book, llm: LLM, limit: int = 8, only: list[str] | None = None) -> int:
+    """Suggest tests for the riskiest assumptions that don't already have one. Returns how many
+    new tests were suggested.
+
+    The model sees the tests already there and reuses one where it would settle an assumption,
+    and one new test can cover several assumptions. With `only`, just those assumptions (from
+    one bet's "what would change this decision"), whatever their risk and however many
+    suggestions wait; otherwise it stops once WAITING_CAP suggestions are waiting."""
     from roadmap_underwriter.stage import summary_rule
 
+    waiting = sum(1 for e in book.experiments if e["status"] == "suggested")
+    if only is None and waiting >= WAITING_CAP:
+        raise RuntimeError(f"{waiting} suggested tests are already waiting for you. Plan the ones worth running "
+                           "and set the rest aside with Not now, then ask for more.")
+    room = len(only or []) or (WAITING_CAP - waiting)
     if only is not None:
-        covered = {e["assumption_id"] for e in book.experiments}
+        covered = {aid for e in book.experiments for aid in covers(e)}
         targets = [r for r in riskiest(book) if r.assumption_id in set(only) and r.status != "holding" and r.assumption_id not in covered][:limit]
     else:
         targets = [r for r in riskiest(book) if r.needs_test][:limit]
     if not targets:
         return 0
     listing = "\n".join(f"- {r.assumption_id} | bet: {r.bet} | {r.statement} ({r.status}, importance {r.importance})" for r in targets)
-    raw = llm.complete_json(TEST_SYSTEM, TEST_PROMPT.format(project=book.project, stage=summary_rule(book), assumptions=listing), TEST_SCHEMA)
+    live = [e for e in book.experiments if e["status"] in ("suggested", "planned", "running")]
+    existing = "\n".join(f"- {e['id']} | {e['title']} ({e['status']}): {e.get('method', '')}" for e in live) or "(none)"
+    raw = llm.complete_json(TEST_SYSTEM, TEST_PROMPT.format(project=book.project, stage=summary_rule(book),
+                                                            assumptions=listing, existing=existing), TEST_SCHEMA)
     wanted = {r.assumption_id for r in targets}
+    by_id = {e["id"]: e for e in live}
     n = 0
     for t in raw.get("tests", []):
-        if t.get("assumption_id") not in wanted:
+        ids = [a for a in (t.get("assumption_ids") or []) if a in wanted]
+        if not ids and t.get("assumption_id") in wanted:  # older answer shape
+            ids = [t["assumption_id"]]
+        if not ids:
             continue
-        wanted.discard(t["assumption_id"])
+        reuse = by_id.get((t.get("reuse") or "").strip())
+        if reuse:
+            reuse["also"] = list(dict.fromkeys((reuse.get("also") or []) + [a for a in ids if a not in covers(reuse)]))
+            wanted -= set(ids)
+            continue
+        if n >= room or not (t.get("title") or "").strip():
+            continue
         try:
-            add_experiment(book, t["assumption_id"], t["title"], t.get("method", ""), t.get("plan", ""),
-                           t.get("success", ""), t.get("effort", ""), status="suggested")
-            n += 1
+            e = add_experiment(book, ids[0], t["title"], t.get("method", ""), t.get("plan", ""),
+                               t.get("success", ""), t.get("effort", ""), status="suggested")
         except ValueError:
             continue
+        e["also"] = ids[1:]
+        wanted -= set(ids)
+        n += 1
     return n
 
 

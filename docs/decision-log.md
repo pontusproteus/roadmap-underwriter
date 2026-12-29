@@ -4,6 +4,13 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 037 — Weak evidence can't overturn an assumption alone; fewer, shared tests; Brave and Exa
+
+**Date:** 2026-12-29
+**Decision:** An assumption is marked not holding only when evidence that counts goes against it (direct, or a note or answer of medium trust or more). Low-trust evidence against it (indirect: general advice, opinion, another market) still lowers its confidence a little, as before. Test suggestions see the tests already there and reuse one where it fits; one test can settle several assumptions, and its result becomes evidence on all of them; the suggester stops while eight suggestions are waiting. Brave Search and Exa join Tavily and Hacker News as search sources, each switched on by its key, with a page found by two of them counted once.
+**Why:** Low-trust evidence couldn't make an assumption hold, but one piece could make it fail: scepticism that only cut one way. On the author's own 13-bet roadmap it marked 7 assumptions not holding on evidence like a general survey about trust in AI. No rating changed: the low scores there come from the model's own starting confidence (a median of 0.30), which is fair for a product nobody else has used yet. Separately, 22 test suggestions had piled up, several the same test reworded. Brave adds an independent index; Exa is good at "products like this one", which suits competitor mapping.
+**Trade-off:** A few assumptions read "untested" where they read "not holding"; the evidence against them is still listed on the bet.
+
 ## 036 — What would change this decision; stale evidence flagged, not discounted
 
 **Date:** 2026-12-29

@@ -47,9 +47,10 @@ It all lives in one app rather than a chat: a page per bet, the evidence one cli
 
 ```
  Your roadmap and documents              Evidence sources
- written in, uploaded, or imported       Web (Tavily), Hacker News, competitor map,
- from Jira or GitHub                     repository docs and activity, chosen source
-            |                            files, your notes and answers
+ written in, uploaded, or imported       Web (Tavily, Brave, Exa), Hacker News,
+ from Jira or GitHub                     competitor map, repository docs and
+            |                            activity, chosen source files, your notes,
+            |                            answers and test results
             v                                        |
    Bets and their assumptions  <-------  quotes checked against each source
             |
@@ -122,7 +123,7 @@ It runs on your own computer. **What leaves it:**
 | Where | What, and when |
 |---|---|
 | Anthropic | When you assess or re-assess a roadmap, find evidence online, map competitors or write a summary: the text of your roadmap and documents, your answers and context, and your notes. Sent under your own API account. |
-| Tavily and Hacker News | When you find evidence online or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents. |
+| Web search: Tavily, Brave, Exa and Hacker News | Whichever you've turned on, when you find evidence online or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents. |
 | Customer evidence | Only when you upload it: the text of the files you choose is sent to Anthropic to be read against your assumptions. Sections with nothing relevant aren't kept. |
 | Jira (posting) | Only when you select **Post comment**: the comment you've seen is added to the ticket you chose. |
 | Jira and GitHub | Only when you import: the app reads the issues, or the repository docs and activity, you ask for, with your own token, and changes nothing there. What you choose to include is then sent to Anthropic like any roadmap. Source code is read only if you turn on Check the code, and then only the few files listed for each assumption. |
@@ -172,7 +173,7 @@ Then go to **http://127.0.0.1:8000** in your browser. The Ledgerly demo always o
 
 ### 4. Add your keys
 
-Open the app, select **Settings**, paste your Anthropic key and select **Save**. **Test** checks the key with Anthropic without using any credit. Add a [Tavily](https://tavily.com) key the same way if you want to find evidence online and map competitors (the free plan is enough).
+Open the app, select **Settings**, paste your Anthropic key and select **Save**. **Test** checks the key with Anthropic without using any credit. Add a web search key the same way if you want to find evidence online and map competitors: [Tavily](https://tavily.com), [Brave Search](https://brave.com/search/api/) or [Exa](https://exa.ai), or several. Each one you add is searched alongside the others, and a page two of them find counts once. Brave searches its own index, so it fills gaps the others miss; Exa searches by meaning, which is good at finding products like yours for the competitor map. The free tiers are enough for one person. **Test** beside each key runs one search.
 
 Keys take effect straight away, with no restart. They're saved in the `.env` file in the folder you started the app from, so you can also edit that file directly (`.env.example` shows the format). Settings shows a shortened version of each key; the full key never goes back to the browser. **Remove** deletes a key from `.env`.
 
@@ -221,7 +222,7 @@ Evidence about the outside world (web, Hacker News, customer evidence and your n
 **Riskiest assumptions**, under Evidence in the sidebar, is where exploring work happens, though it works at any stage.
 
 - **Riskiest assumptions** are ranked by a rule you can read: how much the bet depends on the assumption (the model says high, medium or low when it assesses), times how untested it is (untested or contradicted counts fully; otherwise one minus its confidence), a little more for Now than Later. Holding assumptions aren't listed.
-- **Suggest tests for the riskiest** asks the model for the cheapest test that would tell you something about each risky assumption without one, with what result would count either way. Suggestions wait for you: **Plan it** or **Not now**. You can also **Plan a test** of your own.
+- **Suggest tests for the riskiest** asks the model for the cheapest test that would tell you something about each risky assumption without one, with what result would count either way. It sees the tests you already have and reuses one where it would settle an assumption, and one new test can cover several assumptions: a single side-by-side trial might settle three. It stops suggesting while eight suggestions are waiting for your review. Suggestions wait for you: **Plan it** or **Not now**. You can also **Plan a test** of your own.
 - **Record the result** when a test is done: what happened in your words, whether it supported the assumption, went against it or was inconclusive, and how much it should count. The result becomes evidence on the assumption, quoted and checked like any other, and the bet is re-scored straight away. Removing a test removes its evidence.
 - **Write an interview guide** turns the untested assumptions into 8 to 12 questions about what people have actually done, with what to listen for and what not to ask. After the interviews, upload the transcripts as [customer evidence](#customer-evidence).
 
@@ -229,11 +230,11 @@ Tests and their results are kept through re-assessments.
 
 ### 6. Find evidence online
 
-With a Tavily key added in **Settings** (or Hacker News turned on), open **Home** and select **Find evidence** (under Gather evidence).
+With a search key added in **Settings** (Tavily, Brave or Exa), or Hacker News turned on, open **Home** and select **Find evidence** (under Gather evidence).
 
 The model writes searches for each demand, competitive and strategic assumption, reads the results, and adds any it can quote as evidence. Bets are re-scored with the same rules. If a bet's rating changes or an assumption stops (or starts) holding, the bet is flagged with the reason and the page behind it. Checking the demo saves a copy, so the demo itself never changes.
 
-A check makes a few Tavily searches per assumption and two model calls.
+A check makes a few searches per assumption on each search service you've turned on, and a model call for each batch of results.
 
 ### Correct what the model got wrong
 
@@ -286,7 +287,7 @@ When a roadmap was imported from Jira, each bet has **Post to Jira** beside Card
 
 ### Hacker News
 
-Hacker News search is on by default and needs no key. Finding evidence online and the competitor map search it alongside Tavily, so you can run both with Hacker News alone if you don't have a Tavily key. Comments are included, because that's often where people describe a problem in their own words. Turn it off in **Settings**.
+Hacker News search is on by default and needs no key. Finding evidence online and the competitor map search it alongside your other search services, so you can run both with Hacker News alone if you have no search key. Comments are included, because that's often where people describe a problem in their own words. Turn it off in **Settings**.
 
 ### Add evidence from your own conversations
 
@@ -316,7 +317,7 @@ Select **Map competitors** on Home or on the Competitors page (it needs the Anth
 It always searches the product's category as well as its features, so the obvious incumbents aren't missed.
 - adds **Who else does this** to each bet, with where it might stand out and where it doesn't
 
-Select **Competitors** in the list to see the whole map. Mapping again replaces the previous map. It makes up to five Tavily searches and two model calls.
+Select **Competitors** in the list to see the whole map. Mapping again replaces the previous map. It makes up to five searches on each search service you've turned on, and two model calls.
 
 Each assumption is **holding**, **weakly supported** (real support, not enough to hold), **not holding** (the evidence goes against it) or **untested**. A bet is rated A–E only once at least half its assumptions have been tested; until then it shows **NR** (not rated), rather than a low rating. Mapping competitors and checking the web are the quickest ways to give them evidence.
 

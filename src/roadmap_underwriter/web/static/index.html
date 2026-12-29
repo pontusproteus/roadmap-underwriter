@@ -636,7 +636,7 @@
       <dl>
         <dt>Anthropic</dt>
         <dd>When you assess or re-assess a roadmap, check the web, map competitors or write a summary: the text of your roadmap and documents, your answers and context, and your notes. Sent under your own API account.</dd>
-        <dt>Tavily and Hacker News</dt>
+        <dt>Web search: Tavily, Brave, Exa and Hacker News</dt>
         <dd>When you check the web or map competitors: the search queries the model writes, which can include your product's name and what it does. Never your documents.</dd>
         <dt>Jira and GitHub</dt>
         <dd>Only when you import from them: the app reads the issues, or the repository docs and activity, you ask for, with your own token, and never changes anything there. Source code is read only if you turn on Check the code for a repository, and then only the few files it lists for each assumption. What you choose to include is then sent to Anthropic to be assessed, like any roadmap.</dd>
@@ -1599,7 +1599,9 @@ async function applySource() {
 // The ranking comes from book.risks, derived on the server by fixed rules (learning.riskiest).
 
 const OUTCOME_WORD = { supports: "Supported it", contradicts: "Went against it", inconclusive: "Inconclusive" };
-const expFor = (aid) => (book.experiments || []).filter((e) => e.assumption_id === aid && e.status !== "dropped");
+// A test can settle several assumptions: its own, and any listed in `also`.
+const coversOf = (e) => [e.assumption_id, ...(e.also || []).filter((a) => a !== e.assumption_id)];
+const expFor = (aid) => (book.experiments || []).filter((e) => coversOf(e).includes(aid) && e.status !== "dropped");
 function testTag(aid) {
   const e = expFor(aid).slice(-1)[0];
   if (!e) return "";
@@ -1612,7 +1614,7 @@ function testCard(e) {
   const overdue = e.due && e.status !== "done" && new Date(e.due) < new Date(new Date().toDateString());
   return `<article class="test-card" id="exp-${esc(e.id)}">
     <h4>${esc(e.title)}${e.effort ? ` <span class="imp">${esc(e.effort)}</span>` : ""}</h4>
-    <p class="note">Tests: ${a ? `<button class="link" data-goto-a="${esc(a.bet_id)}|${esc(a.assumption_id)}">${esc(a.statement)}</button>` : esc(e.assumption_id)}</p>
+    <p class="note">Tests: ${a ? `<button class="link" data-goto-a="${esc(a.bet_id)}|${esc(a.assumption_id)}">${esc(a.statement)}</button>` : esc(e.assumption_id)}${coversOf(e).length > 1 ? `, and ${coversOf(e).length - 1} more ${coversOf(e).length === 2 ? "assumption" : "assumptions"} it would settle` : ""}</p>
     ${e.method ? `<p><span class="label">How:</span> ${esc(e.method)}. ${esc(e.plan)}</p>` : e.plan ? `<p>${esc(e.plan)}</p>` : ""}
     ${e.success ? `<p><span class="label">What would count:</span> ${esc(e.success)}</p>` : ""}
     ${e.due ? `<p class="${overdue ? "error" : "note"}">Due ${day(e.due)}${overdue ? ": overdue" : ""}</p>` : ""}
@@ -1655,7 +1657,7 @@ function openLearn(planFor) {
     ${risks.length ? `<ol class="risk-list">${risks.slice(0, 10).map((r) => `<li>
       <span><button class="link" data-goto-a="${esc(r.bet_id)}|${esc(r.assumption_id)}">${esc(r.statement)}</button><span class="imp ${r.importance}">${r.importance === "high" ? "Bet fails without it" : r.importance === "medium" ? "Matters" : "Minor"}</span>
         <span class="step-what">${esc(r.reason)} ${esc(r.bet)}.</span></span>
-      <span>${(() => { const e = r.experiment || (book.experiments || []).filter((x) => x.assumption_id === r.assumption_id && x.status !== "dropped").map((x) => x.id).pop();
+      <span>${(() => { const e = r.experiment || expFor(r.assumption_id).map((x) => x.id).pop();
         const sug = (book.experiments || []).some((x) => x.id === e && x.status === "suggested");
         return e ? `<button class="link" data-goto-exp="${esc(e)}">${sug ? "See the suggestion" : "See its test"}</button>` : `<button class="btn quiet" data-plan="${esc(r.assumption_id)}">Plan a test</button>`; })()}</span>
     </li>`).join("")}</ol>` : `<p class="note">Every assumption is holding. Nothing urgent to learn.</p>`}
@@ -1800,7 +1802,7 @@ const ago = (t) => { const d = Math.floor((Date.now() - new Date(t)) / 864e5); r
 function steps() {
   const qs = openQuestions().length;
   const unpriced = book.bets.filter((b) => !b.economics).length;
-  const needWeb = !svc.web ? "Needs a search source: add a Tavily key or turn on Hacker News in Settings." : "";
+  const needWeb = !svc.web ? "Needs a search source: add a Tavily, Brave or Exa key, or turn on Hacker News, in Settings." : "";
   return [
     { key: "assess", title: "Assess the roadmap", what: "Finds each bet and what it depends on, and checks the evidence in your documents.",
       state: book.assessed_at ? "done" : "todo", status: book.assessed_at ? `Done ${ago(book.assessed_at)}` : "Not assessed" },
@@ -1946,7 +1948,7 @@ function drawSteps(result) {
   const autoLabel = nextStep?.run
     ? (others.length === 1 ? `${nextStep.action}, then ${SHORT[others[0].key] || lc(others[0].action)}` : `Run all ${auto.length} steps`)
     : `Meanwhile, run ${others.length} ${others.length === 1 ? "step" : "steps"} for you`;
-  const autoNote = `${nextStep?.run && others.length > 1 ? "In order: " : "No input needed from you: "}${(nextStep?.run ? auto : others).map((x) => lc(x.title)).join(", ")}. Each is a model call; searches use your Tavily credits.`;
+  const autoNote = `${nextStep?.run && others.length > 1 ? "In order: " : "No input needed from you: "}${(nextStep?.run ? auto : others).map((x) => lc(x.title)).join(", ")}. Each is a model call; searches use your search credits.`;
   if (!openPhase || !PHASES.some((p) => p.key === openPhase)) openPhase = PHASES.find((p) => p.steps.includes(next?.step || (next?.plan ? "tests" : "")))?.key || "evidence";
   const phaseState = (ph) => {
     const xs = ph.steps.map((k) => list.find((x) => x.key === k)).filter(Boolean);
@@ -2682,7 +2684,7 @@ const importanceOf = (a) => a.importance || (a.type === "demand" ? "high" : "med
 
 function decisionBlock(bet) {
   const rows = (book.risks || []).filter((r) => r.bet_id === bet.id && r.status !== "holding").slice(0, 3);
-  const testFor = (aid) => (book.experiments || []).filter((e) => e.assumption_id === aid && e.status !== "dropped").pop();
+  const testFor = (aid) => expFor(aid).pop();
   const unchecked = rows.filter((r) => !testFor(r.assumption_id)).map((r) => r.assumption_id);
   const line = (r) => {
     const e = testFor(r.assumption_id);
@@ -2806,9 +2808,11 @@ $("#privacy-link").addEventListener("click", async () => {
 });
 $("#settings-close").addEventListener("click", () => $("#settings").close());
 
+const TEST_FOR = { ANTHROPIC_API_KEY: "anthropic", JIRA_API_TOKEN: "jira", GITHUB_TOKEN: "github", TAVILY_API_KEY: "tavily", BRAVE_API_KEY: "brave", EXA_API_KEY: "exa" };
+
 async function openSettings() {
   if (STATIC) {
-    $("#settings-body").innerHTML = `<p class="note">This online demo doesn't use any keys and sends nothing anywhere except the font request. When you <a href="${REPO}">run it on your computer</a>, this is where you add, check and remove your Anthropic and Tavily keys.</p>`;
+    $("#settings-body").innerHTML = `<p class="note">This online demo doesn't use any keys and sends nothing anywhere except the font request. When you <a href="${REPO}">run it on your computer</a>, this is where you add, check and remove your Anthropic and search keys.</p>`;
     $("#settings-file").textContent = "";
     return $("#settings").showModal();
   }
@@ -2850,7 +2854,7 @@ function settingRow(x, connector, msg) {
           : `<input data-key="${x.key}" type="${x.secret ? "password" : "text"}" autocomplete="off" spellcheck="false"
           aria-label="${esc(x.label)}" placeholder="${x.secret ? (x.set ? "Paste a new key to replace it" : "Paste your key") : esc(x.default || x.placeholder || "")}">`}
         <button type="button" class="btn" data-save="${x.key}">Save</button>
-        ${x.set && ({ ANTHROPIC_API_KEY: "anthropic", JIRA_API_TOKEN: "jira", GITHUB_TOKEN: "github" })[x.key] ? `<button type="button" class="btn quiet" data-test="${({ ANTHROPIC_API_KEY: "anthropic", JIRA_API_TOKEN: "jira", GITHUB_TOKEN: "github" })[x.key]}" data-key="${x.key}">Test</button>` : ""}
+        ${x.set && TEST_FOR[x.key] ? `<button type="button" class="btn quiet" data-test="${TEST_FOR[x.key]}" data-key="${x.key}">Test</button>` : ""}
         ${x.source === ".env" ? `<button type="button" class="btn quiet" data-remove="${x.key}">${x.secret ? "Remove" : "Reset"}</button>` : ""}
       </div>
       <p class="setting-msg ${msg?.ok ? "ok" : "bad"}" role="status">${esc(msg?.text || "")}</p>
@@ -2896,7 +2900,7 @@ function mapCompetitors(btn) {
   return runJob(btn, "Mapping competitors…", async () => {
     if (STATIC) return notice("Map competitors", `This online demo is read-only. Its competitor map is already shown under Competitors. To map your own, <a href="${REPO}">run it on your computer</a>.`);
     const { web } = await api("/api/status");
-    if (!web) return notice("Map competitors", "Mapping competitors needs an Anthropic key and a search source (Tavily or Hacker News). Set them up in Settings.");
+    if (!web) return notice("Map competitors", "Mapping competitors needs an Anthropic key and a search source (Tavily, Brave, Exa or Hacker News). Set them up in Settings.");
     try {
       const { id, competitors } = await api(`/api/books/${encodeURIComponent(bookId)}/competitors`, { method: "POST" });
       await loadBooks(id, "competitors");
@@ -2914,7 +2918,7 @@ function findEvidence(btn) {
   return runJob(btn, "Searching…", async () => {
     if (STATIC) return notice("Find evidence online", `This online demo is read-only. Its last search is already shown: open the Now bet to see the flag. To search for your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
     const { web } = await api("/api/status");
-    if (!web) return notice("Find evidence online", "This needs an Anthropic key and a search source (Tavily or Hacker News). Set them up in Settings.");
+    if (!web) return notice("Find evidence online", "This needs an Anthropic key and a search source (Tavily, Brave, Exa or Hacker News). Set them up in Settings.");
     try {
       const { id, flags } = await api(`/api/books/${encodeURIComponent(bookId)}/check`, { method: "POST" });
       await loadBooks(id);

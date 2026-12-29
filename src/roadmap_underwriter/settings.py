@@ -16,6 +16,8 @@ from roadmap_underwriter.llm import DEFAULT_MODEL
 SETTINGS: dict[str, dict] = {
     "ANTHROPIC_API_KEY": {"label": "Anthropic API key", "secret": True, "prefix": "sk-ant-"},
     "TAVILY_API_KEY": {"label": "Tavily API key", "secret": True, "prefix": "tvly-"},
+    "BRAVE_API_KEY": {"label": "Brave Search API key", "secret": True},
+    "EXA_API_KEY": {"label": "Exa API key", "secret": True},
     "ROADMAP_UNDERWRITER_MODEL": {"label": "Model", "secret": False, "default": DEFAULT_MODEL},
     "ROADMAP_UNDERWRITER_HACKER_NEWS": {"label": "Hacker News search", "secret": False, "default": "on", "choices": ["on", "off"]},
     "JIRA_SITE": {"label": "Jira site", "secret": False, "placeholder": "https://your-team.atlassian.net"},
@@ -38,6 +40,21 @@ CONNECTORS = [
         "purpose": "Web search, for checking evidence and mapping competitors.",
         "settings": ["TAVILY_API_KEY"],
         "get_key": "https://app.tavily.com",
+    },
+    {
+        "id": "brave",
+        "name": "Brave Search",
+        "purpose": "Web search from Brave's own index, used alongside the others. A second index means fewer blind spots. "
+        "Free monthly credit covers light use.",
+        "settings": ["BRAVE_API_KEY"],
+        "get_key": "https://api-dashboard.search.brave.com",
+    },
+    {
+        "id": "exa",
+        "name": "Exa",
+        "purpose": "Meaning-based web search, good at finding products like yours, so especially useful for mapping competitors.",
+        "settings": ["EXA_API_KEY"],
+        "get_key": "https://dashboard.exa.ai/api-keys",
     },
     {
         "id": "hackernews",

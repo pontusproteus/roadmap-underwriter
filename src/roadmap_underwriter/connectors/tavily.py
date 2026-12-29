@@ -24,6 +24,13 @@ def _published(value: str | None) -> datetime | None:
     return None
 
 
+def web_signal(url: str, title: str, excerpt: str, observed_at: datetime) -> Signal:
+    """A web page as evidence. The id comes from the address alone, so a page that two search
+    services both find is one source, not two."""
+    return Signal(id="web:" + hashlib.sha1(url.encode()).hexdigest()[:10], source="web", title=title, url=url,
+                  excerpt=excerpt, observed_at=observed_at)
+
+
 def signals_from_results(results: list[dict], now: datetime | None = None) -> list[Signal]:
     """Convert Tavily result items into signals."""
     now = now or datetime.now(timezone.utc)
@@ -53,6 +60,10 @@ class TavilyConnector:
         if not self.api_key:
             raise RuntimeError("Add a Tavily key in Settings to search the web.")
         self.client = client or httpx.Client(timeout=30)
+
+    def check(self) -> str:
+        self.search("product roadmap", 1)
+        return "Tavily accepted the key."
 
     def search(self, query: str, max_results: int = 4) -> list[Signal]:
         try:

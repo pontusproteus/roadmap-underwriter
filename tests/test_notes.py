@@ -25,7 +25,7 @@ def untested(book):
     ("low", "supports", 0.35, "weak"),          # some support, but can't carry it alone
     ("medium", "supports", 0.70, "holding"),
     ("high", "supports", 0.70, "holding"),
-    ("low", "contradicts", 0.30, "contradicted"),  # capped at 0.35, then -0.05
+    ("low", "contradicts", 0.30, "untested"),  # capped at 0.35, then -0.05; too weak to overturn it alone
     ("medium", "contradicts", 0.25, "contradicted"),
     ("high", "contradicts", 0.15, "contradicted"),
 ])

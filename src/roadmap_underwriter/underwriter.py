@@ -241,7 +241,11 @@ def score_assumption(a: Assumption) -> None:
     a.confidence = round(conf, 2)
     a.holding = a.confidence >= HOLDING_THRESHOLD
 
-    supported, contradicted = bool(supports), bool(against)
+    # Scepticism cuts both ways: low-trust evidence (indirect, or a note you trust little)
+    # can't carry an assumption on its own, and it can't overturn one on its own either.
+    # It still lowers confidence a little; "not holding" needs evidence that counts.
+    supported = bool(supports)
+    contradicted = any(TRUST[effective_trust(link)][0] for link in against)
     if not (supported or contradicted):
         a.status = "untested"
     elif a.holding:

@@ -236,7 +236,7 @@ def test_bets_need_evidence_on_half_their_assumptions_to_be_rated():
     ("web:1", "direct", "supports", 0.7, "holding"),
     ("web:1", "indirect", "supports", 0.35, "weak"),        # general advice can't carry an assumption
     ("web:1", None, "contradicts", 0.15, "contradicted"),   # older evidence without a strength counts as direct
-    ("web:1", "indirect", "contradicts", 0.30, "contradicted"),  # capped at 0.35, then only -0.05
+    ("web:1", "indirect", "contradicts", 0.30, "untested"),  # -0.05, but general advice can't overturn it alone either
     ("clar:1", None, "supports", 0.7, "holding"),           # your own answers count as medium
     ("clar:1", None, "contradicts", 0.25, "contradicted"),  # capped, then -0.10
 ])

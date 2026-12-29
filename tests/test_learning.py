@@ -196,3 +196,41 @@ def test_suggest_checks_for_one_bets_assumptions_only():
     assert f"- {a.id} |" in llm.prompts[0] and llm.prompts[0].count(" | bet: ") == 1
     assert book.experiments[-1]["success"] == "Two of three say yes"
     assert learning.suggest_tests(book, llm, only=[a.id]) == 0, "not suggested twice"
+
+
+def test_one_test_can_settle_several_assumptions_and_existing_tests_are_reused():
+    book = _book()
+    for b in book.bets:
+        for a in b.assumptions:
+            a.status, a.importance = "untested", "high"
+    learning.refresh(book)
+    ids = [r["assumption_id"] for r in book.risks if r["needs_test"]][:4]
+    old = learning.add_experiment(book, ids[3], "Ten calls", status="suggested")
+    learning.refresh(book)
+    llm = Fake(lambda p: {"tests": [
+        {"reuse": "", "assumption_ids": [ids[0], ids[1]], "title": "Side-by-side on one real decision", "method": "Trial",
+         "plan": "", "success": "Two of three prefer it", "effort": "a day"},
+        {"reuse": old["id"], "assumption_ids": [ids[2]], "title": "", "method": "", "plan": "", "success": "", "effort": ""},
+    ]})
+    assert learning.suggest_tests(book, llm) == 1
+    assert "Ten calls" in llm.prompts[0], "the model sees the tests already there"
+    new = book.experiments[-1]
+    assert learning.covers(new) == [ids[0], ids[1]]
+    assert ids[2] in learning.covers(next(e for e in book.experiments if e["id"] == old["id"]))
+    learning.refresh(book)
+    assert not any(r["needs_test"] for r in book.risks if r["assumption_id"] in ids[:3])
+    # one result becomes evidence on both assumptions
+    learning.update_experiment(book, new["id"], status="planned")
+    learning.record_result(book, new["id"], "Two of three preferred the tool.", "supports")
+    for aid in ids[:2]:
+        _, a = learning._find(book, aid)
+        assert any(l.signal_id == f"exp:{new['id']}" for l in a.links)
+
+
+def test_suggestions_stop_while_too_many_are_waiting():
+    book = _book()
+    a = book.bets[0].assumptions[0]
+    for i in range(learning.WAITING_CAP):
+        learning.add_experiment(book, a.id, f"T{i}", status="suggested")
+    with pytest.raises(RuntimeError, match="waiting for you"):
+        learning.suggest_tests(book, Fake({"tests": []}))
