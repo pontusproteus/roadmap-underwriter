@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 038 — You can keep working while a job runs
+
+**Date:** 2026-12-29
+**Decision:** While a job runs (re-assess, search, summary and the rest), the header shows what's running, every job button on any page you open is disabled (the one that started it shows its progress), and an action that can't run yet says why instead of doing nothing. If you move to another page or roadmap meanwhile, the job no longer pulls you back when it finishes: your page refreshes with the results, and the header says it finished, with a link to the result.
+**Why:** Buttons drawn after a job started looked clickable but silently did nothing, and a finishing job yanked you off whatever you'd moved on to.
+
 ## 037 — Weak evidence can't overturn an assumption alone; fewer, shared tests; Brave and Exa
 
 **Date:** 2026-12-29

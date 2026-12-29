@@ -588,6 +588,11 @@
   .dc-counts { color: var(--ink-soft); }
   .rating { font-size: 3rem; width: 3.75rem; height: 3.75rem; }
 
+  #job-status { font-size: var(--t-sm); color: var(--ink); background: var(--accent-soft); padding: 0.35rem 0.75rem; border-radius: 999px; display: inline-flex; gap: 0.4rem; align-items: center; }
+  #job-status .note { font-size: var(--t-xs); }
+  .spinner { width: 0.8rem; height: 0.8rem; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-right-color: var(--accent); } }
   .stale-tag { background: var(--watch-soft); color: var(--watch); border-color: transparent; }
 
   /* Cards: one look for every boxed panel */
@@ -611,6 +616,7 @@
   <h1>Roadmap Underwriter</h1>
   <label>Roadmap <select id="books" aria-label="Roadmap"></select></label>
   <button class="btn quiet small" id="delete-book" title="Delete this roadmap" hidden>Delete</button>
+  <span id="job-status" role="status" aria-live="polite" hidden></span>
   <button class="btn quiet" id="open-settings">Settings</button>
   <button class="btn" id="new">New roadmap</button>
 </header>
@@ -1102,7 +1108,7 @@ function wireNotes(betId) {
   const aidOf = (el) => el.closest(".assumption").querySelector(".a-head").dataset.aid;
   $("#file").querySelectorAll(".note-form").forEach((form) => form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (jobRunning) return;
+    if (jobRunning) return notice("One thing at a time", "Wait for the current job to finish. It's shown at the top of the page.");
     const f = new FormData(form);
     const btn = form.querySelector("button[type=submit]");
     btn.disabled = true;
@@ -2245,20 +2251,83 @@ function writeDirections() {
 const JOB_BUTTONS = ["#check-code", "#estimate", "#write-summary", "#write-directions", "#new", "#upload-go", "#reassess"];
 let jobRunning = false;
 
+// --- Jobs: one at a time, and you can keep working while it runs ------------------------------
+// While a job runs, every job button on any page you open is disabled (the one that started it
+// shows its progress), and the header says what's running. If you move to another page or
+// roadmap meanwhile, the job doesn't pull you back: your page refreshes with the results and
+// the header links to where the job would have taken you.
+
+const jobButtons = () => document.querySelectorAll([...JOB_BUTTONS, "[data-job]"].join(","));
+let job = null;  // { key, busyText, moved, landing }
+let here = null; // what the person is looking at: { fn, args }
+let userTick = false;  // true during a person's own click or choice, so their navigation is told apart from a job's
+
+function lockJobButtons() {
+  if (!jobRunning) return;
+  jobButtons().forEach((b) => {
+    const mine = job && b.id && b.id === job.key;
+    if (!b.disabled) b.disabled = true;
+    if (mine && b.getAttribute("aria-busy") !== "true") { b.textContent = job.busyText; b.setAttribute("aria-busy", "true"); }
+    else if (!mine && !b.title) b.title = "Wait for the current job to finish";
+  });
+}
+new MutationObserver(lockJobButtons).observe(document.body, { childList: true, subtree: true });
+["click", "change"].forEach((type) => document.addEventListener(type, (e) => {
+  if (e.target.closest("dialog")) return;
+  userTick = true;
+  setTimeout(() => { userTick = false; });
+}, true));
+
+// Each page opener notes where the person is, and while a job runs it holds back the job's own
+// page if they've moved on, keeping it as the job's landing instead.
+function tracked(fn) {
+  const wrapped = function (...args) {
+    if (jobRunning && !userTick && job?.moved) { job.landing = { fn: wrapped, args }; return; }
+    if (jobRunning && userTick && job) job.moved = true;
+    if (!jobRunning || userTick) here = { fn: wrapped, args, book: $("#books").value };
+    else job.landing = { fn: wrapped, args };
+    return fn.apply(this, args);
+  };
+  return wrapped;
+}
+
+function jobStatus(text, link) {
+  const el = $("#job-status");
+  el.hidden = !text;
+  el.innerHTML = text ? `${text}${link ? ` <button class="link" id="job-status-open">${link}</button>` : ""}` : "";
+}
+
 async function runJob(btn, busyText, work) {
-  if (jobRunning) return;
+  if (jobRunning) return notice("One thing at a time", "Wait for the current job to finish. It's shown at the top of the page.");
   jobRunning = true;
+  job = { key: btn.id || "", busyText, moved: false, landing: null, book: $("#books").value };
   const idle = btn.textContent;
-  const jobButtons = () => document.querySelectorAll([...JOB_BUTTONS, "[data-job]"].join(","));
-  jobButtons().forEach((b) => { b.disabled = true; });
   btn.textContent = busyText;
   btn.setAttribute("aria-busy", "true");
+  lockJobButtons();
+  jobStatus(`<span class="spinner" aria-hidden="true"></span>${esc(busyText.replace(/…$/, ""))}… <span class="note">You can keep working.</span>`);
+  let finished = job;
   try {
     await work();
   } finally {
     jobRunning = false;
-    jobButtons().forEach((b) => { b.disabled = false; });
+    job = null;
+    jobButtons().forEach((b) => { b.disabled = false; if (b.title === "Wait for the current job to finish") b.title = ""; });
     if (btn.isConnected) { btn.textContent = idle; btn.removeAttribute("aria-busy"); }
+    jobStatus("");
+    if (finished.moved && here) {
+      // Put the person back where they went, with fresh data, and offer the job's result.
+      if ($("#books").value !== here.book) { $("#books").value = here.book; await openBook(here.book); }
+      else if (openBookId) { book = await api(`/api/books/${encodeURIComponent(openBookId)}`); signals = Object.fromEntries(book.signals.map((s) => [s.id, s])); renderLedger(); }
+      here.fn(...here.args);
+      const landing = finished.landing;
+      jobStatus(`${esc(busyText.replace(/…$/, ""))}: finished.`, landing ? "Show the result" : "");
+      $("#job-status-open")?.addEventListener("click", async () => {
+        jobStatus("");
+        if ($("#books").value !== finished.book) { $("#books").value = finished.book; await openBook(finished.book); }
+        landing.fn(...landing.args);
+      });
+    }
   }
 }
 
@@ -3175,6 +3244,9 @@ $("#upload-form").addEventListener("submit", async (e) => {
   });
 });
 
+openSteps = tracked(openSteps); openLearn = tracked(openLearn); openSummary = tracked(openSummary);
+openPortfolio = tracked(openPortfolio); openDirections = tracked(openDirections); openContext = tracked(openContext);
+openSources = tracked(openSources); openCompetitors = tracked(openCompetitors); openBet = tracked(openBet);
 loadBooks().catch((err) => { $("#file").innerHTML = `<p class="error">${esc(err.message)}</p>`; });
 </script>
 </body>
