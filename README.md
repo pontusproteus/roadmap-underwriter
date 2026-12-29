@@ -196,7 +196,7 @@ Most runs take under a minute.
 
 ### Next steps: the order to work in
 
-Every roadmap opens on **Next steps**, at the top of the sidebar. It lists the work in order, each step marked done, not done yet, or out of date because something changed since, with one button for each:
+Every roadmap opens on **Next steps**, at the top of the sidebar. It lists the work in order, each with a label saying where it stands: **Your turn** (only you can do it, like answering questions), **Due** (ready to run, or out of date because something changed since), **Optional**, or **Done**. Answers don't change anything on their own: answering a question makes **Re-assess** due, and its line says what you've changed since the last assessment.
 
 1. Assess the roadmap
 2. Answer the model's questions
@@ -210,7 +210,7 @@ Every roadmap opens on **Next steps**, at the top of the sidebar. It lists the w
 10. Write the executive summary
 11. Suggest directions (optional)
 
-**Bring everything up to date** runs the steps that are due, in that order, and re-checks after each one, because one step can make a later one out of date (a re-assessment adds assumptions the last search hasn't seen). It stops at the first failure and keeps what was done. Answering questions is up to you, so it's never run for you. Searches and competitor maps count as out of date after 30 days. Below the steps, **What changed recently** lists the bets flagged in the last search and links to what the last re-assessment changed.
+The box at the top separates **Your turn** from **Ready to run**. **Bring everything up to date** runs the ready steps, in that order, and re-checks after each one, because one step can make a later one out of date (a re-assessment adds assumptions the last search hasn't seen). It stops at the first failure and keeps what was done. Answering questions is up to you, so it's never run for you. Searches and competitor maps count as out of date after 30 days. Below the steps, **What changed recently** lists the bets flagged in the last search and links to what the last re-assessment changed.
 
 ![Next steps: the order to work in, with what's done and what's out of date](docs/img/steps.png)
 

@@ -24,6 +24,13 @@ from roadmap_underwriter.underwriter import _clean_statement, score_bet, verify_
 MAX_TEXT = 4000
 
 
+def mark_stale(book: Book, reason: str) -> None:
+    """Note that a re-assessment is needed, and why, so the app can say what it would apply."""
+    book.needs_reassessment = True
+    if reason not in book.pending:
+        book.pending.append(reason)
+
+
 def _bet(book: Book, bet_id: str):
     for bet in book.bets:
         if bet.id == bet_id:
@@ -146,7 +153,7 @@ def add_context(book: Book, text: str, question_id: str | None = None) -> Signal
         question.answer_id = signal.id
         question.unknown = False
     book.signals.append(signal)
-    book.needs_reassessment = True
+    mark_stale(book, "answers" if question else "context")
     return signal
 
 
@@ -162,7 +169,7 @@ def remove_context(book: Book, context_id: str) -> None:
             for link in a.links:
                 if link.signal_id == context_id:
                     link.verified = False  # no longer backed by anything
-    book.needs_reassessment = True
+    mark_stale(book, "context")
     rescore(book)
 
 
@@ -219,7 +226,7 @@ def edit_document(book: Book, name: str, text: str, max_chars: int = 100_000) ->
                 else:
                     link.verified = False
                     lost += 1
-    book.needs_reassessment = True
+    mark_stale(book, "documents")
     rescore(book)
     return lost
 
@@ -244,7 +251,7 @@ def set_stage(book: Book, stage: str | None = None, goal: str | None = None) -> 
         changed |= goal != book.learning_goal
         book.learning_goal = goal
     if changed and book.assessed_at:
-        book.needs_reassessment = True
+        mark_stale(book, "stage")
 
 
 def set_unknown(book: Book, question_id: str, unknown: bool = True) -> None:

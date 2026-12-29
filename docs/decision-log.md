@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 031 — Fewer questions, by rule; Next steps says whose turn it is
+
+**Date:** 2026-12-29
+**Decision:** A question is kept only if the model says a likely answer would change an assumption's status or whether a bet belongs on the roadmap. Questions about low-importance assumptions are dropped, and each assumption is asked about once, ever. Re-assessment tells the model that asking nothing is the usual result. On Next steps, every step carries a label (Your turn, Due, Optional, Done); the top box separates what only you can do from what can be run; and Re-assess says what changed since the last assessment.
+**Why:** Every re-assessment came back with exactly two questions, the cap, so answering just produced more questions. A prompt asking for restraint wasn't enough; a rule is. On Next steps, answering questions didn't change the "steps due" count because that count only covered steps the app can run, and answering made re-assessment due in its place. The labels make that visible.
+
 ## 030 — Two uses on one record: exploring a new product, and reviewing a roadmap
 
 **Date:** 2026-12-28

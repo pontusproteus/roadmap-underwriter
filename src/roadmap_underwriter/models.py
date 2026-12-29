@@ -227,6 +227,7 @@ class Book(BaseModel):
     questions: list[Question] = []
     assessed_at: datetime | None = None
     needs_reassessment: bool = False      # context or sources changed since the last assessment
+    pending: list[str] = []               # what changed since: "answers", "context", "documents", "sources", "stage"
     stage: Stage = Stage.VALIDATING       # how mature the product is; shapes what the review asks
     from_idea: bool = False               # started from an idea brief rather than a roadmap
     learning_goal: str = ""               # what the team is trying to find out right now

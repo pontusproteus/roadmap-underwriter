@@ -74,6 +74,7 @@ def export_page(book: Book, scope: str = "roadmap", bet_id: str | None = None, i
     # Working material that isn't the result: questions, answers and the original texts.
     book.questions = []
     book.needs_reassessment = False
+    book.pending = []
     if not include_sources:
         _quotes_only(book)
     view = {"roadmap": None, "bet": {"bet": bet_id}, "card": {"card": bet_id}}[scope]

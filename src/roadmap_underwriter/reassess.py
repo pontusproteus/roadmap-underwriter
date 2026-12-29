@@ -45,7 +45,10 @@ or assumption, even if you reword it. Use "" for a new one.
 - Items marked "edited by the team" were changed by a person: keep them, with their \
 wording, unless the team's own context contradicts them.
 - Re-check all evidence from the documents and context.
-- Ask new questions only about what's still unclear."""
+- Ask new questions only about what's still unclear. After a re-assessment, asking none is \
+the usual and expected result: ask one only if something new (a new source, a new bet, or \
+an answer that opened a new gap) left an important assumption genuinely undecided. Never \
+ask again about an assumption that already has an answered or "don't know yet" question."""
 
 
 def _current(book: Book) -> str:
@@ -196,9 +199,11 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
         comp.overlaps = [o for o in comp.overlaps if o.bet_id in kept]
     # Answered and "don't know yet" questions stay; unanswered ones are replaced by at most two new ones.
     kept_q = [q for q in book.questions if q.answer_id or q.unknown]
-    book.questions = kept_q + build_questions(result.get("questions", []), bets, LATER_QUESTIONS)
+    asked = {q.assumption_id for q in book.questions if q.assumption_id}  # one question per assumption, ever
+    book.questions = kept_q + build_questions(result.get("questions", []), bets, LATER_QUESTIONS, asked)
     book.changes = _changes(before, bets)
     book.changes_at = now or datetime.now(timezone.utc)
     book.assessed_at = now or datetime.now(timezone.utc)
     book.needs_reassessment = False
+    book.pending = []
     return book

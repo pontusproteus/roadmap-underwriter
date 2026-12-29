@@ -215,6 +215,12 @@
   .step-state { display: block; font-size: 0.9rem; margin-top: 0.2rem; }
   .step.is-stale .step-state, .step.is-todo .step-state { color: var(--watch); }
   .step .btn { white-space: nowrap; }
+  .step-chip { display: inline-block; font: 500 0.75rem/1.5 var(--sans); padding: 0 0.4rem; border: 1px solid var(--rule); border-radius: 3px; margin-left: 0.35rem; vertical-align: 0.1em; color: var(--ink-soft); }
+  .step-chip.due { border-color: var(--watch); color: var(--watch); }
+  .step-chip.yours { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+  .step-chip.done { color: var(--good, #2f6b3a); border-color: transparent; padding-left: 0; }
+  .step.is-yours .mark { color: var(--ink); }
+  .step.is-optional .step-state { color: var(--ink-soft); }
   .step.is-running .step-state { color: var(--ink); font-style: italic; }
   .update-all { max-width: 72ch; padding: 0.9rem 1rem; background: #fff; border: 1px solid var(--rule); margin: 0.5rem 0 1rem; }
   .update-all p { margin: 0.3rem 0; }
@@ -693,7 +699,7 @@ function renderLedger() {
     nav.innerHTML = `<h2>No bets found</h2>`;
     return;
   }
-  const todo = (STATIC || EXPORTED) ? 0 : steps().filter((x) => x.state === "todo" || x.state === "stale").length;
+  const todo = (STATIC || EXPORTED) ? 0 : steps().filter((x) => x.state === "yours" || (!x.optional && (x.state === "todo" || x.state === "stale"))).length;
   const row = (view, mark, label, note, count) => `
     <button class="bet-row market-row" data-view="${view}">
       <span class="letter" aria-hidden="true">${mark}</span>
@@ -1579,10 +1585,10 @@ function steps() {
       state: book.assessed_at ? "done" : "todo", status: book.assessed_at ? `Done ${ago(book.assessed_at)}` : "Not assessed" },
     { key: "questions", title: qs ? `Answer ${qs} ${qs === 1 ? "question" : "questions"}` : "Answer the model's questions",
       what: "Where the model had to guess. Pick an answer, write your own, or say you don't know yet.",
-      state: qs ? "todo" : "done", status: qs ? "Waiting for you" : "None open", action: "Answer", open: () => openContext() },
+      state: qs ? "yours" : "done", status: qs ? "Only you can do this. Your answers take effect when you re-assess." : "None open", action: "Answer", open: () => openContext() },
     { key: "reassess", title: "Re-assess", what: "Applies your answers, edits and new sources, keeping notes and evidence.",
       state: book.needs_reassessment ? "stale" : "done",
-      status: book.needs_reassessment ? "You've changed answers, sources or the stage since the last assessment" : "Nothing new to apply",
+      status: book.needs_reassessment ? pendingText() : "Nothing new to apply",
       action: "Re-assess", run: "reassess" },
     { key: "tests", title: "Plan tests for the riskiest assumptions", optional: book.stage !== "exploring",
       what: "The cheapest way to find out about each assumption that would sink a bet. You decide which to run.",
@@ -1631,7 +1637,22 @@ function steps() {
 }
 
 const STEP_VIEW = { tests: "learn", "interview-guide": "learn", check: null, competitors: "competitors", code: "sources", economics: "portfolio", summary: "summary", directions: "directions", reassess: "context" };
-const STEP_MARK = { done: "✓", todo: "○", stale: "!", off: "–", running: "…" };
+const STEP_MARK = { done: "✓", todo: "○", stale: "!", off: "–", running: "…", optional: "○", yours: "→" };
+const PENDING_WORD = { answers: "answered questions", context: "added or removed context", documents: "edited a document", sources: "added or updated sources", stage: "changed the stage" };
+function pendingText() {
+  const words = (book.pending || []).map((r) => PENDING_WORD[r]).filter(Boolean);
+  if (!words.length) return "You've changed answers, sources or the stage since the last assessment";
+  const list = words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0];
+  return `Since the last assessment you've ${list}. Re-assess to apply ${words.length > 1 || words[0].endsWith("s") ? "them" : "it"}`;
+}
+// What each step's state means, said in words beside it.
+function stepLabel(x) {
+  if (x.state === "done") return ["Done", "done"];
+  if (x.state === "off") return x.run ? ["Can't run yet", "off"] : x.key === "results" ? ["Nothing to record yet", "off"] : ["Optional", "optional"];
+  if (x.state === "yours") return ["Your turn", "yours"];
+  if (x.optional) return ["Optional", "optional"];
+  return [x.state === "stale" ? "Due: out of date" : "Due", "due"];
+}
 
 // Draws straight away from the last known service status, then checks it in the background and
 // redraws only if this page is still the one showing (another view may have opened meanwhile).
@@ -1651,6 +1672,7 @@ function drawSteps(result) {
   if (!svc.live) svc.web = false;
   const list = steps();
   const due = list.filter((x) => x.run && !x.optional && (x.state === "todo" || x.state === "stale"));
+  const yours = list.filter((x) => x.state === "yours");
   const flags = book.last_checked ? book.flags.filter((f) => f.raised_at === book.last_checked) : [];
   $("#file").innerHTML = `
     <div class="file-head" style="grid-template-columns: 1fr"><div>
@@ -1659,17 +1681,17 @@ function drawSteps(result) {
       ${stageLine()}
     </div></div>
     ${result ? `<div class="source-result" role="status">${result}</div>` : ""}
-    ${!svc.live ? `<p class="note">Most steps need an Anthropic key. Add it in Settings.</p>` : due.length ? `<div class="update-all">
-      <p><strong>${due.length} ${due.length === 1 ? "step is" : "steps are"} due.</strong> Bring everything up to date runs them in order: ${due.map((x) => x.title.toLowerCase()).join(", ")}.
-        ${openQuestions().length ? "Answering questions is up to you, so it's not included." : ""}</p>
-      <p><button class="btn" id="update-all" data-job>Bring everything up to date</button> <span class="note">Each step is a model call; searches use your Tavily credits.</span></p>
-    </div>` : `<p class="note">Everything is up to date.</p>`}
-    <ol class="steps">${list.map((x) => `<li class="step is-${x.state}" id="step-${x.key}">
-      <span class="mark" aria-hidden="true">${STEP_MARK[x.state]}</span>
-      <span><span class="step-title">${esc(x.title)}</span><span class="step-what">${esc(x.what)}</span><span class="step-state">${esc(x.status)}</span></span>
+    ${yours.length || due.length ? `<div class="update-all">
+      ${yours.length ? `<p><strong>Your turn:</strong> ${yours.map((x) => `<button class="link" data-step="${x.key}">${esc(x.title.toLowerCase())}</button>`).join(", ")}. Nothing changes in the assessment until you re-assess.</p>` : ""}
+      ${!svc.live ? `<p class="note">The other steps need an Anthropic key. Add it in Settings.</p>` : due.length ? `<p><strong>Ready to run:</strong> ${due.map((x) => x.title.toLowerCase()).join(", ")}.${yours.length && due.some((x) => x.key === "reassess") ? " Best after you've answered, so one re-assessment applies everything." : ""}</p>
+      <p><button class="btn" id="update-all" data-job>Bring everything up to date</button> <span class="note">Runs the ready steps in order. Each is a model call; searches use your Tavily credits.</span></p>` : ""}
+    </div>` : !svc.live ? `<p class="note">Most steps need an Anthropic key. Add it in Settings.</p>` : `<p class="note">Everything is up to date. Optional steps are below if you want them.</p>`}
+    <ol class="steps">${list.map((x) => { const [label, kind] = stepLabel(x); const cls = kind === "optional" ? "optional" : x.state; return `<li class="step is-${cls}" id="step-${x.key}">
+      <span class="mark" aria-hidden="true">${STEP_MARK[cls]}</span>
+      <span><span class="step-title">${esc(x.title)} <span class="step-chip ${kind}">${label}</span></span><span class="step-what">${esc(x.what)}</span><span class="step-state">${esc(x.status)}</span></span>
       <span>${x.action && (x.run || x.open) && !(x.state === "off" && x.run) && !(x.key === "reassess" && x.state === "done") && !(x.key === "questions" && x.state === "done")
-        ? `<button class="btn ${x.state === "done" || x.state === "off" ? "quiet" : ""}" data-step="${x.key}" ${x.run ? "data-job" : ""}>${esc(x.action)}</button>` : ""}</span>
-    </li>`).join("")}</ol>
+        ? `<button class="btn ${x.state === "done" || x.state === "off" || kind === "optional" ? "quiet" : ""}" data-step="${x.key}" ${x.run ? "data-job" : ""}>${esc(x.action)}</button>` : ""}</span>
+    </li>`; }).join("")}</ol>
     ${flags.length || (book.changes || []).length ? `<section class="recent"><h3>What changed recently</h3><ul>
       ${flags.map((f) => `<li><button class="link" data-goto="${esc(f.bet_id)}">${esc(book.bets.find((b) => b.id === f.bet_id)?.title || f.bet_id)}</button>: ${f.direction === "weakened" ? "weakened" : "strengthened"} in the search on ${day(f.raised_at)}.</li>`).join("")}
       ${(book.changes || []).length ? `<li>The last re-assessment changed ${book.changes.length} ${book.changes.length === 1 ? "assumption" : "assumptions"}. <button class="link" data-step-open="context">See what changed</button></li>` : ""}
@@ -2146,7 +2168,7 @@ async function openContext(focusQuestion) {
       </div>
     </div>
     <div class="${book.needs_reassessment ? "stale" : "reassess-row"}">
-      <span>${book.needs_reassessment ? "You've changed the context, documents or stage since the last assessment. Re-assess to apply your changes." : "Re-assessing revises the current assessment. Your notes, web evidence and edits are kept."}</span>
+      <span>${book.needs_reassessment ? `${pendingText()}.` : "Re-assessing revises the current assessment. Your notes, web evidence and edits are kept."}</span>
       <button class="btn ${book.needs_reassessment ? "" : "quiet"}" id="reassess">Re-assess roadmap</button>
     </div>
 

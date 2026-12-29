@@ -160,7 +160,7 @@ def apply_import(
         _new_document(book, name, text)
     book.imports = [r for r in book.imports if r is not record] + [new_record]
     if book.assessed_at:
-        book.needs_reassessment = True
+        edits.mark_stale(book, "sources")
     return change
 
 

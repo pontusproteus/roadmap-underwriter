@@ -90,6 +90,10 @@ change (1 for its first), or 0 if none in particular
 - "why": what you assumed instead
 - "would_change": what the answer could change, in a few words, e.g. "could move this \
 from untested to holding, or to contradicted"
+- "decides": "status" if a likely answer would move the assumption to a different status, \
+"on_roadmap" if it decides whether a bet belongs on the roadmap at all, or "detail" if it \
+would only sharpen wording or nudge confidence. Questions marked "detail" are dropped, so \
+be honest
 - "options": two or three short, likely answers, written as the team would say them, \
 so they can pick one
 Don't ask about anything already answered in a "clar:" section, or that the team has \
@@ -167,9 +171,10 @@ SCHEMA = {
                     "question": {"type": "string"},
                     "why": {"type": "string"},
                     "would_change": {"type": "string"},
+                    "decides": {"type": "string", "enum": ["status", "on_roadmap", "detail"]},
                     "options": {"type": "array", "items": {"type": "string"}},
                 },
-                "required": ["bet", "assumption", "question", "why", "would_change", "options"],
+                "required": ["bet", "assumption", "question", "why", "would_change", "decides", "options"],
             },
         },
     },
@@ -331,17 +336,27 @@ def build_assumption(ra: dict, assumption_id: str, by_id: dict[str, Signal]) -> 
     )
 
 
-def build_questions(raw: list[dict], bets: list[Bet], limit: int = FIRST_QUESTIONS) -> list[Question]:
-    questions = []
+def build_questions(raw: list[dict], bets: list[Bet], limit: int = FIRST_QUESTIONS,
+                    asked: set[str] | None = None) -> list[Question]:
+    """Keep only questions that could change something, by rule.
+
+    Dropped: ones the model itself says would only sharpen detail, ones about an assumption
+    the bet barely depends on, and a second question about the same assumption, including
+    one already asked in an earlier round (`asked`)."""
+    questions, seen = [], set(asked or ())
     for q in raw:
         if len(questions) >= limit:
             break
         text = str(q.get("question", "")).strip()
-        if not text:
+        if not text or q.get("decides") == "detail":
             continue
         n, k = q.get("bet") or 0, q.get("assumption") or 0
         bet = bets[n - 1] if isinstance(n, int) and 1 <= n <= len(bets) else None
         assumption = bet.assumptions[k - 1] if bet and isinstance(k, int) and 1 <= k <= len(bet.assumptions) else None
+        if assumption:
+            if assumption.importance == "low" or assumption.id in seen:
+                continue
+            seen.add(assumption.id)
         options = [str(o).strip()[:200] for o in q.get("options", []) if str(o).strip()][:3]
         questions.append(Question(
             id=f"q-{uuid.uuid4().hex[:8]}", bet_id=bet.id if bet else None, question=text,

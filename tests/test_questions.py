@@ -59,7 +59,7 @@ def test_reassess_records_changes_caps_questions_and_keeps_dont_know():
 
     assert "doesn't know the answer to yet" in llm.prompts[-1] and currency.question in llm.prompts[-1]
     open_q = [q for q in book.questions if not q.answer_id and not q.unknown]
-    assert len(open_q) == LATER_QUESTIONS, "re-assessing asks at most two new questions"
+    assert 1 <= len(open_q) <= LATER_QUESTIONS, "re-assessing asks at most two new questions, one per assumption"
     assert committed not in book.questions, "an unanswered old question is replaced"
     assert trust in book.questions and currency in book.questions and currency.unknown
 
@@ -99,3 +99,36 @@ def test_question_api(monkeypatch, tmp_path):
     book = client.get(f"/api/books/{res.json()['id']}").json()
     assert next(q for q in book["questions"] if q["id"] == "q-demo3")["unknown"]
     assert client.patch("/api/books/demo/questions/q-nope", json={"unknown": True}).status_code == 400
+
+
+def test_questions_that_change_nothing_are_dropped_by_rule():
+    from roadmap_underwriter.demo import build_demo_book
+    from roadmap_underwriter.underwriter import build_questions
+
+    bets = build_demo_book().bets
+    a1, a2 = bets[0].assumptions[0], bets[0].assumptions[1]
+    a2.importance = "low"
+    raw = [
+        {"bet": 1, "assumption": 1, "question": "Only sharpens wording?", "why": "", "would_change": "", "decides": "detail", "options": []},
+        {"bet": 1, "assumption": 2, "question": "About a minor assumption?", "why": "", "would_change": "", "decides": "status", "options": []},
+        {"bet": 1, "assumption": 1, "question": "Decides it?", "why": "", "would_change": "", "decides": "status", "options": []},
+        {"bet": 1, "assumption": 1, "question": "Same assumption again?", "why": "", "would_change": "", "decides": "status", "options": []},
+        {"bet": 0, "assumption": 0, "question": "Who is the customer?", "why": "", "would_change": "", "decides": "on_roadmap", "options": []},
+    ]
+    kept = [q.question for q in build_questions(raw, bets)]
+    assert kept == ["Decides it?", "Who is the customer?"]
+    # an assumption asked about in an earlier round isn't asked about again
+    assert [q.question for q in build_questions(raw, bets, asked={a1.id})] == ["Who is the customer?"]
+
+
+def test_answers_say_why_a_reassessment_is_due():
+    from roadmap_underwriter import edits
+    from roadmap_underwriter.demo import build_demo_book
+
+    book = build_demo_book()
+    q = book.questions[0]
+    edits.add_context(book, "They're committed for Q1.", q.id)
+    edits.add_context(book, "Another answer.", q.id)
+    assert book.needs_reassessment and book.pending == ["answers"]
+    edits.set_stage(book, "scaling")
+    assert book.pending == ["answers", "stage"]
