@@ -72,6 +72,7 @@ class Economics(BaseModel):
     value_per_year: float | None = None   # in the book's currency, if it works
     cost_weeks: float | None = None       # team-weeks to deliver
     delay_per_month: float | None = None  # value lost for each month it ships later
+    time_budget_hours: float | None = None  # side projects: hours worth putting in before you'd want a sign it's working
     basis: str = ""                        # how the numbers were reached, with references
     set_by: str = "model"                  # "you" or "model"; your numbers are never overwritten
     updated_at: datetime | None = None
@@ -231,6 +232,8 @@ class Book(BaseModel):
     needs_reassessment: bool = False      # context or sources changed since the last assessment
     pending: list[str] = []               # what changed since: "answers", "context", "documents", "sources", "stage"
     stage: Stage = Stage.VALIDATING       # how mature the product is; shapes what the review asks
+    stakes: str = ""                      # what's riding on it: "side" (own time, for its own sake), "team" or "company"; "" not said
+    build: str = ""                       # how it's built: "solo-ai" (one person with AI coding help), "small" or "large" team; "" not said
     from_idea: bool = False               # started from an idea brief rather than a roadmap
     learning_goal: str = ""               # what the team is trying to find out right now
     directions: Directions | None = None

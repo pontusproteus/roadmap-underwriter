@@ -231,7 +231,8 @@ def edit_document(book: Book, name: str, text: str, max_chars: int = 100_000) ->
     return lost
 
 
-def set_stage(book: Book, stage: str | None = None, goal: str | None = None) -> None:
+def set_stage(book: Book, stage: str | None = None, goal: str | None = None,
+              stakes: str | None = None, build: str | None = None) -> None:
     """Change the product's stage or what the team is trying to find out.
 
     Both shape what the review asks, so a change marks the roadmap for re-assessment.
@@ -250,6 +251,18 @@ def set_stage(book: Book, stage: str | None = None, goal: str | None = None) -> 
         goal = goal.strip()[:500]
         changed |= goal != book.learning_goal
         book.learning_goal = goal
+    from roadmap_underwriter.stage import BUILD, STAKES
+
+    if stakes is not None:
+        if stakes and stakes not in STAKES:
+            raise ValueError("What's at stake must be side, team or company.")
+        changed |= stakes != book.stakes
+        book.stakes = stakes
+    if build is not None:
+        if build and build not in BUILD:
+            raise ValueError("How it's built must be solo-ai, small or large.")
+        changed |= build != book.build
+        book.build = build
     if changed and book.assessed_at:
         mark_stale(book, "stage")
 

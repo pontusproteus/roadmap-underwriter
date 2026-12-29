@@ -50,12 +50,53 @@ _NEXT_STEPS = {
 }
 
 
+# What's riding on it. A side project built for its own sake isn't judged like a company's
+# make-or-break investment: the same scoring rules, a different conversation.
+STAKES = {
+    "side": ("Side project", "Your own time, built for its own sake and curiosity about where it could go."),
+    "team": ("Team bet", "A team's time and budget; a wrong call costs weeks of work."),
+    "company": ("Company bet", "A significant investment; a wrong call is expensive for the business."),
+}
+_STAKES_RULE = {
+    "side": (
+        "This is a side project: the maker builds it in their own time, for the enjoyment of it and curiosity about "
+        "its potential, not as a business investment. Don't judge it as a funded venture or a studio's make-or-break "
+        "bet, and don't warn about wasted money or company risk. Effort means the maker's own time, which is worth "
+        "something but isn't a budget. Demand matters as far as the maker wants other people to use it. Ask what would "
+        "make it worth their time and what they're curious to find out, not about markets, revenue or investors."
+    ),
+    "team": "A team is putting its own time and budget into this, so a wrong call costs weeks of a team's work.",
+    "company": "This is a significant company investment: a wrong call is expensive, so weigh evidence for demand, "
+               "competition and cost carefully.",
+}
+BUILD = {
+    "solo-ai": ("One person with AI coding help", "Built by one person using AI coding tools."),
+    "small": ("Small team", "Two to five people."),
+    "large": ("Larger team", "More than five people, with separate roles."),
+}
+_BUILD_RULE = {
+    "solo-ai": (
+        "It's built by one person using AI coding tools. Judge effort on that basis: what used to take a team weeks "
+        "can take one person days. Don't assume a large team, long build or testing cycles, or handoffs."
+    ),
+    "small": "It's built by a small team of two to five people.",
+    "large": "It's built by a larger team with separate roles.",
+}
+
+
+def context_rule(stakes: str = "", build: str = "") -> str:
+    """What's at stake and how it's built, as a sentence or two for any prompt. Empty if not said."""
+    return " ".join(r for r in (_STAKES_RULE.get(stakes, ""), _BUILD_RULE.get(build, "")) if r)
+
+
 def stage_of(book: Book) -> Stage:
     return book.stage or Stage.VALIDATING
 
 
-def review_rule(stage: Stage, goal: str = "") -> str:
+def review_rule(stage: Stage, goal: str = "", stakes: str = "", build: str = "") -> str:
     rule = _REVIEW[stage]
+    if context_rule(stakes, build):
+        rule += " " + context_rule(stakes, build)
     if goal.strip():
         rule += f' The team says what it is trying to find out right now is: "{goal.strip()}". Make sure your assumptions and questions bear on that.'
     return rule
@@ -64,6 +105,8 @@ def review_rule(stage: Stage, goal: str = "") -> str:
 def summary_rule(book: Book) -> str:
     stage = stage_of(book)
     lines = [f"Product stage: {LABELS[stage].lower()}. {DESCRIPTIONS[stage]}"]
+    if context_rule(book.stakes, book.build):
+        lines.append(context_rule(book.stakes, book.build))
     if book.learning_goal.strip():
         lines.append(f"What the team is trying to find out right now: {book.learning_goal.strip()}")
     if _NEXT_STEPS[stage]:

@@ -193,16 +193,18 @@ Keys take effect straight away, with no restart. They're saved in the `.env` fil
 
 2. Say how far along the product is. **Exploring** means you're still working out whether there's a real problem and what might be useful; **validating** means you're testing whether people want it and will use or pay for it; **scaling** means it's established and you're deciding where to invest. Optionally, say what you're trying to find out right now.
 
-   The stage changes what the review looks for. An exploring product is judged on signs of a real problem, not on market size, and its next steps are the cheapest tests rather than research projects. Ratings use the same rules at every stage, so a rating always means the same thing, but exploring roadmaps hide them by default: at that stage most assumptions are untested, and an E says more about the stage than the idea. **Show ratings anyway** brings them back. You can change the stage later in **Questions and answers**.
+   Then say **what's at stake** (a side project, a team bet or a company bet) and **how it's built** (one person with AI coding help, a small team or a larger team). Both are optional. A side project isn't judged like a company's make-or-break bet: the questions are about what would make it worth your time, the value suggestions read **Go for it**, **Try a small version first** or **Park it for now**, and each bet gets a break-even on your own time (how many hours it's worth before you'd want a sign it's working). A solo build with AI help is costed in your days and weeks, not team-weeks, because what used to take a team weeks can take one person days.
+
+   The stage changes what the review looks for. An exploring product is judged on signs of a real problem, not on market size, and its next steps are the cheapest tests rather than research projects. Ratings use the same rules at every stage, so a rating always means the same thing, but exploring roadmaps hide them by default: at that stage most assumptions are untested, and an E says more about the stage than the idea. **Show ratings anyway** brings them back. You can change any of these later from the stage chip on Home.
 
 Most runs take under a minute.
 
 ### Home: what to do next
 
-Every roadmap opens on **Home**, at the top of the sidebar. It shows the product name, its stage (click it to change it) and what you're trying to find out, then three things:
+Every roadmap opens on **Home**, at the top of the sidebar. It shows the product name, its stage (click it to change it, or what's at stake and how it's built), **Add context**, and what you're trying to find out, then three things:
 
 - **Next up:** one recommended action, picked by fixed rules in this order: assess if nothing has been assessed; review customer evidence waiting for you; answer a question that could settle your riskiest assumption; re-assess if you've changed something; plan how to check your riskiest assumption; answer the remaining questions; record running tests; then search, map competitors, add value and cost, and write the summary. It can be your job or the app's, and it says why. When it's a question, you answer it right there, and the next one follows; open questions always come before re-assessing, so one re-assessment applies everything. When it's the app's job, the second button says exactly what it adds (for example **Re-assess, then plan tests**, or **Run all 3 steps** with the steps listed underneath).
-- **Four phases:** *Set up* (assess), *Fill gaps* (answer questions, re-assess), *Gather evidence* (tests, customer evidence, web search, competitors, code) and *Decide* (value and cost, summary, ideas). Each shows what's left in it. Click one to see its steps.
+- **Four phases:** *Set up* (assess), *Fill gaps* (answer questions, re-assess), *Gather evidence* (web search, competitors, customer evidence, code, and tests if you use them) and *Decide* (value and cost, summary, ideas). Each shows what's left in it. Click one to see its steps; Home stays short until you do.
 - **Steps:** each labelled **Your turn** (only you can do it), **Due** (the app can run it, or it's out of date because something changed since), **Optional** or **Done**. Answers don't change anything on their own: answering a question makes **Re-assess** due, and its line says what you've changed since the last assessment.
 
 **Run N steps for you** works through the due steps in order and re-checks after each one, because one step can make a later one out of date (a re-assessment adds assumptions the last search hasn't seen). It stops at the first failure and keeps what was done. Searches and competitor maps count as out of date after 30 days. A re-assessment brings you back to Home with a one-line result, and **What changed** lists each assumption that moved, one line each: weaker, stronger, new, or now citing your answer, with its bet. Click one to open it.
@@ -213,7 +215,7 @@ The sidebar: **Home**; **Bets**, which you can fold away, grouped by horizon; **
 
 ### What would change this decision
 
-Every bet opens with **What would change this decision**: the call as it stands (from the value-and-cost rules when the bet has numbers, otherwise from its assumptions: doesn't stand up yet, not ready to back, mostly or well supported), then the bet's riskiest assumptions that aren't holding, at most three, riskiest first. Each says why it matters and how you'd find out: the check planned or suggested for it, and what result would count either way, or its result once recorded. **Suggest how to check these** asks the model for the cheapest check for just those assumptions. Everything else on the bet page is the detail behind it.
+Every bet opens with **What would change this decision**: the call as it stands (from the value-and-cost rules when the bet has numbers, otherwise from its assumptions: doesn't stand up yet, not ready to back, mostly or well supported), then the bet's riskiest assumptions that aren't holding, at most three, riskiest first. Each says why it matters and how you'd find out: the check planned or suggested for it, and what result would count either way, or its result once recorded. **Suggest how to check these** asks the model for the cheapest check for just those assumptions. Everything else on the bet page is the detail behind it, folded away until you want it: what it depends on (each assumption with its evidence), the case, value and cost, and who else does this. **Add context** at the top of every bet tells the model something about that bet in your own words.
 
 Evidence about the outside world (web, Hacker News, customer evidence and your notes) is flagged **Stale** once it's a year old. It still counts; the flag says it's worth checking it's still true.
 
@@ -222,6 +224,8 @@ Evidence about the outside world (web, Hacker News, customer evidence and your n
 **Riskiest assumptions**, under Evidence in the sidebar, is where exploring work happens, though it works at any stage.
 
 - **Riskiest assumptions** are ranked by a rule you can read: how much the bet depends on the assumption (the model says high, medium or low when it assesses), times how untested it is (untested or contradicted counts fully; otherwise one minus its confidence), a little more for Now than Later. Holding assumptions aren't listed.
+Tests are optional. Nothing pushes them until you plan one or ask for suggestions; after that, Next up reminds you about suggestions waiting and results to record.
+
 - **Suggest tests for the riskiest** asks the model for the cheapest test that would tell you something about each risky assumption without one, with what result would count either way. It sees the tests you already have and reuses one where it would settle an assumption, and one new test can cover several assumptions: a single side-by-side trial might settle three. It stops suggesting while eight suggestions are waiting for your review. Suggestions wait for you: **Plan it** or **Not now**. You can also **Plan a test** of your own.
 - **Record the result** when a test is done: what happened in your words, whether it supported the assumption, went against it or was inconclusive, and how much it should count. The result becomes evidence on the assumption, quoted and checked like any other, and the bet is re-scored straight away. Removing a test removes its evidence.
 - **Write an interview guide** turns the untested assumptions into 8 to 12 questions about what people have actually done, with what to listen for and what not to ask. After the interviews, upload the transcripts as [customer evidence](#customer-evidence).
@@ -241,7 +245,7 @@ A check makes a few searches per assumption on each search service you've turned
 The first assessment is only as good as the model's reading of your roadmap, so you can correct it:
 
 - **Answer its questions.** The model asks only where your answer could change the assessment, and says what it could change, for example "could move this from untested to holding". Each question appears on the bet's page, beside the assumption it's about. Pick one of the suggested answers, write your own, or choose **Don't know yet**, which closes the question without re-asking it and leaves the assumption untested. The first assessment asks at most five questions; each re-assessment asks at most two, so answering doesn't just produce more questions. All of them are also listed under **Questions and answers**.
-- **Add context or corrections** in your own words, for example "by 'agents' we mean scheduled checks".
+- **Add context or corrections** in your own words, for example "by 'agents' we mean scheduled checks". **Add context** is on Home and on every bet.
 - **Edit the original text** you wrote or uploaded. Quotes are re-checked against the new text, and any that can no longer be found stop counting as evidence.
 - **Edit bets and assumptions directly:** rename a bet or change when it's planned, reword or retype an assumption, add one the model missed, or remove anything that's wrong. Your edits are labelled and kept.
 
@@ -317,7 +321,7 @@ Select **Map competitors** on Home or on the Competitors page (it needs the Anth
 It always searches the product's category as well as its features, so the obvious incumbents aren't missed.
 - adds **Who else does this** to each bet, with where it might stand out and where it doesn't
 
-Select **Competitors** in the list to see the whole map. Mapping again replaces the previous map. It makes up to five searches on each search service you've turned on, and two model calls.
+Select **Competitors** in the list to see the whole map. To share it, **Download as a page** gives a single HTML file anyone can open, **Download CSV** opens in a spreadsheet, and **Copy as Markdown** is ready to paste into a doc or chat. Each competitor keeps its quote and source link; nothing else from your roadmap goes in. Mapping again replaces the previous map. It makes up to five searches on each search service you've turned on, and two model calls.
 
 Each assumption is **holding**, **weakly supported** (real support, not enough to hold), **not holding** (the evidence goes against it) or **untested**. A bet is rated A–E only once at least half its assumptions have been tested; until then it shows **NR** (not rated), rather than a low rating. Mapping competitors and checking the web are the quickest ways to give them evidence.
 
@@ -343,7 +347,7 @@ Each idea says what prompted it, with links to the bets and sources behind it, a
 
 ### 10. Value vs cost
 
-Open **Value vs cost** under Outputs. **Estimate value and cost** asks the model for a rough value a year, a cost in team-weeks and a cost of delay for each bet, from the roadmap's own evidence, with a sentence or two on how it got there. Change any of them on the bet's page under **Value and cost**; numbers you set are marked as yours and never overwritten by a new estimate. Set the currency at the top of the page.
+Open **Value vs cost** under Outputs. **Estimate value and cost** asks the model for a rough value a year, a cost in team-weeks (or your own weeks, for a solo build) and a cost of delay for each bet, from the roadmap's own evidence, with a sentence or two on how it got there. Change any of them on the bet's page under **Value and cost**; numbers you set are marked as yours and never overwritten by a new estimate. Set the currency at the top of the page.
 
 The chart puts each bet's value against its confidence, and the table suggests what to do, by fixed rules:
 

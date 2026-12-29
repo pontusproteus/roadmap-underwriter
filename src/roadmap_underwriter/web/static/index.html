@@ -236,6 +236,7 @@
   .home-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
   .home-head h2 { margin: 0; }
   .stage-chip { font: 500 var(--t-sm)/1.6 var(--sans); padding: 0.05rem 0.6rem; border: 1px solid var(--rule); background: #fff; border-radius: 999px; cursor: pointer; color: var(--ink); }
+  .phases-label { margin: 1.5rem 0 0.4rem; font-weight: 600; }
   .stage-chip:hover { border-color: var(--ink-soft); }
   .quiet-link { font-size: var(--t-sm); color: var(--ink-soft); }
   .home-goal { color: var(--ink-soft); margin: 0.35rem 0 1.25rem; max-width: none; font-size: 0.95rem; }
@@ -584,7 +585,7 @@
   .dc-statement:hover { text-decoration: underline; }
   .dc-why, .dc-test { display: block; font-size: var(--t-sm); color: var(--ink-soft); margin-top: 0.15rem; }
   .dc-test { color: var(--ink); }
-  .dc-none { color: var(--watch); }
+  .dc-none { color: var(--ink-soft); }
   .dc-counts { color: var(--ink-soft); }
   .rating { font-size: 3rem; width: 3.75rem; height: 3.75rem; }
 
@@ -593,6 +594,18 @@
   .spinner { width: 0.8rem; height: 0.8rem; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-right-color: var(--accent); } }
+  details.fold { border-top: 1px solid var(--rule); margin: 0; }
+  details.fold > summary { list-style: none; cursor: pointer; display: flex; gap: 0.75rem; align-items: baseline; flex-wrap: wrap; padding: 0.85rem 0; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary h3 { margin: 0; }
+  details.fold > summary h3::before { content: "▸"; display: inline-block; width: 1.1em; color: var(--ink-soft); transition: transform 0.15s; }
+  details.fold[open] > summary h3::before { transform: rotate(90deg); }
+  details.fold > summary:focus-visible { outline: 2px solid var(--accent, #2f5e6e); outline-offset: 2px; }
+  .fold-sum { color: var(--ink-soft); font-size: var(--t-sm); }
+  details.fold > :not(summary) { margin-bottom: 1rem; }
+  @media (prefers-reduced-motion: reduce) { details.fold > summary h3::before { transition: none; } }
+  .btn.small { padding: 0.15rem 0.7rem; font-size: var(--t-sm); }
+  .export-row { display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; }
   .stale-tag { background: var(--watch-soft); color: var(--watch); border-color: transparent; }
 
   /* Cards: one look for every boxed panel */
@@ -685,6 +698,18 @@
   </form>
 </dialog>
 
+<dialog id="add-context" aria-labelledby="add-context-title">
+  <form class="sheet note-form" id="add-context-form">
+    <h2 id="add-context-title">Add context</h2>
+    <p class="note" id="add-context-about">Anything the model should know, or got wrong. It's used the next time you re-assess.</p>
+    <label>What should it know?
+      <textarea name="text" rows="4" maxlength="4000" required placeholder="e.g. This is a side project; I'm building it for fun. Our customers are UK sole traders."></textarea>
+    </label>
+    <p class="error" role="alert"></p>
+    <footer><button class="btn quiet" type="button" id="add-context-cancel">Cancel</button><button class="btn" type="submit">Add context</button></footer>
+  </form>
+</dialog>
+
 <dialog id="notice">
   <div class="sheet">
     <h2 id="notice-title"></h2>
@@ -706,6 +731,23 @@
           <option value="exploring">Exploring: working out whether there's a real problem and what might be useful</option>
           <option value="validating" selected>Validating: testing whether people want it and will use or pay for it</option>
           <option value="scaling">Scaling: an established product deciding where to invest next</option>
+        </select>
+      </label>
+      <label>What's at stake?
+        <span class="hint">A side project isn't judged like a company's make-or-break bet.</span>
+        <select id="stakes">
+          <option value="">Not saying</option>
+          <option value="side">Side project: your own time, built for its own sake</option>
+          <option value="team">Team bet: a team's time and budget</option>
+          <option value="company">Company bet: a significant investment for the business</option>
+        </select>
+      </label>
+      <label>How is it built? <span class="hint">So effort is estimated the way you actually work.</span>
+        <select id="build">
+          <option value="">Not saying</option>
+          <option value="solo-ai">One person with AI coding help</option>
+          <option value="small">Small team: two to five people</option>
+          <option value="large">Larger team: more than five people</option>
         </select>
       </label>
       <label>What are you trying to find out right now? <span class="hint">Optional. The review will focus on it.</span>
@@ -787,6 +829,9 @@ const RATING_LABEL = (r) => r === "NR" ? "Not rated" : `Rating ${r}`;
 // untested, and an E says more about the stage than the idea. The rules don't change.
 let showGrades = false;
 const STAGES = { exploring: "Exploring", validating: "Validating", scaling: "Scaling" };
+const STAKES = { side: ["Side project", "Your own time, built for its own sake"], team: ["Team bet", "A team's time and budget"], company: ["Company bet", "A significant investment for the business"] };
+const BUILD = { "solo-ai": ["One person with AI coding help", "Estimates in days of one person's time"], small: ["Small team", "Two to five people"], large: ["Larger team", "More than five people"] };
+const optionList = (map, current, none) => `<option value="" ${!current ? "selected" : ""}>${none}</option>` + Object.entries(map).map(([k, [l, h]]) => `<option value="${k}" ${k === current ? "selected" : ""}>${l}: ${h.charAt(0).toLowerCase() + h.slice(1)}</option>`).join("");
 const gradesHidden = () => book.stage === "exploring" && !showGrades;
 const gLetter = (r) => gradesHidden() ? "–" : r;
 const gClass = (r) => gradesHidden() ? "r-early" : `r-${r}`;
@@ -1011,7 +1056,6 @@ function openBet(id, openAssumption) {
   const rivals = book.competitors.flatMap((c) => c.overlaps.filter((o) => o.bet_id === id).map((o) => ({ c, o })));
   const pos = book.positioning.find((p) => p.bet_id === id);
   const market = book.competitors_mapped ? `
-    <h3>Who else does this</h3>
     ${rivals.length
       ? `<ul class="rivals">${rivals.map(({ c, o }) => `<li><span class="degree ${o.degree}">${o.degree === "direct" ? "Direct" : "Partial"}:</span> ${esc(c.name)}. ${esc(o.rationale)} <button class="link" data-source="${esc(o.signal_id)}" data-quote="${esc(o.quote)}">Show source</button></li>`).join("")}</ul>`
       : `<p class="note">No competitor found for this bet in the last map.</p>`}
@@ -1030,7 +1074,7 @@ function openBet(id, openAssumption) {
         <h2>${esc(bet.title)}</h2>
         <p class="bet-meta"><span class="tag">${esc(Object.fromEntries(HORIZONS)[bet.horizon] || bet.horizon)}</span>${bet.edited ? `<span class="tag">Edited by you</span>` : ""}${bet.inferred ? `<span class="tag">Inferred</span>` : ""}
           ${(bet.tickets || []).length ? `<span>${bet.tickets.length === 1 ? "Ticket" : "Tickets"} ${bet.tickets.map((k) => { const url = ticketUrl(k); return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(k)}</a>` : esc(k); }).join(", ")}</span>` : ""}</p>
-        <p class="bet-actions"><button class="link" id="edit-bet">Edit</button><button class="link" id="remove-bet">Remove</button><button class="link" data-card="${esc(bet.id)}">Card</button><button class="link" data-share="bet" data-bet-id="${esc(bet.id)}">Share</button>${!STATIC && !EXPORTED && (book.imports || []).some((r) => r.kind === "jira") ? `<button class="link" data-jira-post="${esc(bet.id)}">Post to Jira</button>` : ""}</p>
+        <p class="bet-actions"><button class="link" data-add-context="${esc(bet.id)}">Add context</button><button class="link" id="edit-bet">Edit</button><button class="link" id="remove-bet">Remove</button><button class="link" data-card="${esc(bet.id)}">Card</button><button class="link" data-share="bet" data-bet-id="${esc(bet.id)}">Share</button>${!STATIC && !EXPORTED && (book.imports || []).some((r) => r.kind === "jira") ? `<button class="link" data-jira-post="${esc(bet.id)}">Post to Jira</button>` : ""}</p>
         ${(book.jira_posts || []).filter((x) => x.bet_id === bet.id).slice(-1).map((x) => `<p class="note">Posted to <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.key)}</a> on ${day(x.posted_at)}.</p>`).join("")}
         <form class="edit-form" id="bet-form" hidden>
           <label>Name <input type="text" name="title" value="${esc(bet.title)}" maxlength="200" required></label>
@@ -1048,7 +1092,8 @@ function openBet(id, openAssumption) {
     ${decisionBlock(bet)}
     ${openQuestions(bet.id).filter((q) => !bet.assumptions.some((a) => a.id === q.assumption_id)).map((q) => questionBox(q, true)).join("")}
     ${flag ? `<div class="flag ${esc(flag.direction)}" role="status"><strong>${flag.direction === "weakened" ? "Case weakened" : "Case strengthened"} when evidence was searched on ${day(flag.raised_at)}</strong><p>${esc(flag.explanation)}</p></div>` : ""}
-    <h3>What it depends on <span class="h-note">Click one to see its evidence</span></h3>
+    <details class="fold" id="fold-assumptions" ${openAssumption || openQuestions(bet.id).some((q) => bet.assumptions.some((a) => a.id === q.assumption_id)) ? "open" : ""}>
+    <summary><h3>What it depends on</h3><span class="fold-sum">${bet.assumptions.length} ${bet.assumptions.length === 1 ? "assumption" : "assumptions"}, ${holding} holding. Each with its evidence.</span></summary>
     <div class="assumptions">${bet.assumptions.map((a) => renderAssumption(a) + openQuestions(bet.id).filter((q) => q.assumption_id === a.id).map((q) => questionBox(q)).join("")).join("")}</div>
     <details class="add-note add-assumption">
       <summary>Add an assumption the model missed</summary>
@@ -1059,10 +1104,12 @@ function openBet(id, openAssumption) {
         <button class="btn" type="submit">Add assumption</button>
       </form>
     </details>
-    <h3>The case</h3>
-    <p class="case">${renderCase(bet.case) || "No case given."}</p>
-    ${valueBlock(bet)}
-    ${market}${book.last_checked ? `<p class="note">Evidence last searched ${day(book.last_checked)}.</p>` : ""}`;
+    </details>
+    <details class="fold"><summary><h3>The case</h3><span class="fold-sum">Why it might be worth doing, in the model's words.</span></summary>
+    <p class="case">${renderCase(bet.case) || "No case given."}</p></details>
+    <details class="fold"><summary><h3>Value and cost</h3><span class="fold-sum">${valueSummary(bet)}</span></summary>${valueBlock(bet)}</details>
+    ${market ? `<details class="fold"><summary><h3>Who else does this</h3><span class="fold-sum">${rivals.length ? `${rivals.length} ${rivals.length === 1 ? "competitor overlaps" : "competitors overlap"} with it.` : "None found in the last map."}</span></summary>${market}</details>` : ""}
+    ${book.last_checked ? `<p class="note">Evidence last searched ${day(book.last_checked)}.</p>` : ""}`;
 
   $("#file").querySelectorAll(".ev blockquote.clamp").forEach((q) => q.addEventListener("click", () => q.closest(".ev").classList.toggle("full")));
   $("#file").querySelectorAll(".a-head").forEach((el) => el.addEventListener("click", () => {
@@ -1077,6 +1124,7 @@ function openBet(id, openAssumption) {
   wireQuestions($("#file"), () => openBet(bet.id));
   $("#file").querySelectorAll(".decision [data-goto-a]").forEach((b) => b.addEventListener("click", () => {
     const aid = b.dataset.gotoA.split("|")[1];
+    $("#fold-assumptions").open = true;
     const head = $(`.a-head[data-aid="${CSS.escape(aid)}"]`);
     if (head && !head.parentElement.classList.contains("open")) head.click();
     head?.scrollIntoView({ block: "center" });
@@ -1150,7 +1198,31 @@ function wire(root) {
   root.querySelectorAll("[data-card]").forEach((el) => el.addEventListener("click", () => openCard(el.dataset.card)));
   root.querySelectorAll("[data-jira-post]").forEach((el) => el.addEventListener("click", () => openJiraPost(el.dataset.jiraPost)));
   root.querySelectorAll("[data-share]").forEach((el) => el.addEventListener("click", () => openShare(el.dataset.share, el.dataset.betId)));
+  root.querySelectorAll("[data-add-context]").forEach((el) => el.addEventListener("click", () => openAddContext(el.dataset.addContext)));
 }
+
+// Add context from anywhere: Home, every bet, and Q&A. On a bet, the note names the bet so the
+// model knows what it's about.
+let contextFor = "";
+function openAddContext(betId) {
+  if (STATIC) return notice("Add context", `This online demo is read-only. <a href="${REPO}">Run it on your computer</a> to add context to your own roadmap.`);
+  contextFor = betId || "";
+  const bet = book.bets.find((b) => b.id === contextFor);
+  const form = $("#add-context-form");
+  form.reset(); form.querySelector(".error").textContent = "";
+  $("#add-context-title").textContent = bet ? `Add context about ${bet.title}` : "Add context";
+  $("#add-context").showModal();
+  form.querySelector("textarea").focus();
+}
+$("#add-context-cancel").addEventListener("click", () => $("#add-context").close());
+$("#add-context-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const bet = book.bets.find((b) => b.id === contextFor);
+  const text = new FormData(e.target).get("text").trim();
+  const back = bet ? () => openBet(bet.id) : () => openSteps();
+  editBook("/context", "POST", { text: bet ? `About "${bet.title}": ${text}` : text }, () => { $("#add-context").close(); back(); })
+    .catch((err) => formError(e.target, err));
+});
 
 // --- Sharing: the most fragile bet, its card, and exporting a page -------------------
 
@@ -1798,6 +1870,8 @@ let svc = { live: true, web: true };     // refreshed from /api/status when Next
 // Both come from the server's one rule (learning.riskiest), so every place agrees.
 const untestedRisky = () => (book.risks || []).filter((r) => r.needs_test).length;
 const suggestedTests = () => (book.experiments || []).filter((e) => e.status === "suggested").length;
+// Tests are opt-in: until you plan one or ask for suggestions, nothing pushes them.
+const testsOn = () => (book.experiments || []).some((e) => e.status !== "dropped");
 const STALE_DAYS = 30;
 const after = (a, b) => a && b && new Date(a) > new Date(b);
 const old = (t) => t && (Date.now() - new Date(t)) / 864e5 > STALE_DAYS;
@@ -1825,7 +1899,7 @@ function steps() {
           what: "The cheapest way to find out about each risky assumption. Plan the ones worth running; set the rest aside with Not now.",
           state: "yours", status: `Waiting for you${untestedRisky() ? `. ${untestedRisky()} more risky ${untestedRisky() === 1 ? "assumption has" : "assumptions have"} no test yet` : ""}`,
           action: "Review", open: () => openLearn() }
-      : { key: "tests", title: "Suggest tests for the riskiest assumptions", optional: book.stage !== "exploring",
+      : { key: "tests", title: "Suggest tests for the riskiest assumptions", optional: true,
           what: "The cheapest way to find out about each assumption that would sink a bet. You decide which to run.",
           state: untestedRisky() ? "todo" : "done",
           status: untestedRisky() ? `${untestedRisky()} risky ${untestedRisky() === 1 ? "assumption has" : "assumptions have"} no test yet` : "Every risky assumption has a test, or you've set it aside",
@@ -1875,10 +1949,10 @@ function steps() {
 const PHASES = [
   { key: "setup", title: "Set up", what: "Read the roadmap or idea", steps: ["assess"] },
   { key: "gaps", title: "Fill gaps", what: "Answer what the model had to guess", steps: ["questions", "reassess"] },
-  { key: "evidence", title: "Gather evidence", what: "Test, search, add what customers said", steps: ["tests", "results", "guide", "customer", "evidence", "competitors", "code"] },
+  { key: "evidence", title: "Gather evidence", what: "Search, map competitors, add what customers said", steps: ["evidence", "competitors", "customer", "code", "tests", "results", "guide"] },
   { key: "decide", title: "Decide", what: "Weigh value and write it up", steps: ["value", "summary", "directions"] },
 ];
-let openPhase = null;  // the phase whose steps are shown; defaults to the one holding Next up
+let openPhase = null;  // the phase whose steps are shown; none until you pick one, so Home stays short
 const isDue = (x) => !x.optional && (x.state === "todo" || x.state === "stale");
 const forYou = (list) => list.filter((x) => x.run && isDue(x));  // what the app can do with no input from you
 
@@ -1892,11 +1966,11 @@ function nextUp(list) {
   if (qOnTop) return { step: "questions", question: qOnTop, title: "Answer a question about your riskiest assumption", why: `It could settle "${clip(top.statement, 90)}".` };
   if (openQuestions().length) return { step: "questions", question: openQuestions()[0], title: openQuestions().length > 1 ? `Answer ${openQuestions().length} questions` : "Answer a question", why: book.needs_reassessment ? "Answer these first, so one re-assessment applies everything." : "Only you can answer these, and each could change an assumption." };
   if (book.needs_reassessment) return { step: "reassess", title: "Re-assess to apply your changes", why: `${pendingText().replace(/\. Re-assess to apply (them|it)$/, "")}. Takes about a minute; nothing you've added is lost.` };
-  if (suggestedTests()) return { step: "tests", title: get("tests").title, why: "The app suggested the cheapest way to check each one. Plan the ones worth running; set the rest aside with Not now." };
-  if (top && top.needs_test)
+  if (testsOn() && suggestedTests()) return { step: "tests", title: get("tests").title, why: "The app suggested the cheapest way to check each one. Plan the ones worth running; set the rest aside with Not now." };
+  if (testsOn() && top && top.needs_test)
     return { plan: top.assumption_id, title: "Check your riskiest assumption", why: `"${top.statement}" is ${top.status === "untested" ? "untested" : top.status === "contradicted" ? "contradicted by the evidence" : "only weakly supported"}${top.importance === "high" ? ", and the bet fails without it" : ""}.`, action: "Plan how to check it" };
   if ((book.experiments || []).some((e) => e.status === "running")) return { step: "results", title: "Record your test results", why: "A result counts as evidence once it's recorded." };
-  for (const k of ["tests", "evidence", "competitors", "value", "summary"]) {
+  for (const k of [...(testsOn() ? ["tests"] : []), "evidence", "competitors", "value", "summary"]) {
     const x = get(k);
     if (x && isDue(x) && x.state !== "off") return { step: k, title: x.title, why: x.status + "." };
   }
@@ -1905,7 +1979,7 @@ function nextUp(list) {
 
 const STEP_VIEW = { tests: "learn", "interview-guide": "learn", check: null, competitors: "competitors", code: "sources", economics: "portfolio", summary: "summary", directions: "directions", reassess: "context" };
 const STEP_MARK = { done: "✓", todo: "○", stale: "!", off: "–", running: "…", optional: "○", yours: "→" };
-const PENDING_WORD = { answers: "answered questions", context: "added or removed context", documents: "edited a document", sources: "added or updated sources", stage: "changed the stage" };
+const PENDING_WORD = { answers: "answered questions", context: "added or removed context", documents: "edited a document", sources: "added or updated sources", stage: "changed what the product is like" };
 function pendingText() {
   const words = (book.pending || []).map((r) => PENDING_WORD[r]).filter(Boolean);
   if (!words.length) return "You've changed answers, sources or the stage since the last assessment";
@@ -1955,7 +2029,7 @@ function drawSteps(result) {
     ? (others.length === 1 ? `${nextStep.action}, then ${SHORT[others[0].key] || lc(others[0].action)}` : `Run all ${auto.length} steps`)
     : `Meanwhile, run ${others.length} ${others.length === 1 ? "step" : "steps"} for you`;
   const autoNote = `${nextStep?.run && others.length > 1 ? "In order: " : "No input needed from you: "}${(nextStep?.run ? auto : others).map((x) => lc(x.title)).join(", ")}. Each is a model call; searches use your search credits.`;
-  if (!openPhase || !PHASES.some((p) => p.key === openPhase)) openPhase = PHASES.find((p) => p.steps.includes(next?.step || (next?.plan ? "tests" : "")))?.key || "evidence";
+  if (openPhase && !PHASES.some((p) => p.key === openPhase)) openPhase = null;
   const phaseState = (ph) => {
     const xs = ph.steps.map((k) => list.find((x) => x.key === k)).filter(Boolean);
     const n = (f) => xs.filter(f).length;
@@ -1967,7 +2041,8 @@ function drawSteps(result) {
   $("#file").innerHTML = `
     <div class="home-head">
       <h2>${esc(book.project)}</h2>
-      <button class="stage-chip" data-stage-change title="Change the stage">${esc(STAGES[book.stage || "validating"])} <span aria-hidden="true">▾</span></button>
+      <button class="stage-chip" data-stage-change title="Change the stage, what's at stake or how it's built">${esc(STAGES[book.stage || "validating"])}${book.stakes ? ` · ${esc(STAKES[book.stakes][0])}` : ""} <span aria-hidden="true">▾</span></button>
+      <button class="btn quiet small" data-add-context>Add context</button>
       ${book.stage === "exploring" ? `<button class="link quiet-link" id="show-grades">${showGrades ? "Hide ratings" : "Show ratings"}</button>` : ""}
     </div>
     <p class="home-goal">${goal ? `Finding out: ${esc(goal.length > 140 ? goal.slice(0, 137).replace(/\s+\S*$/, "") + "…" : goal)} ` : "No goal set. "}<button class="link" data-stage-change>${goal ? "Edit" : "Add one"}</button></p>
@@ -1986,16 +2061,17 @@ function drawSteps(result) {
         ${showAuto ? `<p class="next-auto">${esc(autoNote)}</p>` : ""}`}`
       : `<p class="next-label">Next up</p><h3 id="next-up-title">Nothing urgent</h3><p class="next-why">Everything that matters is up to date. Add sources or customer evidence, or plan a test, and this will update.</p>`}
     </section>
-    <div class="phases" role="tablist" aria-label="Phases">
-      ${PHASES.map((ph, i) => { const st = phaseState(ph); return `<button class="phase ${st.kind} ${ph.key === openPhase ? "open" : ""}" role="tab" aria-selected="${ph.key === openPhase}" data-phase="${ph.key}">
+    <p class="phases-label">All steps <span class="h-note">${openPhase ? "" : "Pick a phase to see its steps"}</span></p>
+    <div class="phases" role="group" aria-label="Phases">
+      ${PHASES.map((ph, i) => { const st = phaseState(ph); return `<button class="phase ${st.kind} ${ph.key === openPhase ? "open" : ""}" aria-expanded="${ph.key === openPhase}" aria-controls="phase-steps" data-phase="${ph.key}">
         <span class="phase-title">${i + 1}. ${ph.title}</span><span class="phase-what">${ph.what}</span><span class="phase-state">${st.kind === "done" ? "✓ " : ""}${esc(st.text)}</span></button>`; }).join("")}
     </div>
-    <ol class="steps" role="tabpanel">${PHASES.find((p) => p.key === openPhase).steps.map((k) => list.find((x) => x.key === k)).filter(Boolean).map((x) => { const [label, kind] = stepLabel(x); const cls = kind === "optional" ? "optional" : x.state; return `<li class="step is-${cls}" id="step-${x.key}">
+    ${openPhase ? `<ol class="steps" id="phase-steps">${PHASES.find((p) => p.key === openPhase).steps.map((k) => list.find((x) => x.key === k)).filter(Boolean).map((x) => { const [label, kind] = stepLabel(x); const cls = kind === "optional" ? "optional" : x.state; return `<li class="step is-${cls}" id="step-${x.key}">
       <span class="mark" aria-hidden="true">${STEP_MARK[cls]}</span>
       <span><span class="step-title">${esc(x.title)} <span class="step-chip ${kind}">${label}</span></span><span class="step-what">${esc(x.what)}</span><span class="step-state">${esc(x.status)}</span></span>
       <span>${x.action && (x.run || x.open) && !(x.state === "off" && x.run) && !(x.key === "reassess" && x.state === "done") && !(x.key === "questions" && x.state === "done")
         ? `<button class="btn quiet" data-step="${x.key}" ${x.run ? "data-job" : ""}>${esc(x.action)}</button>` : ""}</span>
-    </li>`; }).join("")}</ol>
+    </li>`; }).join("")}</ol>` : ""}
     ${changesPanel(flags)}`;
   wire($("#file"));
   $("#file").dataset.view = "steps";
@@ -2005,7 +2081,7 @@ function drawSteps(result) {
   $("#update-all")?.addEventListener("click", (e) => bringUpToDate(e.target));
   $("#next-plan")?.addEventListener("click", () => openLearn(next.plan));
   if (next?.question) wireQuestions($("#next-up"), () => openSteps());
-  $("#file").querySelectorAll("[data-phase]").forEach((b) => b.addEventListener("click", () => { openPhase = b.dataset.phase; drawSteps(result); }));
+  $("#file").querySelectorAll("[data-phase]").forEach((b) => b.addEventListener("click", () => { openPhase = openPhase === b.dataset.phase ? null : b.dataset.phase; drawSteps(result); }));
 }
 
 function runStepButton(btn) {
@@ -2064,24 +2140,36 @@ function bringUpToDate(btn) {
 
 const money = (n) => n == null ? "–" : `${book.currency || "£"}${n >= 1e6 ? `${(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}m` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : Math.round(n)}`;
 const rowFor = (betId) => (book.portfolio || []).find((r) => r.bet_id === betId);
+// Cost reads the way the product is built: one person's weeks, or a team's.
+const costUnit = () => book.build === "solo-ai" ? "weeks of your time" : "team-weeks";
+const costText = (w) => w ? (book.build === "solo-ai" && w < 1 ? `${Math.max(1, Math.round(w * 5))} ${Math.round(w * 5) === 1 ? "day" : "days"} of your time` : `${w} ${costUnit()}`) : "–";
+const hoursText = (h) => h >= 16 ? `about ${Math.round(h / 8)} days (${Math.round(h)} hours)` : `about ${Math.round(h)} hours`;
+
+function valueSummary(bet) {
+  const e = bet.economics, r = rowFor(bet.id);
+  if (!e || (e.value_per_year == null && !e.cost_weeks)) return "No numbers yet.";
+  if (book.stakes === "side") return [e.cost_weeks && `${costText(e.cost_weeks)} to a first version`, e.time_budget_hours && `worth ${hoursText(e.time_budget_hours)}`].filter(Boolean).join(", ") + ".";
+  return [r?.label, e.value_per_year != null && `${money(e.value_per_year)} a year`, e.cost_weeks && costText(e.cost_weeks)].filter(Boolean).join(", ") + ".";
+}
 
 function valueBlock(bet) {
   const e = bet.economics, r = rowFor(bet.id);
-  return `<section class="value-block" aria-labelledby="value-title">
-    <h3 id="value-title">Value and cost</h3>
+  return `<section class="value-block" aria-label="Value and cost">
     ${e && (e.value_per_year != null || e.cost_weeks) ? `
       <dl class="value-nums">
-        <div><dt>Value a year</dt><dd>${money(e.value_per_year)}</dd></div>
-        <div><dt>Cost</dt><dd>${e.cost_weeks ? `${e.cost_weeks} team-weeks` : "–"}</dd></div>
-        <div><dt>Lost per month of delay</dt><dd>${money(e.delay_per_month)}</dd></div>
+        ${book.stakes === "side" && !e.value_per_year ? "" : `<div><dt>Value a year</dt><dd>${money(e.value_per_year)}</dd></div>`}
+        <div><dt>${book.stakes === "side" ? "Time to a first version" : "Cost"}</dt><dd>${costText(e.cost_weeks)}</dd></div>
+        ${book.stakes === "side" ? `<div><dt>Worth putting in</dt><dd>${e.time_budget_hours ? hoursText(e.time_budget_hours) : "–"}</dd></div>`
+          : `<div><dt>Lost per month of delay</dt><dd>${money(e.delay_per_month)}</dd></div>`}
       </dl>
+      ${book.stakes === "side" && e.time_budget_hours ? `<p class="note">A break-even on your own time: the most worth putting in before you'd want a sign it's working, like someone else using it or the riskiest assumption checked.</p>` : ""}
       <p>${r ? `<span class="suggest ${esc(r.suggestion)}">${esc(r.label)}.</span> ${esc(r.reason)} ` : ""}<span class="tag">${e.set_by === "you" ? "Your numbers" : "Model's rough estimate"}</span></p>
       ${e.basis ? `<p class="note">${renderCase(e.basis)}</p>` : ""}`
     : `<p class="note">No numbers yet. Add a rough value and cost, or estimate every bet in <button class="link" data-open-portfolio>Value vs cost</button>. They never change the rating.</p>`}
     <p><button class="link" id="value-edit">${e ? "Edit the numbers" : "Add numbers"}</button></p>
     <form class="value-form" id="value-form" hidden>
       <label>Value a year (${esc(book.currency || "£")})<input name="value_per_year" inputmode="decimal" value="${e?.value_per_year ?? ""}"></label>
-      <label>Cost (team-weeks)<input name="cost_weeks" inputmode="decimal" value="${e?.cost_weeks ?? ""}"></label>
+      <label>Cost (${costUnit()})<input name="cost_weeks" inputmode="decimal" value="${e?.cost_weeks ?? ""}"></label>
       <label>Lost per month of delay (${esc(book.currency || "£")})<input name="delay_per_month" inputmode="decimal" value="${e?.delay_per_month ?? ""}"></label>
       <label class="wide">How you got there <span class="hint">Optional</span><textarea name="basis" rows="2" maxlength="1000">${esc(e?.basis || "")}</textarea></label>
       <p class="error wide" role="alert"></p>
@@ -2155,7 +2243,7 @@ function openPortfolio() {
         <td><span class="suggest ${esc(r.suggestion)}">${esc(r.label)}</span><span class="reason">${esc(r.reason)}</span></td>
         <td class="num">${r.confidence == null ? "Not rated" : gradesHidden() ? "–" : pct(r.confidence)}</td>
         <td class="num">${money(r.value_per_year)}</td>
-        <td class="num">${r.cost_weeks ? `${r.cost_weeks} wks` : "–"}</td>
+        <td class="num">${r.cost_weeks ? (book.build === "solo-ai" ? `${r.cost_weeks} wks (you)` : `${r.cost_weeks} wks`) : "–"}</td>
         <td class="num">${money(r.delay_per_month)}</td></tr>`).join("")}</tbody>
     </table>
     <p class="note">How the suggestions work: a bet worth at least the middle value is <em>back it</em> if its confidence is 65% or more, otherwise <em>test first</em>. A bet worth less is <em>do it if it's cheap</em> if well supported with nothing contradicted, otherwise <em>consider stopping</em>. Within each group, bets losing the most per team-week of delay come first.</p>`;
@@ -2346,6 +2434,59 @@ function writeSummary() {
   });
 }
 
+// --- Sharing the competitor list ---------------------------------------------------------------
+// Only what the map holds: each competitor, what it does, the quote that shows it and its source,
+// and which bets it overlaps. Nothing else from the roadmap goes in.
+
+const fileName = () => (book.project || "roadmap").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "roadmap";
+function download(name, type, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function competitorRows() {
+  const titles = Object.fromEntries(book.bets.map((b) => [b.id, b.title]));
+  return (book.competitors || []).map((c) => {
+    const src = signals[c.signal_id];
+    return {
+      name: c.name, site: c.url || "", what: c.summary, quote: c.quote, source: src?.url || "", sourceTitle: src?.title || "",
+      foundOn: c.evidence_from === "own" ? "its own site" : c.evidence_from === "competitor" ? `another vendor's site${c.evidence_publisher ? ` (${c.evidence_publisher})` : ""}` : "an independent page",
+      overlaps: (c.overlaps || []).filter((o) => o.verified !== false).map((o) => `${titles[o.bet_id] || o.bet_id} (${o.degree})`),
+    };
+  });
+}
+function competitorsCsv() {
+  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const head = ["Competitor", "Website", "What it does", "Overlaps with", "Quote", "Source", "Found on"];
+  return [head, ...competitorRows().map((r) => [r.name, r.site, r.what, r.overlaps.join("; "), r.quote, r.source, r.foundOn])]
+    .map((row) => row.map(cell).join(",")).join("\r\n");
+}
+function competitorsMarkdown() {
+  const rows = competitorRows();
+  return [`# Competitors: ${book.project}`, "", `Mapped ${book.competitors_mapped ? day(book.competitors_mapped) : ""} with Roadmap Underwriter. Each one is quoted from its source.`, "",
+    ...rows.flatMap((r) => [`## ${r.site ? `[${r.name}](${r.site})` : r.name}`, "", r.what, "",
+      ...(r.overlaps.length ? [`Overlaps with: ${r.overlaps.join(", ")}`, ""] : []),
+      `> ${r.quote}`, "", `Source: ${r.source ? `[${r.sourceTitle || r.source}](${r.source})` : "not linked"} (${r.foundOn})`, ""])].join("\n");
+}
+function competitorsPage() {
+  const rows = competitorRows();
+  const e = (t) => String(t ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const link = (u, t) => /^https?:\/\//.test(u) ? `<a href="${e(u)}">${e(t)}</a>` : e(t);
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Competitors: ${e(book.project)}</title>
+<style>body{font:16px/1.55 system-ui,sans-serif;color:#24272c;background:#f6f5f2;margin:0;padding:2rem 1.25rem}main{max-width:52rem;margin:0 auto}
+h1{font-size:1.6rem;margin:0 0 .25rem}.meta{color:#62666e;margin:0 0 1.5rem}article{background:#fff;border:1px solid #e2dfd8;border-radius:10px;padding:1rem 1.25rem;margin:0 0 1rem}
+h2{font-size:1.15rem;margin:0 0 .35rem}blockquote{margin:.6rem 0;padding:.4rem .8rem;border-left:3px solid #cdc9c0;background:#f6f5f2}.small{font-size:.875rem;color:#62666e}
+.tag{display:inline-block;font-size:.8rem;padding:.05rem .5rem;border-radius:999px;background:#e7eff1;color:#2f5e6e;margin:.1rem .25rem .1rem 0}a{color:#2f5e6e}</style></head>
+<body><main><h1>Competitors: ${e(book.project)}</h1>
+<p class="meta">${rows.length} ${rows.length === 1 ? "competitor" : "competitors"}${book.competitors_mapped ? `, mapped ${e(day(book.competitors_mapped))}` : ""}. Each one is quoted from the page it was found on.</p>
+${rows.map((r) => `<article><h2>${r.site ? link(r.site, r.name) : e(r.name)}</h2><p>${e(r.what)}</p>
+${r.overlaps.length ? `<p>${r.overlaps.map((o) => `<span class="tag">${e(o)}</span>`).join("")}</p>` : ""}
+<blockquote>${e(r.quote)}</blockquote><p class="small">Source: ${r.source ? link(r.source, r.sourceTitle || r.source) : "not linked"}, ${e(r.foundOn)}</p></article>`).join("")}
+<p class="small">Made with <a href="https://github.com/pontusproteus/roadmap-underwriter">Roadmap Underwriter</a>.</p></main></body></html>`;
+}
+
 function openCompetitors() {
   current = null;
   document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.view === "competitors"));
@@ -2376,11 +2517,19 @@ function openCompetitors() {
         <h2>Competitors</h2>
         <p>${book.competitors_mapped ? `Mapped from the web on ${day(book.competitors_mapped)}. Each competitor is quoted from a page it was found on. Where that page was written by another competitor, it's marked: treat it as marketing.` : ""}</p>
         <p><button class="btn quiet" data-job id="map-competitors">${book.competitors_mapped ? "Map again" : "Map competitors"}</button></p>
+        ${(book.competitors || []).length ? `<p class="export-row"><span class="note">Share the list:</span>
+          <button class="link" id="comp-page">Download as a page</button><button class="link" id="comp-csv">Download CSV</button><button class="link" id="comp-md">Copy as Markdown</button></p>` : ""}
       </div>
     </div>
     <div style="margin-top:1rem">${body}</div>`;
   wire($("#file"));
   $("#map-competitors").addEventListener("click", (e) => mapCompetitors(e.target));
+  $("#comp-page")?.addEventListener("click", () => download(`${fileName()}-competitors.html`, "text/html", competitorsPage()));
+  $("#comp-csv")?.addEventListener("click", () => download(`${fileName()}-competitors.csv`, "text/csv", competitorsCsv()));
+  $("#comp-md")?.addEventListener("click", async (e) => {
+    try { await navigator.clipboard.writeText(competitorsMarkdown()); e.target.textContent = "Copied"; }
+    catch { notice("Copy as Markdown", `<pre style="white-space:pre-wrap">${esc(competitorsMarkdown())}</pre>`); }
+  });
 }
 
 // Your own evidence: how much a note counts depends on the trust you give it.
@@ -2562,17 +2711,24 @@ async function openContext(focusQuestion) {
       <button class="btn ${book.needs_reassessment ? "" : "quiet"}" id="reassess">${book.needs_reassessment ? "Re-assess now" : "Re-assess anyway"}</button>
     </div>
 
-    <h3 id="stage-heading">Product stage</h3>
+    <h3 id="stage-heading">About this product</h3>
     <form class="stage-form" id="stage-form">
       <label>How far along is it?
         <span class="hint">Changes what the review looks for. Ratings use the same rules at every stage; exploring products just don't show them by default.</span>
         <select name="stage">${Object.entries(STAGES).map(([k, l]) => `<option value="${k}" ${k === (book.stage || "validating") ? "selected" : ""}>${l}</option>`).join("")}</select>
       </label>
+      <label>What's at stake?
+        <span class="hint">A side project isn't judged like a company's make-or-break bet: different questions, a different tone, and value counted in your time.</span>
+        <select name="stakes">${optionList(STAKES, book.stakes, "Not saying")}</select>
+      </label>
+      <label>How is it built? <span class="hint">So effort is estimated the way you actually work.</span>
+        <select name="build">${optionList(BUILD, book.build, "Not saying")}</select>
+      </label>
       <label>What are you trying to find out right now? <span class="hint">Optional.</span>
         <input type="text" name="goal" maxlength="500" value="${esc(book.learning_goal || "")}">
       </label>
       <p class="error" role="alert"></p>
-      <p><button class="btn quiet" type="submit">Save stage</button></p>
+      <p><button class="btn quiet" type="submit">Save</button></p>
     </form>
 
     ${book.questions.some((q) => q.answer_id) ? `<h3>Your answers</h3>
@@ -2659,7 +2815,7 @@ async function openContext(focusQuestion) {
   $("#stage-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const d = new FormData(e.target);
-    editBook("/stage", "PATCH", { stage: d.get("stage"), goal: d.get("goal") }, () => openContext("stage"))
+    editBook("/stage", "PATCH", { stage: d.get("stage"), goal: d.get("goal"), stakes: d.get("stakes"), build: d.get("build") }, () => openContext("stage"))
       .catch((err) => formError(e.target, err));
   });
   if (focusQuestion === "stage") {
@@ -2743,6 +2899,12 @@ function callNow(bet) {
   if (r && !["numbers"].includes(r.suggestion)) return `<span class="suggest ${esc(r.suggestion)}">${esc(r.label)}.</span> ${esc(r.reason)}`;
   const vital = bet.assumptions.filter((a) => importanceOf(a) === "high");
   const n = (st) => vital.filter((a) => a.status === st).length;
+  if (book.stakes === "side") {  // a maker's own project: what's worth knowing, not whether to fund it
+    if (n("contradicted")) return `<span class="suggest test">Worth a rethink.</span> The evidence goes against ${n("contradicted") === 1 ? "something" : `${n("contradicted")} things`} it depends on.`;
+    const open = vital.filter((a) => a.status !== "holding").length;
+    if (open) return `<span class="suggest cheap">Still open.</span> ${open} ${open === 1 ? "thing it depends on is" : "things it depends on are"} unproven: worth finding out as you build.`;
+    return `<span class="suggest back">Holding up.</span> Nothing it depends on is in doubt.`;
+  }
   if (n("contradicted")) return `<span class="suggest stop">Doesn't stand up yet.</span> The evidence goes against ${n("contradicted") === 1 ? "an assumption" : `${n("contradicted")} assumptions`} it can't do without.`;
   const unproven = vital.filter((a) => a.status !== "holding").length;
   if (unproven) return `<span class="suggest test">Not ready to back.</span> ${unproven} ${unproven === 1 ? "assumption it can't do without is" : "assumptions it can't do without are"} unproven.`;
@@ -2757,7 +2919,7 @@ function decisionBlock(bet) {
   const unchecked = rows.filter((r) => !testFor(r.assumption_id)).map((r) => r.assumption_id);
   const line = (r) => {
     const e = testFor(r.assumption_id);
-    const how = !e ? `<span class="dc-none">No way to check it yet.</span>`
+    const how = !e ? `<span class="dc-none">No check planned.</span>`
       : e.status === "done" ? `<span class="outcome ${esc(e.outcome)}">${esc(OUTCOME_WORD[e.outcome] || "Tested")}:</span> ${esc(clip(e.result || "", 140))}`
       : `<span class="dc-how">${e.status === "suggested" ? "Suggested check" : e.status === "running" ? "Running" : "Planned"}: ${esc(e.title)}${e.method ? ` (${esc(e.method)})` : ""}.</span>${e.success ? ` <span class="dc-counts">Counts if: ${esc(e.success)}</span>` : ""}`;
     return `<li>
@@ -3200,6 +3362,8 @@ $("#upload-form").addEventListener("submit", async (e) => {
   const body = new FormData();
   body.append("project", project);
   body.append("stage", $("#stage").value);
+  body.append("stakes", $("#stakes").value);
+  body.append("build", $("#build").value);
   body.append("goal", $("#goal").value.trim());
   const mode = $('input[name="mode"]:checked').value;
   if (mode === "idea") {

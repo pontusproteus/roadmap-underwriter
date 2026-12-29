@@ -39,6 +39,7 @@ def main() -> None:
         page.click("[data-view=summary]"); shot("summary.png")
         page.click("[data-view=context]"); shot("context.png")
         page.click(".bet-row[data-bet]")
+        page.evaluate("document.getElementById('fold-assumptions').open = true")  # folded away by default
         for head in page.query_selector_all(".a-head"):  # open the first assumption with a source to show
             head.click()
             if page.query_selector(".assumption [aria-expanded=true] ~ .evidence [data-source]") or page.is_visible(".evidence [data-source]"):

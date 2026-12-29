@@ -302,13 +302,13 @@ LATER_QUESTIONS = 2   # on each re-assessment, so answering doesn't just produce
 
 def format_prompt(
     signals: list[Signal], stage: Stage = Stage.VALIDATING, goal: str = "", max_questions: int = FIRST_QUESTIONS,
-    idea: bool = False,
+    idea: bool = False, stakes: str = "", build: str = "",
 ) -> str:
     from roadmap_underwriter.stage import review_rule
 
     return PROMPT.format(
         sources=sources_block(signals), strength_rule=STRENGTH_RULE, context_rule=CONTEXT_RULE,
-        stage_rule=review_rule(stage, goal) + ("\n\n" + IDEA_RULE if idea else ""), max_questions=max_questions,
+        stage_rule=review_rule(stage, goal, stakes, build) + ("\n\n" + IDEA_RULE if idea else ""), max_questions=max_questions,
     )
 
 
@@ -398,11 +398,11 @@ def sources_block(signals: list[Signal]) -> str:
 
 def underwrite(
     signals: list[Signal], llm: LLM, project: str = "Untitled project",
-    stage: Stage = Stage.VALIDATING, goal: str = "", idea: bool = False,
+    stage: Stage = Stage.VALIDATING, goal: str = "", idea: bool = False, stakes: str = "", build: str = "",
 ) -> Book:
     by_id = {s.id: s for s in signals}
     known = ticket_keys(signals)
-    result = llm.complete_json(SYSTEM, format_prompt(signals, stage, goal, idea=idea), SCHEMA)
+    result = llm.complete_json(SYSTEM, format_prompt(signals, stage, goal, idea=idea, stakes=stakes, build=build), SCHEMA)
 
     bets: list[Bet] = []
     for i, raw in enumerate(result.get("bets", []), start=1):
@@ -430,6 +430,8 @@ def underwrite(
         stage=stage,
         learning_goal=goal.strip(),
         from_idea=idea,
+        stakes=stakes,
+        build=build,
     )
 
 

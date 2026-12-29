@@ -4,6 +4,13 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 040 — What's at stake, how it's built, and less up front
+
+**Date:** 2026-12-29
+**Decision:** A roadmap records what's at stake (side project, team bet, company bet) and how it's built (one person with AI coding help, small team, larger team). Both go into the review, the summary and the value estimates: a side project isn't judged as a funded venture, its suggestions read "Go for it" or "Park it for now" rather than "Back it", and it gets a break-even on the maker's own time; a solo build with AI help is costed in one person's days and weeks, not team-weeks. Tests are opt-in: nothing pushes them until you plan one or ask for suggestions. A bet page shows the call and what would change it, with what it depends on, the case, value and competitors folded away; Home shows the step list only when you pick a phase. **Add context** is on Home and every bet, not only under Questions and answers. The competitor list can be downloaded as a page or CSV, or copied as Markdown.
+**Why:** A developer demoing it on his own game said it judged a project built for fun like a studio's multi-million bet, assumed a large pre-AI team, buried him in busywork and detail, hid the add-context button, and put tests at the centre. The competitor list was the most useful thing, and he wanted to share it.
+**Trade-off:** Folding hides detail some users read every time; it's one click away. Stakes and build are optional, so an unset roadmap is reviewed as before.
+
 ## 039 — Faster evidence checks; crash-safe saving
 
 **Date:** 2026-12-29

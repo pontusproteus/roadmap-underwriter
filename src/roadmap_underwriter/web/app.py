@@ -153,6 +153,8 @@ def underwrite_documents(
     roadmap: str = Form(""),
     stage: str = Form("validating"),
     goal: str = Form(""),
+    stakes: str = Form(""),
+    build: str = Form(""),
     idea: str = Form(""),
     imported: str = Form(""),
     grouping: str = Form("epics"),
@@ -218,6 +220,8 @@ def underwrite_documents(
             book = underwrite(
                 signals, AnthropicLLM(), project=project.strip() or "Untitled project",
                 stage=_stage(stage), goal=goal[:500], idea=bool(idea.strip()),
+                stakes=stakes if stakes in ("side", "team", "company") else "",
+                build=build if build in ("solo-ai", "small", "large") else "",
             )
         except Exception as exc:  # surface model failures in plain English
             raise HTTPException(502, describe_error(exc)) from exc
@@ -525,10 +529,11 @@ def suggest_directions(book_id: str) -> dict:
 
 
 @app.patch("/api/books/{book_id}/stage")
-def patch_stage(book_id: str, stage: str | None = Body(None), goal: str | None = Body(None)) -> dict:
+def patch_stage(book_id: str, stage: str | None = Body(None), goal: str | None = Body(None),
+                stakes: str | None = Body(None), build: str | None = Body(None)) -> dict:
     from roadmap_underwriter import edits
 
-    return _change_book(book_id, lambda b: edits.set_stage(b, stage, goal))
+    return _change_book(book_id, lambda b: edits.set_stage(b, stage, goal, stakes, build))
 
 
 # --- Your own evidence: notes with a trust level ---------------------------------------

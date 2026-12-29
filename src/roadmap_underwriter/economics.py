@@ -27,6 +27,16 @@ from roadmap_underwriter.models import Bet, Book, Economics
 
 BACKED = 0.65   # confidence at which a bet counts as well supported (rating B or better)
 
+# For a side project the same rules apply, said the way a maker would want to hear them:
+# nobody is "stopping" a hobby, they're parking an idea.
+SIDE_SUGGESTIONS = {
+    "back": ("Go for it", "Worth your time, and what it rests on holds up."),
+    "test": ("Try a small version first", "Could be worth a lot to you, but it's untested. Build the smallest version that would tell you."),
+    "cheap": ("Worth it if it's quick", "Holds up, but worth less to you than the others."),
+    "stop": ("Park it for now", "Worth less to you than the others, and what it rests on is thin. Come back to it later."),
+    "numbers": ("Needs numbers", "Add a rough value and time to compare it."),
+}
+
 SUGGESTIONS = {
     "back": ("Back it", "Worth a lot and well supported."),
     "test": ("Test first", "Worth a lot, but the evidence is thin. Find the cheapest way to test it before committing."),
@@ -73,8 +83,8 @@ def portfolio(book: Book) -> list[PortfolioRow]:
                 key = "back" if supported else "test"
             else:
                 key = "cheap" if supported and not contradicted else "stop"
-        label, reason = SUGGESTIONS[key]
-        if key == "test" and conf is None:
+        label, reason = (SIDE_SUGGESTIONS if book.stakes == "side" else SUGGESTIONS)[key]
+        if key == "test" and conf is None and book.stakes != "side":
             reason = "Worth a lot, but nothing tests it yet. Find the cheapest way to test it before committing."
         rows.append(PortfolioRow(
             bet_id=bet.id, title=bet.title, confidence=conf,
@@ -133,16 +143,17 @@ PROMPT = """Roadmap digest:
 {digest}
 
 Currency: {currency}
-
+{context}
 For each bet below, estimate:
 - value_per_year: what it would be worth in a year if it works (extra revenue, revenue kept, \
 or cost saved), in {currency}, as a round number. For an exploring product with no revenue, \
 estimate the value to the people it's for and say so.
-- cost_weeks: team-weeks to deliver a first version worth having
+- cost_weeks: {cost_unit} to deliver a first version worth having{cost_note}
 - delay_per_month: roughly how much value is lost for each month it ships later; higher when \
 a competitor is moving, a deadline exists or customers are leaving
 - basis: two or three sentences on how you got there, citing bet or source ids in square \
 brackets, and saying what's a guess
+- time_budget_hours: {budget_rule}
 
 Bets: {bets}"""
 
@@ -159,8 +170,9 @@ SCHEMA = {
                     "cost_weeks": {"type": "number"},
                     "delay_per_month": {"type": "number"},
                     "basis": {"type": "string"},
+                    "time_budget_hours": {"type": "number"},
                 },
-                "required": ["bet_id", "value_per_year", "cost_weeks", "delay_per_month", "basis"],
+                "required": ["bet_id", "value_per_year", "cost_weeks", "delay_per_month", "basis", "time_budget_hours"],
             },
         }
     },
@@ -177,8 +189,19 @@ def estimate_economics(book: Book, llm: LLM, now: datetime | None = None) -> int
     todo = [b for b in book.bets if not (b.economics and b.economics.set_by == "you")]
     if not todo:
         return 0
+    from roadmap_underwriter.stage import context_rule
+
+    side, solo = book.stakes == "side", book.build == "solo-ai"
     raw = llm.complete_json(SYSTEM, PROMPT.format(
-        digest=digest(book), currency=book.currency, bets=", ".join(f"{b.id} ({b.title})" for b in todo)), SCHEMA)
+        digest=digest(book), currency=book.currency, bets=", ".join(f"{b.id} ({b.title})" for b in todo),
+        context=(context_rule(book.stakes, book.build) + "\n") if context_rule(book.stakes, book.build) else "",
+        cost_unit="weeks of one person's work, with AI coding help" if solo else "team-weeks",
+        cost_note=(". With AI coding tools a first version often takes days, not months: estimate for how it's "
+                   "actually built, not how a large team used to work") if solo else "",
+        budget_rule=("for a side project, the most hours worth putting in before the maker would want a sign it's "
+                     "working (someone else using it, enjoying it, or the riskiest assumption checked); a break-even "
+                     "on their own time. Base it on what the bet could give them, and say why in the basis")
+                    if side else "0 (only used for side projects)"), SCHEMA)
     known = {b.id for b in book.bets} | {s.id for s in book.signals}
     by_id = {b.id: b for b in todo}
     now = now or datetime.now(timezone.utc)
@@ -191,8 +214,10 @@ def estimate_economics(book: Book, llm: LLM, now: datetime | None = None) -> int
         if any(not isinstance(n, (int, float)) or n < 0 for n in nums):
             continue
         basis = _REF.sub(lambda m: m.group(0) if m.group(1) in known else "", str(est.get("basis", ""))).strip()
+        budget = est.get("time_budget_hours")
         bet.economics = Economics(value_per_year=float(nums[0]), cost_weeks=float(nums[1]) or None,
                                   delay_per_month=float(nums[2]), basis=re.sub(r"\s{2,}", " ", basis),
+                                  time_budget_hours=float(budget) if side and isinstance(budget, (int, float)) and budget > 0 else None,
                                   set_by="model", updated_at=now)
         done += 1
     return done
