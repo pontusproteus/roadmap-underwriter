@@ -98,6 +98,9 @@ ASSESS_SCHEMA = {
 
 
 MAX_PAIRS_PER_CALL = 24       # assumption-result pairs judged in one model call
+MAX_RESULTS_PER_ASSUMPTION = 8  # new results kept per assumption, however many sources are on
+SEARCH_WORKERS = 8            # queries run at the same time
+JUDGE_WORKERS = 4             # model calls judging results at the same time
 MAX_LINKS_PER_ASSUMPTION = 4  # evidence kept per assumption from one search
 
 
@@ -147,16 +150,28 @@ def check_web(
 
     known = {s.id: s for s in book.signals}
     found: dict[str, list[str]] = {}
-    for item in plan.get("searches", []):
-        a_id = item.get("assumption_id")
-        if a_id not in targets:
-            continue
-        for query in item.get("queries", [])[:max_queries]:
-            for signal in search(query, max_results):
-                known.setdefault(signal.id, signal)
-                ids = found.setdefault(a_id, [])
-                if signal.id not in ids:
-                    ids.append(signal.id)
+    # Every query at once (a handful at a time), rather than one after another.
+    jobs = [(item.get("assumption_id"), q) for item in plan.get("searches", []) if item.get("assumption_id") in targets
+            for q in item.get("queries", [])[:max_queries]]
+    from concurrent.futures import ThreadPoolExecutor
+
+    def run(job):
+        try:
+            return job[0], search(job[1], max_results), None
+        except RuntimeError as exc:
+            return job[0], [], exc
+
+    with ThreadPoolExecutor(max_workers=SEARCH_WORKERS) as pool:
+        answers = list(pool.map(run, jobs))
+    errors = [e for _, _, e in answers if e]
+    if jobs and len(errors) == len(jobs):
+        raise errors[0]
+    for a_id, signals_found, _ in answers:
+        for signal in signals_found:
+            known.setdefault(signal.id, signal)
+            ids = found.setdefault(a_id, [])
+            if signal.id not in ids and len(ids) < MAX_RESULTS_PER_ASSUMPTION:
+                ids.append(signal.id)
 
     # Re-judge earlier web evidence too, so it's held to the current rules and evidence
     # that no longer bears on the assumption drops out.
@@ -178,8 +193,7 @@ def check_web(
     web_ids = sorted({sid for ids in found.values() for sid in ids})
     # Judge the results in batches, so the answer stays well inside what the model can write
     # however big the roadmap is: a few assumptions and a bounded number of results per call.
-    links: list[dict] = []
-    for batch in _batches(found, MAX_PAIRS_PER_CALL):
+    def judge(batch):
         batch_ids = sorted({sid for ids in batch.values() for sid in ids})
         sources = "\n\n".join(
             f'<source id="{sid}" title="{known[sid].title}" url="{known[sid].url}">\n{known[sid].excerpt}\n</source>'
@@ -188,12 +202,16 @@ def check_web(
         per_assumption = "\n".join(
             f"- {a_id}: {targets[a_id][1].statement} (results: {', '.join(ids)})" for a_id, ids in batch.items()
         )
-        links += llm.complete_json(
+        return llm.complete_json(
             ASSESS_SYSTEM,
             ASSESS_PROMPT.format(sources=sources, assumptions=per_assumption, strength_rule=STRENGTH_RULE,
                                  per_assumption=MAX_LINKS_PER_ASSUMPTION),
             ASSESS_SCHEMA,
         ).get("links", [])
+
+    # The batches are judged a few at a time; their answers are kept in batch order.
+    with ThreadPoolExecutor(max_workers=JUDGE_WORKERS) as pool:
+        links = [link for answer in pool.map(judge, _batches(found, MAX_PAIRS_PER_CALL)) for link in answer]
     assessment = {"links": links}
 
     before = {bet.id: (bet.risk_rating, {a.id: a.holding for a in bet.assumptions}) for bet in book.bets}

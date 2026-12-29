@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 
 from roadmap_underwriter.ingest import read_text
-from roadmap_underwriter.models import Book
+from roadmap_underwriter.models import Book, save_book_file
 
 DEMO_DIR = Path(__file__).parent / "demo"
 DEMO_DOCS = DEMO_DIR / "docs"
@@ -110,7 +110,7 @@ def main() -> None:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
             raise SystemExit(f"error: {describe_error(exc)}") from None
-        args.file.write_text(book.model_dump_json(indent=2), encoding="utf-8")
+        save_book_file(args.file, book)
         print_book(book)
         if not flags:
             print("No bets changed.")
@@ -131,7 +131,7 @@ def main() -> None:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
             raise SystemExit(f"error: {describe_error(exc)}") from None
-        args.file.write_text(book.model_dump_json(indent=2), encoding="utf-8")
+        save_book_file(args.file, book)
         titles = {b.id: b.title for b in book.bets}
         print(f"{len(competitors)} competitors found.\n")
         for comp in competitors:
@@ -153,7 +153,7 @@ def main() -> None:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
             raise SystemExit(f"error: {describe_error(exc)}") from None
-        args.file.write_text(book.model_dump_json(indent=2), encoding="utf-8")
+        save_book_file(args.file, book)
         c = book.currency
         for r in portfolio(book):
             nums = "no numbers" if r.value_per_year is None else f"{c}{r.value_per_year:,.0f}/yr, {r.cost_weeks:g} wks"
@@ -172,7 +172,7 @@ def main() -> None:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
             raise SystemExit(f"error: {describe_error(exc)}") from None
-        args.file.write_text(book.model_dump_json(indent=2), encoding="utf-8")
+        save_book_file(args.file, book)
         for idea in d.ideas:
             print(f"{ANGLES[idea.angle][0]}: {idea.title}\n  {idea.idea}\n  Prompted by: {idea.prompted_by}\n  First test: {idea.first_test}\n")
         print("Ideas to consider, not findings.")
@@ -188,7 +188,7 @@ def main() -> None:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
             raise SystemExit(f"error: {describe_error(exc)}") from None
-        args.file.write_text(book.model_dump_json(indent=2), encoding="utf-8")
+        save_book_file(args.file, book)
         print(f"{s.headline}\n\n{s.verdict}\n")
         for sec in s.sections:
             print(f"{sec.title}\n  {sec.body}\n")
@@ -251,7 +251,7 @@ def main() -> None:
             from roadmap_underwriter.llm import describe_error
 
             raise SystemExit(f"error: {describe_error(exc)}") from None
-        args.out.write_text(book.model_dump_json(indent=2), encoding="utf-8")
+        save_book_file(args.out, book)
         print_book(book)
         ok, total = citation_report(book)
         print(f"Citations verified against source text: {ok}/{total}")

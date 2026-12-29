@@ -247,3 +247,15 @@ class Book(BaseModel):
     code_reads: list[dict] = []           # which files were read for which assumption, and why
     changes: list[Change] = []            # what the latest re-assessment moved
     changes_at: datetime | None = None
+
+
+def save_book_file(path, book: "Book") -> None:
+    """Write a roadmap so that stopping the app at any moment leaves the old file or the new
+    one, never half of one: write beside it, then swap it in."""
+    import os
+    from pathlib import Path
+
+    path = Path(path)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(book.model_dump_json(indent=2), encoding="utf-8")
+    os.replace(tmp, path)

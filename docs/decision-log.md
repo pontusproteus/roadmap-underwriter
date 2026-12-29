@@ -4,6 +4,13 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 039 — Faster evidence checks; crash-safe saving
+
+**Date:** 2026-12-29
+**Decision:** An evidence check runs its searches at the same time (eight queries at once, each asking every search service at once) and judges the results four batches at a time. Sources take turns and are capped together at twice a single source's results, and each assumption keeps at most eight new results, so adding a search service adds variety, not work. Roadmaps are saved to a temporary file and swapped in, so stopping the app at any moment leaves the old file or the new one, never half of one.
+**Why:** On a 13-bet roadmap with four search services, a check ran about 250 web requests and around 40 model calls one after another, and took long enough that the app was force-closed mid-job. Saving overwrote the file in place, so a stop at the wrong moment (more likely with OneDrive syncing the folder) could have left it unreadable.
+**Trade-off:** A check now sends a few requests to each service at once; a service that limits bursts may refuse some, and those are skipped as before.
+
 ## 038 — You can keep working while a job runs
 
 **Date:** 2026-12-29

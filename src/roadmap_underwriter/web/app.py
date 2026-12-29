@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from roadmap_underwriter.demo import build_demo_book
 from roadmap_underwriter.ingest import SUPPORTED, ingest, read_text
 from roadmap_underwriter.landscape import attribute_sources
-from roadmap_underwriter.models import Book
+from roadmap_underwriter.models import Book, save_book_file
 from roadmap_underwriter.underwriter import score_bet, underwrite
 
 STATIC = Path(__file__).parent / "static"
@@ -228,7 +228,7 @@ def underwrite_documents(
         book.imports = [record]
     book_id = f"{_slug(book.project)}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"
     DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
+    save_book_file(DATA / f"{book_id}.json", book)
     return {"id": book_id}
 
 
@@ -539,7 +539,7 @@ def _save_book(book_id: str, book: Book) -> str:
         book.project = book.project.replace("(demo)", "").strip() + " (your copy)"
         book_id = f"{_slug(book.project)}-{datetime.now(timezone.utc):%Y%m%d%H%M%S}"
     DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / f"{book_id}.json").write_text(book.model_dump_json(indent=2), encoding="utf-8")
+    save_book_file(DATA / f"{book_id}.json", book)
     return book_id
 
 

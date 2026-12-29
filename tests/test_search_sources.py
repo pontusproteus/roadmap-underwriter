@@ -81,3 +81,45 @@ def test_sources_switch_on_with_their_keys(monkeypatch):
     monkeypatch.setenv("BRAVE_API_KEY", "k")
     monkeypatch.setenv("EXA_API_KEY", "k")
     assert [type(s).__name__ for s in enabled_sources()] == ["BraveConnector", "ExaConnector"]
+
+
+class _Fake:
+    def __init__(self, name, n, fail=False):
+        self.name, self.n, self.fail = name, n, fail
+
+    def search(self, query, max_results):
+        from datetime import datetime, timezone
+
+        from roadmap_underwriter.connectors.tavily import web_signal
+
+        if self.fail:
+            raise RuntimeError(f"{self.name} is down")
+        return [web_signal(f"https://{self.name}.example/{i}", f"{self.name} {i}", "text", datetime.now(timezone.utc))
+                for i in range(min(self.n, max_results))]
+
+
+def test_sources_take_turns_and_more_sources_add_variety_not_volume():
+    from roadmap_underwriter.connectors import MORE_SOURCES_FACTOR
+
+    results = combined_search([_Fake("a", 4), _Fake("b", 4), _Fake("c", 4), _Fake("d", 4)])("q", 4)
+    assert len(results) == 4 * MORE_SOURCES_FACTOR
+    assert [r.title for r in results[:4]] == ["a 0", "b 0", "c 0", "d 0"], "first from each, then second from each"
+
+
+def test_one_source_down_doesnt_stop_a_search():
+    results = combined_search([_Fake("a", 2, fail=True), _Fake("b", 2)])("q", 2)
+    assert [r.title for r in results] == ["b 0", "b 1"]
+    with pytest.raises(RuntimeError, match="down"):
+        combined_search([_Fake("a", 2, fail=True)])("q", 2)
+
+
+def test_saving_swaps_the_file_in_whole(tmp_path):
+    from roadmap_underwriter.demo import build_demo_book
+    from roadmap_underwriter.models import Book, save_book_file
+
+    path = tmp_path / "r.json"
+    book = build_demo_book()
+    save_book_file(path, book)
+    save_book_file(path, book)
+    assert Book.model_validate_json(path.read_text(encoding="utf-8")).project == book.project
+    assert [p.name for p in tmp_path.iterdir()] == ["r.json"], "no temporary file left behind"
