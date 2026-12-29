@@ -81,8 +81,9 @@ class AnthropicLLM:
             response = self.client.messages.create(**request)
         if response.stop_reason == "max_tokens":
             raise RuntimeError(
-                "The model's answer was cut off because the roadmap produced more than it can write in one go. "
-                "Try removing items you don't need assessed (choose Leave out when importing), or splitting the roadmap in two."
+                "The model's answer was too long and was cut off, so nothing from this step was saved. "
+                "Nothing else was lost. If it happens on a large roadmap, please report it; leaving out items "
+                "you don't need assessed (Leave out, when importing) makes it less likely."
             )
         if response.stop_reason == "refusal":
             raise RuntimeError("The model declined to process these documents.")

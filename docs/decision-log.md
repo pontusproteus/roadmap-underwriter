@@ -4,6 +4,13 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 034 — Evidence search judges results in small batches
+
+**Date:** 2026-12-29
+**Decision:** The web search's judging step runs in batches of at most 24 assumption-result pairs per model call, and keeps at most 4 pieces of evidence per assumption from one search. A failed step in "Run all" now says what finished and was saved, and where to carry on.
+**Why:** With a 13-bet roadmap, every result for every assumption went into one answer, which ran past what the model can write and was cut off. Batching keeps each answer small however big the roadmap gets; the cap keeps each assumption readable.
+**Trade-off:** More model calls on big roadmaps (each small), so a search takes a little longer.
+
 ## 033 — Warmer, quieter, easier to scan
 
 **Date:** 2026-12-29

@@ -69,7 +69,8 @@ Assumptions, with the results found for each:
 
 For each result that bears on its assumption, give: assumption_id, signal_id, a quote \
 of at most 30 words copied character-for-character from that result, the stance \
-(supports, contradicts or neutral), the strength, and a one-sentence rationale.
+(supports, contradicts or neutral), the strength, and a one-sentence rationale. Give at \
+most {per_assumption} per assumption: the ones that say the most, for or against.
 
 {strength_rule}"""
 
@@ -94,6 +95,27 @@ ASSESS_SCHEMA = {
     },
     "required": ["links"],
 }
+
+
+MAX_PAIRS_PER_CALL = 24       # assumption-result pairs judged in one model call
+MAX_LINKS_PER_ASSUMPTION = 4  # evidence kept per assumption from one search
+
+
+def _batches(found: dict[str, list[str]], limit: int) -> list[dict[str, list[str]]]:
+    """Split assumptions into groups of at most `limit` assumption-result pairs (one
+    assumption is never split, and one with more results than the limit gets a call alone)."""
+    out: list[dict[str, list[str]]] = []
+    current: dict[str, list[str]] = {}
+    size = 0
+    for a_id, ids in found.items():
+        if current and size + len(ids) > limit:
+            out.append(current)
+            current, size = {}, 0
+        current[a_id] = ids
+        size += len(ids)
+    if current:
+        out.append(current)
+    return out
 
 
 def _context(book: Book) -> str:
@@ -154,18 +176,25 @@ def check_web(
         return []
 
     web_ids = sorted({sid for ids in found.values() for sid in ids})
-    sources = "\n\n".join(
-        f'<source id="{sid}" title="{known[sid].title}" url="{known[sid].url}">\n{known[sid].excerpt}\n</source>'
-        for sid in web_ids
-    )
-    per_assumption = "\n".join(
-        f"- {a_id}: {targets[a_id][1].statement} (results: {', '.join(ids)})" for a_id, ids in found.items()
-    )
-    assessment = llm.complete_json(
-        ASSESS_SYSTEM,
-        ASSESS_PROMPT.format(sources=sources, assumptions=per_assumption, strength_rule=STRENGTH_RULE),
-        ASSESS_SCHEMA,
-    )
+    # Judge the results in batches, so the answer stays well inside what the model can write
+    # however big the roadmap is: a few assumptions and a bounded number of results per call.
+    links: list[dict] = []
+    for batch in _batches(found, MAX_PAIRS_PER_CALL):
+        batch_ids = sorted({sid for ids in batch.values() for sid in ids})
+        sources = "\n\n".join(
+            f'<source id="{sid}" title="{known[sid].title}" url="{known[sid].url}">\n{known[sid].excerpt}\n</source>'
+            for sid in batch_ids
+        )
+        per_assumption = "\n".join(
+            f"- {a_id}: {targets[a_id][1].statement} (results: {', '.join(ids)})" for a_id, ids in batch.items()
+        )
+        links += llm.complete_json(
+            ASSESS_SYSTEM,
+            ASSESS_PROMPT.format(sources=sources, assumptions=per_assumption, strength_rule=STRENGTH_RULE,
+                                 per_assumption=MAX_LINKS_PER_ASSUMPTION),
+            ASSESS_SCHEMA,
+        ).get("links", [])
+    assessment = {"links": links}
 
     before = {bet.id: (bet.risk_rating, {a.id: a.holding for a in bet.assumptions}) for bet in book.bets}
     for a_id, old in previous.items():  # replaced by this check's judgement of them
@@ -178,6 +207,8 @@ def check_web(
             continue  # only results actually retrieved for this assumption
         assumption = targets[a_id][1]
         if any(link.signal_id == sid and link.quote == raw["quote"] for link in assumption.links):
+            continue
+        if len(added.get(a_id, [])) >= MAX_LINKS_PER_ASSUMPTION:
             continue
         link = SignalLink(
             signal_id=sid,

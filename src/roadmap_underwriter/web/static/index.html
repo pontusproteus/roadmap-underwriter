@@ -1989,7 +1989,7 @@ function bringUpToDate(btn) {
         if (row) { row.className = "step is-done"; row.querySelector(".mark").textContent = STEP_MARK.done; row.querySelector(".step-state").textContent = "Done just now"; }
       } catch (err) {
         await loadBooks(id, "steps");
-        openSteps(`<strong>Stopped at "${esc(x.title)}":</strong> ${esc(err.message)}${done.length ? ` Done before that: ${esc(done.join(", "))}.` : ""}`);
+        openSteps(`<strong>Stopped at "${esc(x.title)}".</strong> ${done.length ? `${esc(done.join(", ").replace(/^./, (c) => c.toUpperCase()))} finished and ${done.length === 1 ? "is" : "are"} saved. ` : ""}Next up below shows what's left; you can try the step again from there.<br><span class="note">${esc(err.message)}</span>`);
         return;
       }
     }

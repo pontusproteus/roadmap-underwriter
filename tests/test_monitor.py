@@ -123,3 +123,42 @@ def test_assumptions_not_searched_keep_their_evidence():
     before = list(assumption.links)
     check_web(book, RecordedLLM({"searches": []}, {"links": []}), fake_search({}), now=NOW)
     assert assumption.links == before
+
+
+def test_a_big_roadmap_is_judged_in_batches_that_stay_small():
+    """Many assumptions with many results must not go into one answer, which would be cut off."""
+    from roadmap_underwriter.monitor import CHECKABLE, MAX_LINKS_PER_ASSUMPTION, MAX_PAIRS_PER_CALL
+
+    book = build_demo_book()
+    ids = [a.id for b in book.bets for a in b.assumptions if a.type in CHECKABLE]
+    results = [{"title": f"Result {i}", "url": f"https://news.example/{i}", "content": f"Finding number {i} about invoices."} for i in range(8)]
+    plan = {"searches": [{"assumption_id": a, "queries": [f"q-{a}"]} for a in ids]}
+    search = fake_search({f"q-{a}": results for a in ids})
+
+    class Counting:
+        def __init__(self):
+            self.prompts = []
+
+        def complete_json(self, system, prompt, schema):
+            self.prompts.append(prompt)
+            if "queries" in str(schema):
+                return plan
+            # every result for every assumption in this batch, more than the cap allows
+            links = []
+            for line in prompt.split("Assumptions, with the results found for each:")[1].splitlines():
+                if line.startswith("- ") and "(results:" in line:
+                    a_id = line[2:].split(":")[0]
+                    for sid in line.split("(results: ")[1].rstrip(")").split(", "):
+                        links.append({"assumption_id": a_id, "signal_id": sid, "quote": "Finding number", "stance": "supports", "strength": "direct", "rationale": "r"})
+            return {"links": links}
+
+    llm = Counting()
+    check_web(book, llm, search, max_results=8, now=NOW)
+    judged = llm.prompts[1:]
+    assert len(judged) > 1, "the results are judged in more than one call"
+    for p in judged:
+        pairs = sum(len(l.split("(results: ")[1].split(", ")) for l in p.splitlines() if "(results:" in l)
+        assert pairs <= max(MAX_PAIRS_PER_CALL, 8)
+    for b in book.bets:
+        for a in b.assumptions:
+            assert len([l for l in a.links if l.signal_id.startswith("web:")]) <= MAX_LINKS_PER_ASSUMPTION
