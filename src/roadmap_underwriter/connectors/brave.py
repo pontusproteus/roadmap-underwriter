@@ -54,11 +54,15 @@ class BraveConnector:
     def _get(self, query: str, count: int) -> httpx.Response:
         try:
             response = self.client.get(API, params={"q": query, "count": count},
-                                       headers={"X-Subscription-Token": self.api_key, "Accept": "application/json"})
+                                       # Brave answers 422 ("Input should be 'no-cache'") without this header.
+                                       headers={"X-Subscription-Token": self.api_key, "Accept": "application/json",
+                                                "Cache-Control": "no-cache"})
         except httpx.HTTPError as exc:
             raise RuntimeError("Couldn't reach Brave Search. Check your internet connection and try again.") from exc
         if response.status_code in (401, 403):
             raise RuntimeError("Brave Search rejected the key. Check it in Settings.")
+        if response.status_code == 422:
+            raise RuntimeError("Brave Search refused the request (HTTP 422). Update the app; if it still happens, please report it.")
         if response.status_code == 429:
             raise RuntimeError("Brave Search's rate or usage limit was reached. Try again shortly, or check your plan.")
         if response.status_code >= 400:

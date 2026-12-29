@@ -15,6 +15,7 @@ def _client(handler):
 def test_brave_reads_descriptions_and_extra_snippets():
     def handler(request):
         assert request.headers["X-Subscription-Token"] == "k" and request.url.params["q"] == "invoice apps"
+        assert request.headers["Cache-Control"] == "no-cache", "Brave answers 422 without it"
         return httpx.Response(200, json={"web": {"results": [
             {"title": "<strong>Invoicr</strong> launches pay by bank", "url": "https://news.example/a",
              "description": "Invoicr &amp; friends now offer <strong>pay by bank</strong>.", "extra_snippets": ["Free on every plan."],
