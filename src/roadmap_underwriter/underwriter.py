@@ -48,6 +48,10 @@ Where they conflict with the original documents, they take precedence.
 
 Identify every roadmap item (bet). Prefer items the documents list as roadmap items. You may also propose items that a vision or goal statement clearly implies, but set "inferred" to true for those, and false for items the documents list. For each bet:
 - title, and horizon (now / next / later; use "later" if unclear or inferred)
+- tickets: the keys of the board items this bet covers (such as PAY-12 or #34), as they \
+appear in the "###" headings of imported board items; [] if none. An epic and the \
+tickets listed inside it are one bet, with the epic's key first. Don't make a bet of \
+every small ticket: put small related tickets in the bet they serve
 - case: 2-4 sentences making the argument for the bet as the documents make it, \
 citing section ids in square brackets, e.g. [doc:roadmap.md#2]
 - assumptions: typically 2-5. Types: demand (customers want or will pay for it), \
@@ -141,6 +145,7 @@ SCHEMA = {
                     "title": {"type": "string"},
                     "horizon": {"type": "string", "enum": [h.value for h in Horizon]},
                     "inferred": {"type": "boolean"},
+                    "tickets": {"type": "array", "items": {"type": "string"}},
                     "case": {"type": "string"},
                     "assumptions": {
                         "type": "array",
@@ -158,7 +163,7 @@ SCHEMA = {
                         },
                     },
                 },
-                "required": ["title", "horizon", "inferred", "case", "assumptions"],
+                "required": ["title", "horizon", "inferred", "tickets", "case", "assumptions"],
             },
         },
         "questions": {
@@ -336,6 +341,23 @@ def build_assumption(ra: dict, assumption_id: str, by_id: dict[str, Signal]) -> 
     )
 
 
+_KEY = re.compile(r"(?<![\w-])(?:[A-Z][A-Z0-9]{1,9}-\d+|#\d+)(?![\w-])")
+
+
+def ticket_keys(signals: list[Signal]) -> set[str]:
+    """Every board-item key that appears in the imported documents: the only keys a bet may list."""
+    return {k for s in signals if s.id.startswith("doc:") for k in _KEY.findall(f"{s.title}\n{s.excerpt}")}
+
+
+def pick_tickets(raw: dict, known: set[str]) -> list[str]:
+    out: list[str] = []
+    for k in raw.get("tickets") or []:
+        k = str(k).strip()
+        if k in known and k not in out:
+            out.append(k)
+    return out[:40]
+
+
 def build_questions(raw: list[dict], bets: list[Bet], limit: int = FIRST_QUESTIONS,
                     asked: set[str] | None = None) -> list[Question]:
     """Keep only questions that could change something, by rule.
@@ -375,6 +397,7 @@ def underwrite(
     stage: Stage = Stage.VALIDATING, goal: str = "", idea: bool = False,
 ) -> Book:
     by_id = {s.id: s for s in signals}
+    known = ticket_keys(signals)
     result = llm.complete_json(SYSTEM, format_prompt(signals, stage, goal, idea=idea), SCHEMA)
 
     bets: list[Bet] = []
@@ -385,6 +408,7 @@ def underwrite(
             title=raw["title"],
             horizon=Horizon(str(raw.get("horizon") or "later").lower()),
             inferred=bool(raw.get("inferred")),
+            tickets=pick_tickets(raw, known),
             case=raw.get("case", ""),
             assumptions=[
                 build_assumption(ra, f"{bet_id}-a{j}", by_id) for j, ra in enumerate(raw.get("assumptions", []), start=1)

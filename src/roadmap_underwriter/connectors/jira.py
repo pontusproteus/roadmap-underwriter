@@ -20,7 +20,7 @@ from roadmap_underwriter.connectors.boards import MAX_ITEMS, BoardItem, BoardErr
 
 HINT = "Check your Jira site, email and API token in Settings."
 GATEWAY = "https://api.atlassian.com/ex/jira"
-FIELDS = "summary,status,description,comment,labels,issuetype"
+FIELDS = "summary,status,description,comment,labels,issuetype,parent"
 
 
 def adf_to_text(node) -> str:
@@ -147,7 +147,10 @@ class JiraConnector:
                 status = (f.get("status") or {}).get("name", "")
                 labels = f.get("labels") or []
                 comments = [adf_to_text(c.get("body")).strip() for c in (f.get("comment") or {}).get("comments", [])]
+                parent = f.get("parent") or {}
                 items.append(BoardItem(
+                    kind=(f.get("issuetype") or {}).get("name", ""), parent=parent.get("key", ""),
+                    parent_title=(parent.get("fields") or {}).get("summary", ""),
                     key=issue["key"], title=f.get("summary") or issue["key"], column=status,
                     description=adf_to_text(f.get("description")).strip(), comments=comments, labels=labels,
                     url=f"{self.base}/browse/{issue['key']}", horizon=guess_horizon(status, labels),

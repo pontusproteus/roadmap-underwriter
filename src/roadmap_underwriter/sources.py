@@ -57,8 +57,8 @@ def _fingerprint(item: dict) -> str:
                       *item.get("comments", [])])
 
 
-def board_markdown(project: str, label: str, items: list[BoardItem], closed: list[dict]) -> str:
-    text = items_to_markdown(project, label, items)
+def board_markdown(project: str, label: str, items: list[BoardItem], closed: list[dict], grouping: str = "epics") -> str:
+    text = items_to_markdown(project, label, items, grouping)
     if closed:
         text += "\n## No longer open\n\n"
         text += f"These items were on the board when it was last imported, but aren't open in {label} any more.\n\n"
@@ -119,6 +119,7 @@ def _new_document(book: Book, name: str, text: str) -> None:
 def apply_import(
     book: Book, kind: str, query: str, label: str,
     items: list[BoardItem] | None = None, files: list[RepoFile] | None = None, repo: str = "",
+    grouping: str | None = None,
 ) -> SourceChange:
     """Add a source to the roadmap, or update it if it was imported before."""
     from roadmap_underwriter import edits
@@ -150,9 +151,10 @@ def apply_import(
         added, changed, closed, unchanged = compare_items(record.items if record else [], chosen)
         change = SourceChange(document=name, updated_existing=exists, added=added, changed=changed,
                               closed=[c["key"] for c in closed], unchanged=unchanged)
-        text = board_markdown(book.project, label, chosen, closed)
+        grouping = grouping if grouping in ("epics", "separate") else (record.grouping if record else "epics")
+        text = board_markdown(book.project, label, chosen, closed, grouping)
         new_record = ImportRecord(kind=kind, query=query, label=label, document=name, imported_at=datetime.now(timezone.utc),
-                                  items=[i.model_dump() for i in chosen])
+                                  items=[i.model_dump() for i in chosen], grouping=grouping)
 
     if exists:
         change.quotes_lost = edits.edit_document(book, name, text, max_chars=400_000)
@@ -164,6 +166,6 @@ def apply_import(
     return change
 
 
-def record_for_new_book(kind: str, query: str, label: str, items: list[BoardItem]) -> ImportRecord:
+def record_for_new_book(kind: str, query: str, label: str, items: list[BoardItem], grouping: str = "epics") -> ImportRecord:
     return ImportRecord(kind=kind, query=query, label=label, document=document_name(kind, label),
-                        imported_at=datetime.now(timezone.utc), items=[i.model_dump() for i in items])
+                        imported_at=datetime.now(timezone.utc), items=[i.model_dump() for i in items], grouping=grouping)

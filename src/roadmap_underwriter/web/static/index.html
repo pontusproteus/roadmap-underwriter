@@ -163,6 +163,10 @@
   .import-table td.col { color: var(--ink-soft); }
   .import-table select { font: inherit; }
   .import-table tr.skipped td:not(:last-child) { opacity: 0.5; }
+  .level { border: 1px solid var(--rule); background: #fff; padding: 0.6rem 0.9rem; margin: 0.5rem 0 0.75rem; }
+  .level legend { font-weight: 600; padding: 0 0.3rem; }
+  .level-opt { display: flex; gap: 0.5rem; align-items: baseline; margin: 0.25rem 0; font-weight: 400; }
+  .import-table tr.child td:nth-child(2) { padding-left: 1.4rem; }
   .import-list { max-height: 18rem; overflow: auto; border: 1px solid var(--rule); background: #fff; }
   .source-list { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; max-width: 72ch; }
   .source-list li { display: grid; grid-template-columns: 1fr auto; gap: 0.75rem; align-items: start; padding: 0.6rem 0; border-top: 1px solid var(--rule); }
@@ -215,6 +219,34 @@
   .step-state { display: block; font-size: 0.9rem; margin-top: 0.2rem; }
   .step.is-stale .step-state, .step.is-todo .step-state { color: var(--watch); }
   .step .btn { white-space: nowrap; }
+  .home-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+  .home-head h2 { margin: 0; }
+  .stage-chip { font: 500 0.85rem/1.6 var(--sans); padding: 0.05rem 0.6rem; border: 1px solid var(--rule); background: #fff; border-radius: 999px; cursor: pointer; color: var(--ink); }
+  .stage-chip:hover { border-color: var(--ink-soft); }
+  .quiet-link { font-size: 0.85rem; color: var(--ink-soft); }
+  .home-goal { color: var(--ink-soft); margin: 0.35rem 0 1.25rem; max-width: 72ch; font-size: 0.95rem; }
+  .next-up { max-width: 72ch; border: 1px solid var(--ink); background: #fff; padding: 1rem 1.25rem; margin: 0 0 1.5rem; }
+  .next-label { font: 500 0.8rem/1 var(--sans); color: var(--ink-soft); margin: 0 0 0.4rem; }
+  .next-up h3 { margin: 0 0 0.3rem; font: 600 1.15rem/1.35 var(--sans); }
+  .next-why { margin: 0 0 0.8rem; }
+  .next-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0; }
+  .next-auto { font-size: 0.85rem; color: var(--ink-soft); margin: 0.5rem 0 0; }
+  .phases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; max-width: 72ch; margin-bottom: 0.5rem; }
+  @media (max-width: 760px) { .phases { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .phase { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 0.15rem; padding: 0.6rem 0.7rem; border: 1px solid var(--rule); background: #fff; }
+  .phase:hover { border-color: var(--ink-soft); }
+  .phase:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .phase.open { border-color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
+  .phase-title { font: 600 0.92rem/1.3 var(--sans); }
+  .phase-what { font-size: 0.8rem; color: var(--ink-soft); }
+  .phase-state { font-size: 0.8rem; margin-top: 0.2rem; color: var(--watch); }
+  .phase.done .phase-state { color: var(--good, #2f6b3a); }
+  .nav-group { padding: 0; }
+  .nav-toggle { all: unset; cursor: pointer; display: flex; gap: 0.4rem; width: 100%; box-sizing: border-box; align-items: baseline; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
+  .nav-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .nav-toggle .pct { margin-left: auto; }
+  .nav-sub { font: 500 0.78rem/1 var(--sans); color: var(--ink-soft); margin: 0.6rem 0 0.2rem 1.5rem; }
+  .nav-note { font-size: 0.82rem; color: var(--watch); margin: -0.2rem 0 0.4rem 1.5rem; }
   .step-chip { display: inline-block; font: 500 0.75rem/1.5 var(--sans); padding: 0 0.4rem; border: 1px solid var(--rule); border-radius: 3px; margin-left: 0.35rem; vertical-align: 0.1em; color: var(--ink-soft); }
   .step-chip.due { border-color: var(--watch); color: var(--watch); }
   .step-chip.yours { border-color: var(--ink); color: var(--ink); font-weight: 600; }
@@ -693,6 +725,7 @@ function latestFlag(betId) {
   return book.flags.filter((f) => f.bet_id === betId && f.raised_at === book.last_checked).at(-1) || null;
 }
 
+let betsOpen = (() => { try { return localStorage.getItem("ru-bets-open") !== "0"; } catch { return true; } })();
 function renderLedger() {
   const nav = $("#book");
   if (!book.bets.length) {
@@ -706,27 +739,37 @@ function renderLedger() {
       <span>${label}${note ? `<span class="flag-note" style="color:var(--watch)">${note}</span>` : ""}</span>
       <span class="pct">${count || ""}</span>
     </button>`;
+  const weakened = book.bets.filter((b) => latestFlag(b.id)?.direction === "weakened").length;
   nav.innerHTML = `
-    <h2>Overview</h2>
-    ${STATIC || EXPORTED ? "" : row("steps", "✓", "Next steps", todo ? `${todo} to do` : "", "")}
-    ${row("learn", "◎", "What to learn next", "", (book.experiments || []).filter((e) => e.status === "planned" || e.status === "running").length)}
-    ${row("summary", "§", "Executive summary", book.summary && isStale() ? "Out of date" : "", "")}
-    ${row("portfolio", "£", "Portfolio", "", "")}
-    ${row("directions", "↗", "Directions", book.directions && directionsStale() ? "Out of date" : "", book.directions ? book.directions.ideas.length : "")}`
+    ${STATIC || EXPORTED ? "" : row("steps", "⌂", "Home", todo ? `${todo} to do` : "", "")}
+    <h2 class="nav-group"><button class="nav-toggle" id="bets-toggle" aria-expanded="${betsOpen}">
+      <span aria-hidden="true">${betsOpen ? "▾" : "▸"}</span> Bets <span class="pct">${book.bets.length}</span></button></h2>
+    ${!betsOpen && weakened ? `<p class="nav-note">${weakened} weakened in the last evidence search</p>` : ""}
+    <div id="bet-list" ${betsOpen ? "" : "hidden"}>`
     + HORIZONS.map(([key, label]) => {
     const bets = book.bets.filter((b) => b.horizon === key);
     if (!bets.length) return "";
-    return `<h2>${label}</h2>` + bets.map((b) => `
+    return `<h3 class="nav-sub">${label}</h3>` + bets.map((b) => `
       <button class="bet-row" data-bet="${esc(b.id)}">
         <span class="letter ${gClass(b.risk_rating)}" aria-label="${gLabel(b.risk_rating)}">${esc(gLetter(b.risk_rating))}</span>
-        <span>${esc(b.title)}${b.inferred ? `<span class="inferred-note">Inferred, not on your roadmap</span>` : ""}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last evidence search</span>` : ""}</span>
+        <span>${esc(b.title)}${b.inferred ? `<span class="inferred-note">Inferred, not on your roadmap</span>` : ""}${(b.tickets || []).length ? `<span class="inferred-note">${b.tickets.length} ${b.tickets.length === 1 ? "ticket" : "tickets"}</span>` : ""}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last evidence search</span>` : ""}</span>
         <span class="pct">${b.risk_rating === "NR" || gradesHidden() ? "" : pct(b.confidence)}</span>
       </button>`).join("");
-  }).join("") + `
+  }).join("") + `</div>
     <h2>Evidence</h2>
+    ${row("learn", "◎", "Riskiest assumptions", "", (book.experiments || []).filter((e) => e.status === "planned" || e.status === "running").length)}
     ${row("context", "?", "Questions and answers", book.needs_reassessment ? "Re-assess to apply your changes" : "", openQuestions().length)}
     ${row("sources", "⇣", "Sources", "", (book.imports || []).length)}
-    ${row("competitors", "vs", "Competitors", "", book.competitors_mapped ? book.competitors.length : "")}`;
+    ${row("competitors", "vs", "Competitors", "", book.competitors_mapped ? book.competitors.length : "")}
+    <h2>Outputs</h2>
+    ${row("summary", "§", "Executive summary", book.summary && isStale() ? "Out of date" : "", "")}
+    ${row("portfolio", "£", "Value vs cost", "", "")}
+    ${row("directions", "↗", "Ideas to consider", book.directions && directionsStale() ? "Out of date" : "", book.directions ? book.directions.ideas.length : "")}`;
+  $("#bets-toggle").addEventListener("click", () => {
+    betsOpen = !betsOpen;
+    try { localStorage.setItem("ru-bets-open", betsOpen ? "1" : "0"); } catch {}
+    renderLedger();
+  });
   nav.querySelectorAll(".bet-row[data-bet]").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.bet)));
   nav.querySelector("[data-view=steps]")?.addEventListener("click", () => openSteps());
   nav.querySelector("[data-view=learn]")?.addEventListener("click", () => openLearn());
@@ -738,6 +781,7 @@ function renderLedger() {
   nav.querySelector("[data-view=portfolio]").addEventListener("click", openPortfolio);
 }
 
+const ticketUrl = (key) => (book.imports || []).flatMap((r) => r.items || []).find((i) => i.key === key)?.url || "";
 const openQuestions = (betId) => (book.questions || []).filter((q) => !q.answer_id && !q.unknown && (betId === undefined || q.bet_id === betId));
 const STATE_WORD = { holding: "holding", weak: "weakly supported", contradicted: "not holding", untested: "untested" };
 const changeFor = (aid) => (book.changes || []).find((c) => c.assumption_id === aid);
@@ -822,6 +866,7 @@ function openBet(id, openAssumption) {
       <div class="rating ${gClass(bet.risk_rating)}" aria-label="${gLabel(bet.risk_rating)}">${esc(gLetter(bet.risk_rating))}</div>
       <div>
         <h2>${esc(bet.title)}${bet.edited ? `<span class="tag">Edited by you</span>` : ""}</h2>
+        ${(bet.tickets || []).length ? `<p class="note">From ${bet.tickets.length === 1 ? "ticket" : `${bet.tickets.length} tickets`}: ${bet.tickets.map((k) => { const url = ticketUrl(k); return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(k)}</a>` : esc(k); }).join(", ")}</p>` : ""}
         <p class="edit-links"><button class="link" id="edit-bet">Edit</button> <button class="link" id="remove-bet">Remove bet</button></p>
         <p class="share-links"><button class="link" data-card="${esc(bet.id)}">Card</button> <button class="link" data-share="bet" data-bet-id="${esc(bet.id)}">Share</button>${!STATIC && !EXPORTED && (book.imports || []).some((r) => r.kind === "jira") ? ` <button class="link" data-jira-post="${esc(bet.id)}">Post to Jira</button>` : ""}</p>
         ${(book.jira_posts || []).filter((x) => x.bet_id === bet.id).slice(-1).map((x) => `<p class="note">Posted to <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.key)}</a> on ${day(x.posted_at)}.</p>`).join("")}
@@ -1110,14 +1155,16 @@ function stageLine() {
     ${book.stage === "exploring" ? `<button class="link" id="show-grades">${showGrades ? "Hide ratings" : "Show ratings anyway"}</button>` : ""}</p>`;
 }
 
-function wireStage() {
-  $("#file").querySelector("[data-stage-change]")?.addEventListener("click", () => openContext("stage"));
-  $("#show-grades")?.addEventListener("click", () => {
+function wireStage() {}  // kept for callers; the links are handled once, below, for every page
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-stage-change]")) return openContext("stage");
+  if (e.target.closest("#show-grades")) {
     showGrades = !showGrades;
     renderLedger();
-    openSummary();
-  });
-}
+    const v = $("#file").dataset.view;
+    return (VIEWS[v] || openSummary)();
+  }
+});
 
 // --- Sources: add Jira and GitHub to an existing roadmap, and update them -------------------
 
@@ -1282,16 +1329,7 @@ function sourcePreview() {
           <td class="col">${f.kind === "summary" ? "summary" : `${Math.max(1, Math.round(f.text.length / 1000))}k characters`}</td></tr>`).join("")}</tbody>
       </table></div>`;
   }
-  const n = (h) => src.data.items.filter((i) => i.horizon === h).length;
-  return `<p class="note">${src.data.items.length} items from ${esc(src.data.source)}. Check where each goes; done items are left out.
-      Now ${n("now")}, next ${n("next")}, later ${n("later")}, left out ${n("skip")}.</p>
-    <div class="import-list"><table class="import-table">
-      <thead><tr><th scope="col">Item</th><th scope="col">Title</th><th scope="col">Found under</th><th scope="col">Horizon</th></tr></thead>
-      <tbody>${src.data.items.map((i, k) => `<tr class="${i.horizon === "skip" ? "skipped" : ""}">
-        <td class="key">${i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.key)}</a>` : esc(i.key)}</td>
-        <td>${esc(i.title)}</td><td class="col">${esc(i.column || "")}</td>
-        <td><select data-k="${k}" aria-label="Horizon for ${esc(i.title)}">${HORIZON_CHOICES.map(([v, l]) => `<option value="${v}" ${v === i.horizon ? "selected" : ""}>${l}</option>`).join("")}</select></td>
-      </tr>`).join("")}</tbody></table></div>`;
+  return levelControl(src.data) + itemsTable(src.data);
 }
 
 function wireSources() {
@@ -1321,6 +1359,7 @@ function wireSources() {
     const [bet, aid] = b.dataset.gotoA.split("|");
     openBet(bet, aid);
   }));
+  if (src?.data?.items && $("#src-preview")) wireLevel($("#src-preview"), src.data, openSources);
   f.querySelectorAll("#src-preview select[data-k]").forEach((sel) => sel.addEventListener("change", () => {
     src.data.items[+sel.dataset.k].horizon = sel.value;
     openSources();
@@ -1342,9 +1381,10 @@ async function loadSource() {
   btn.disabled = true; btn.textContent = "Loading…";
   try {
     const data = await api("/api/import/items", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: kind, query }) });
-    if (record && data.items) {  // keep the horizons chosen last time
+    if (record && data.items) {  // keep the horizons and level chosen last time
       const was = Object.fromEntries(record.items.map((i) => [i.key, i.horizon]));
       data.items.forEach((i) => { if (was[i.key]) i.horizon = was[i.key]; });
+      if (record.grouping === "separate") data.level = "separate";
     }
     if (record && data.files) {  // leave out again what was left out last time
       data.files.forEach((x) => { if (record.skipped.includes(x.path)) x.include = false; else if (record.files.includes(x.path)) x.include = true; });
@@ -1366,7 +1406,8 @@ async function applySource() {
   try {
     const res = await api(`/api/books/${encodeURIComponent(bookId)}/sources`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source: kind, query, label: data.source, repo: data.repo || "", items: data.items || null, files: data.files || null }),
+      body: JSON.stringify({ source: kind, query, label: data.source, repo: data.repo || "", items: data.items ? chosenItems(data) : null,
+        files: data.files || null, grouping: data.items ? groupingOf(data) : null }),
     });
     src = null;
     await loadBooks(res.id);
@@ -1425,7 +1466,7 @@ function openLearn(planFor) {
   const g = book.interview_guide;
   $("#file").innerHTML = `
     <div class="file-head" style="grid-template-columns: 1fr"><div>
-      <h2>What to learn next</h2>
+      <h2>Riskiest assumptions</h2>
       <p>The assumptions that would sink a bet if they're wrong, and the cheapest ways to find out. Plan a test, run it, record what happened: the result becomes evidence and the bet is re-scored.${book.stage === "exploring" ? "" : " Most useful while a product is exploring, but it works at any stage."}</p>
       ${stageLine()}
     </div></div>
@@ -1564,7 +1605,7 @@ $("#jira-post-form").addEventListener("submit", async (e) => {
   }
 });
 
-// --- Next steps: the order of work, what's done, and what's out of date ---------------------
+// --- Home: the recommended next action, and every step by phase -----------------------------
 
 let svc = { live: true, web: true };     // refreshed from /api/status when Next steps opens
 const untestedRisky = () => (book.risks || []).filter((r) => r.risk >= 0.5 && !r.experiment && r.status !== "holding"
@@ -1636,6 +1677,37 @@ function steps() {
   ];
 }
 
+// The steps fall into four phases. The order inside a phase is the order to work in.
+const PHASES = [
+  { key: "setup", title: "Set up", what: "Read the roadmap or idea", steps: ["assess"] },
+  { key: "gaps", title: "Fill gaps", what: "Answer what the model had to guess", steps: ["questions", "reassess"] },
+  { key: "evidence", title: "Gather evidence", what: "Test, search, add what customers said", steps: ["tests", "results", "guide", "customer", "evidence", "competitors", "code"] },
+  { key: "decide", title: "Decide", what: "Weigh value and write it up", steps: ["value", "summary", "directions"] },
+];
+let openPhase = null;  // the phase whose steps are shown; defaults to the one holding Next up
+const isDue = (x) => !x.optional && (x.state === "todo" || x.state === "stale");
+const forYou = (list) => list.filter((x) => x.run && isDue(x));  // what the app can do with no input from you
+
+// One recommended action, picked by fixed rules in this order. It can be yours or the app's.
+function nextUp(list) {
+  const get = (k) => list.find((x) => x.key === k);
+  const top = (book.risks || []).find((r) => r.status !== "holding" && r.risk >= 0.5);
+  const qOnTop = top && openQuestions().find((q) => q.assumption_id === top.assumption_id);
+  if (!book.assessed_at) return { step: "assess", title: "Assess the roadmap", why: "Nothing else works until the model has read it." };
+  if ((book.pending_evidence || []).length) return { step: "customer", title: get("customer").title, why: "It doesn't count as evidence until you accept it." };
+  if (qOnTop) return { step: "questions", title: "Answer a question about your riskiest assumption", why: `"${qOnTop.question}" could settle "${top.statement}".` };
+  if (book.needs_reassessment) return { step: "reassess", title: "Re-assess", why: `${pendingText()}.` };
+  if (top && !top.experiment && !(book.experiments || []).some((e) => e.assumption_id === top.assumption_id && e.status !== "dropped"))
+    return { plan: top.assumption_id, title: "Check your riskiest assumption", why: `"${top.statement}" is ${top.status === "untested" ? "untested" : top.status === "contradicted" ? "contradicted by the evidence" : "only weakly supported"}${top.importance === "high" ? ", and the bet fails without it" : ""}.`, action: "Plan how to check it" };
+  if (openQuestions().length) return { step: "questions", title: get("questions").title, why: "Only you can answer them, and each could change a rating." };
+  if ((book.experiments || []).some((e) => e.status === "running")) return { step: "results", title: "Record your test results", why: "A result counts as evidence once it's recorded." };
+  for (const k of ["evidence", "competitors", "value", "summary"]) {
+    const x = get(k);
+    if (x && isDue(x) && x.state !== "off") return { step: k, title: x.title, why: x.status + "." };
+  }
+  return null;
+}
+
 const STEP_VIEW = { tests: "learn", "interview-guide": "learn", check: null, competitors: "competitors", code: "sources", economics: "portfolio", summary: "summary", directions: "directions", reassess: "context" };
 const STEP_MARK = { done: "✓", todo: "○", stale: "!", off: "–", running: "…", optional: "○", yours: "→" };
 const PENDING_WORD = { answers: "answered questions", context: "added or removed context", documents: "edited a document", sources: "added or updated sources", stage: "changed the stage" };
@@ -1674,23 +1746,49 @@ function drawSteps(result) {
   const due = list.filter((x) => x.run && !x.optional && (x.state === "todo" || x.state === "stale"));
   const yours = list.filter((x) => x.state === "yours");
   const flags = book.last_checked ? book.flags.filter((f) => f.raised_at === book.last_checked) : [];
+  const next = nextUp(list);
+  const auto = forYou(list);
+  const nextStep = next?.step && list.find((x) => x.key === next.step);
+  const showAuto = svc.live && auto.length && !(auto.length === 1 && next?.step === auto[0].key);
+  if (!openPhase || !PHASES.some((p) => p.key === openPhase)) openPhase = PHASES.find((p) => p.steps.includes(next?.step || (next?.plan ? "tests" : "")))?.key || "evidence";
+  const phaseState = (ph) => {
+    const xs = ph.steps.map((k) => list.find((x) => x.key === k)).filter(Boolean);
+    const n = (f) => xs.filter(f).length;
+    const yoursN = n((x) => x.state === "yours"), dueN = n((x) => !x.run ? false : isDue(x)), optN = n((x) => x.optional && x.state !== "done");
+    if (xs.every((x) => x.state === "done" || x.optional || x.state === "off")) return { text: optN ? `Done · ${optN} optional` : "Done", kind: "done" };
+    return { text: [yoursN && `${yoursN} for you`, dueN && `${dueN} the app can run`, optN && `${optN} optional`].filter(Boolean).join(" · "), kind: "due" };
+  };
+  const goal = book.learning_goal || "";
   $("#file").innerHTML = `
-    <div class="file-head" style="grid-template-columns: 1fr"><div>
-      <h2>Next steps</h2>
-      <p>The order to work in, what's done, and what's out of date. Come back here whenever you've added something.</p>
-      ${stageLine()}
-    </div></div>
+    <div class="home-head">
+      <h2>${esc(book.project)}</h2>
+      <button class="stage-chip" data-stage-change title="Change the stage">${esc(STAGES[book.stage || "validating"])} <span aria-hidden="true">▾</span></button>
+      ${book.stage === "exploring" ? `<button class="link quiet-link" id="show-grades">${showGrades ? "Hide ratings" : "Show ratings"}</button>` : ""}
+    </div>
+    <p class="home-goal">${goal ? `Finding out: ${esc(goal.length > 140 ? goal.slice(0, 137).replace(/\s+\S*$/, "") + "…" : goal)} ` : "No goal set. "}<button class="link" data-stage-change>${goal ? "Edit" : "Add one"}</button></p>
     ${result ? `<div class="source-result" role="status">${result}</div>` : ""}
-    ${yours.length || due.length ? `<div class="update-all">
-      ${yours.length ? `<p><strong>Your turn:</strong> ${yours.map((x) => `<button class="link" data-step="${x.key}">${esc(x.title.toLowerCase())}</button>`).join(", ")}. Nothing changes in the assessment until you re-assess.</p>` : ""}
-      ${!svc.live ? `<p class="note">The other steps need an Anthropic key. Add it in Settings.</p>` : due.length ? `<p><strong>Ready to run:</strong> ${due.map((x) => x.title.toLowerCase()).join(", ")}.${yours.length && due.some((x) => x.key === "reassess") ? " Best after you've answered, so one re-assessment applies everything." : ""}</p>
-      <p><button class="btn" id="update-all" data-job>Bring everything up to date</button> <span class="note">Runs the ready steps in order. Each is a model call; searches use your Tavily credits.</span></p>` : ""}
-    </div>` : !svc.live ? `<p class="note">Most steps need an Anthropic key. Add it in Settings.</p>` : `<p class="note">Everything is up to date. Optional steps are below if you want them.</p>`}
-    <ol class="steps">${list.map((x) => { const [label, kind] = stepLabel(x); const cls = kind === "optional" ? "optional" : x.state; return `<li class="step is-${cls}" id="step-${x.key}">
+    ${!svc.live ? `<p class="note">Most steps need an Anthropic key. Add it in Settings.</p>` : ""}
+    <section class="next-up" aria-labelledby="next-up-title">
+      ${next ? `<p class="next-label">Next up${nextStep?.state === "yours" || next.plan ? ": your call" : ""}</p>
+        <h3 id="next-up-title">${esc(next.title)}</h3>
+        <p class="next-why">${esc(next.why)}</p>
+        <p class="next-actions">
+          ${next.plan ? `<button class="btn" id="next-plan">${esc(next.action)}</button>`
+            : `<button class="btn" data-step="${next.step}" ${nextStep?.run ? "data-job" : ""}>${esc(nextStep?.action || "Open")}</button>`}
+          ${showAuto ? `<button class="btn quiet" id="update-all" data-job>Run ${auto.length} ${auto.length === 1 ? "step" : "steps"} for you</button>` : ""}
+        </p>
+        ${showAuto ? `<p class="next-auto">No input needed from you: ${esc(auto.map((x) => x.title.replace(/^./, (c) => c.toLowerCase())).join(", "))}. Each is a model call; searches use your Tavily credits.</p>` : ""}`
+      : `<p class="next-label">Next up</p><h3 id="next-up-title">Nothing urgent</h3><p class="next-why">Everything that matters is up to date. Add sources or customer evidence, or plan a test, and this will update.</p>`}
+    </section>
+    <div class="phases" role="tablist" aria-label="Phases">
+      ${PHASES.map((ph, i) => { const st = phaseState(ph); return `<button class="phase ${st.kind} ${ph.key === openPhase ? "open" : ""}" role="tab" aria-selected="${ph.key === openPhase}" data-phase="${ph.key}">
+        <span class="phase-title">${i + 1}. ${ph.title}</span><span class="phase-what">${ph.what}</span><span class="phase-state">${st.kind === "done" ? "✓ " : ""}${esc(st.text)}</span></button>`; }).join("")}
+    </div>
+    <ol class="steps" role="tabpanel">${PHASES.find((p) => p.key === openPhase).steps.map((k) => list.find((x) => x.key === k)).filter(Boolean).map((x) => { const [label, kind] = stepLabel(x); const cls = kind === "optional" ? "optional" : x.state; return `<li class="step is-${cls}" id="step-${x.key}">
       <span class="mark" aria-hidden="true">${STEP_MARK[cls]}</span>
       <span><span class="step-title">${esc(x.title)} <span class="step-chip ${kind}">${label}</span></span><span class="step-what">${esc(x.what)}</span><span class="step-state">${esc(x.status)}</span></span>
       <span>${x.action && (x.run || x.open) && !(x.state === "off" && x.run) && !(x.key === "reassess" && x.state === "done") && !(x.key === "questions" && x.state === "done")
-        ? `<button class="btn ${x.state === "done" || x.state === "off" || kind === "optional" ? "quiet" : ""}" data-step="${x.key}" ${x.run ? "data-job" : ""}>${esc(x.action)}</button>` : ""}</span>
+        ? `<button class="btn quiet" data-step="${x.key}" ${x.run ? "data-job" : ""}>${esc(x.action)}</button>` : ""}</span>
     </li>`; }).join("")}</ol>
     ${flags.length || (book.changes || []).length ? `<section class="recent"><h3>What changed recently</h3><ul>
       ${flags.map((f) => `<li><button class="link" data-goto="${esc(f.bet_id)}">${esc(book.bets.find((b) => b.id === f.bet_id)?.title || f.bet_id)}</button>: ${f.direction === "weakened" ? "weakened" : "strengthened"} in the search on ${day(f.raised_at)}.</li>`).join("")}
@@ -1701,6 +1799,8 @@ function drawSteps(result) {
   $("#file").querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => runStepButton(b)));
   $("#file").querySelector("[data-step-open=context]")?.addEventListener("click", () => openContext());
   $("#update-all")?.addEventListener("click", (e) => bringUpToDate(e.target));
+  $("#next-plan")?.addEventListener("click", () => openLearn(next.plan));
+  $("#file").querySelectorAll("[data-phase]").forEach((b) => b.addEventListener("click", () => { openPhase = b.dataset.phase; drawSteps(result); }));
 }
 
 function runStepButton(btn) {
@@ -1730,7 +1830,7 @@ function bringUpToDate(btn) {
     // make a later one out of date (a re-assessment adds assumptions the search hasn't seen).
     for (const key of steps().map((x) => x.key)) {
       const x = steps().find((st) => st.key === key);
-      if (!x || !x.run || x.optional || !(x.state === "todo" || x.state === "stale")) continue;
+      if (!x || !x.run || !isDue(x)) continue;
       const row = $(`#step-${x.key}`);
       if (row) { row.className = "step is-running"; row.querySelector(".mark").textContent = STEP_MARK.running; row.querySelector(".step-state").textContent = "Running…"; }
       try {
@@ -1769,7 +1869,7 @@ function valueBlock(bet) {
       </dl>
       <p>${r ? `<span class="suggest ${esc(r.suggestion)}">${esc(r.label)}.</span> ${esc(r.reason)} ` : ""}<span class="tag">${e.set_by === "you" ? "Your numbers" : "Model's rough estimate"}</span></p>
       ${e.basis ? `<p class="note">${renderCase(e.basis)}</p>` : ""}`
-    : `<p class="note">No numbers yet. Add a rough value and cost, or estimate every bet in <button class="link" data-open-portfolio>Portfolio</button>. They never change the rating.</p>`}
+    : `<p class="note">No numbers yet. Add a rough value and cost, or estimate every bet in <button class="link" data-open-portfolio>Value vs cost</button>. They never change the rating.</p>`}
     <p><button class="link" id="value-edit">${e ? "Edit the numbers" : "Add numbers"}</button></p>
     <form class="value-form" id="value-form" hidden>
       <label>Value a year (${esc(book.currency || "£")})<input name="value_per_year" inputmode="decimal" value="${e?.value_per_year ?? ""}"></label>
@@ -1833,7 +1933,7 @@ function openPortfolio() {
   const priced = rows.filter((r) => r.suggestion !== "numbers").length;
   $("#file").innerHTML = `
     <div class="file-head" style="grid-template-columns: 1fr"><div>
-      <h2>Portfolio</h2>
+      <h2>Value vs cost</h2>
       <p>What each bet is worth and costs, next to how well supported it is. Confidence says how sure you are; this says what to do about it. The numbers are rough on purpose, the suggestions come from fixed rules, and none of it changes a rating.</p>
     </div></div>
     <p>${priced < rows.length ? `<button class="btn" id="estimate">${priced ? "Estimate the rest" : "Estimate value and cost"}</button> <span class="note">The model estimates from this roadmap's evidence and says how. Numbers you set yourself are never overwritten.</span>`
@@ -1897,7 +1997,7 @@ function openDirections() {
   $("#file").innerHTML = `
     <div class="file-head" style="grid-template-columns: 1fr">
       <div>
-        <h2>Directions</h2>
+        <h2>Ideas to consider</h2>
         <p>Ideas for where you could take the product, each prompted by something in the evidence. They're for you to consider, not findings, and they don't change any rating.${d ? ` Written ${day(d.written_at)}.` : ""}</p>
         ${stageLine()}
       </div>
@@ -2625,6 +2725,68 @@ const IMPORT_FIELDS = {
 };
 const HORIZON_CHOICES = [["now", "Now"], ["next", "Next"], ["later", "Later"], ["skip", "Leave out"]];
 
+// --- Import level: a board holds many small tickets, and twenty tickets aren't twenty bets ---
+const isEpicItem = (i) => (i.kind || "").toLowerCase() === "epic";
+const SMALL_KINDS = ["sub-task", "subtask", "bug"];
+const hasLevels = (data) => data.items.some((i) => i.kind || i.parent);
+function inLevel(data, i) {
+  if (!hasLevels(data)) return true;
+  if (data.level === "epics-only") return isEpicItem(i);
+  return !(data.skipSmall !== false && SMALL_KINDS.includes((i.kind || "").toLowerCase()));
+}
+// A ticket inside an epic goes wherever its epic goes, including out.
+const epicLeftOut = (data, i) => (data.level || "epics") !== "separate" && data.items.some((x) => x.key === i.parent && isEpicItem(x) && x.horizon === "skip");
+const chosenItems = (data) => data.items.filter((i) => i.horizon !== "skip" && inLevel(data, i) && !epicLeftOut(data, i));
+const groupingOf = (data) => data.level === "separate" ? "separate" : "epics";
+
+function levelControl(data) {
+  if (!hasLevels(data)) return "";
+  const lv = data.level || "epics", epics = data.items.filter(isEpicItem).length;
+  const opt = (v, label, hint) => `<label class="level-opt"><input type="radio" name="level-${data.source}" data-level="${v}" ${lv === v ? "checked" : ""}> <span><strong>${label}</strong> <span class="hint">${hint}</span></span></label>`;
+  return `<fieldset class="level"><legend>What counts as one roadmap item?</legend>
+    ${opt("epics", "Each epic, with its tickets inside it", `Recommended. ${epics} ${epics === 1 ? "epic" : "epics"}; tickets without an epic stay on their own.`)}
+    ${opt("epics-only", "Epics only", "Leaves every ticket out.")}
+    ${opt("separate", "Every ticket on its own", "Only if each ticket is a real bet.")}
+    ${lv !== "epics-only" ? `<label class="level-opt"><input type="checkbox" data-small ${data.skipSmall !== false ? "checked" : ""}> Leave out bugs and sub-tasks</label>` : ""}
+  </fieldset>`;
+}
+
+// Rows in board order, or with each epic's tickets indented under it when grouping by epic.
+function itemsTable(data) {
+  const grouped = hasLevels(data) && (data.level || "epics") !== "separate";
+  let rows = data.items.map((i, k) => ({ i, k, child: false }));
+  if (grouped) {
+    const keys = new Set(data.items.map((i) => i.key));
+    const kidsOf = (key) => rows.filter((r) => r.i.parent === key && !isEpicItem(r.i)).map((r) => ({ ...r, child: true }));
+    const epics = rows.filter((r) => isEpicItem(r.i));
+    const orphans = [...new Set(rows.filter((r) => r.i.parent && !keys.has(r.i.parent)).map((r) => r.i.parent))];
+    rows = [...epics.flatMap((r) => [r, ...kidsOf(r.i.key)]), ...orphans.flatMap((key) => kidsOf(key)),
+      ...rows.filter((r) => !isEpicItem(r.i) && !r.i.parent)];
+  }
+  const inEpic = (i) => grouped && data.items.some((x) => x.key === i.parent && isEpicItem(x));
+  const heads = chosenItems(data).filter((i) => !inEpic(i));  // the items that become roadmap items
+  const n = (h) => heads.filter((i) => i.horizon === h).length;
+  const out = data.items.length - chosenItems(data).length;
+  const inside = chosenItems(data).length - heads.length;
+  return `<p class="note">${data.items.length} items from ${esc(data.source)}. Check where each goes: the guess comes from its status, column or labels. Done items are left out.
+      Now ${n("now")}, next ${n("next")}, later ${n("later")}${inside ? `, plus ${inside} ${inside === 1 ? "ticket" : "tickets"} inside epics` : ""}; ${out} left out.${grouped ? " A ticket inside an epic goes wherever its epic goes." : ""}</p>
+    <div class="import-list"><table class="import-table">
+      <thead><tr><th scope="col">Item</th><th scope="col">Title</th><th scope="col">Found under</th><th scope="col">Horizon</th></tr></thead>
+      <tbody>${rows.map(({ i, k, child }) => { const lvl = inLevel(data, i); const underEpic = child && data.items.some((x) => x.key === i.parent && isEpicItem(x));
+        return `<tr class="${i.horizon === "skip" || !lvl ? "skipped" : ""} ${child ? "child" : ""}">
+        <td class="key">${i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.key)}</a>` : esc(i.key)}</td>
+        <td>${child ? `<span aria-hidden="true">↳ </span>` : ""}${esc(i.title)}${i.kind ? ` <span class="tag">${esc(i.kind)}</span>` : ""}${child && !underEpic ? ` <span class="hint">in ${esc(i.parent)}${i.parent_title ? `: ${esc(i.parent_title)}` : ""}</span>` : ""}</td>
+        <td class="col">${esc(i.column || "")}</td>
+        <td>${!lvl ? `<span class="hint">Left out by the choice above</span>` : underEpic ? `<span class="hint">With its epic</span>`
+          : `<select data-k="${k}" aria-label="Horizon for ${esc(i.title)}">${HORIZON_CHOICES.map(([v, l]) => `<option value="${v}" ${v === i.horizon ? "selected" : ""}>${l}</option>`).join("")}</select>`}</td>
+      </tr>`; }).join("")}</tbody></table></div>`;
+}
+
+function wireLevel(root, data, redraw) {
+  root.querySelectorAll("[data-level]").forEach((r) => r.addEventListener("change", () => { data.level = r.dataset.level; redraw(); }));
+  root.querySelector("[data-small]")?.addEventListener("change", (e) => { data.skipSmall = e.target.checked; redraw(); });
+}
+
 $("#import-source").addEventListener("change", () => {
   const [label, ph, hint] = IMPORT_FIELDS[$("#import-source").value];
   $("#import-label").textContent = label; $("#import-query").placeholder = ph; $("#import-hint").textContent = hint;
@@ -2651,17 +2813,8 @@ $("#import-load").addEventListener("click", async () => {
 });
 
 function renderImport() {
-  const n = (h) => imported.items.filter((i) => i.horizon === h).length;
-  $("#import-items").innerHTML = `
-    <p class="note">${imported.items.length} items from ${esc(imported.source)}. Check where each one goes: the guess comes from its status, column or labels. Done items are left out.
-      Now ${n("now")}, next ${n("next")}, later ${n("later")}, left out ${n("skip")}.</p>
-    <div class="import-list"><table class="import-table">
-      <thead><tr><th scope="col">Item</th><th scope="col">Title</th><th scope="col">Found under</th><th scope="col">Horizon</th></tr></thead>
-      <tbody>${imported.items.map((i, k) => `<tr class="${i.horizon === "skip" ? "skipped" : ""}">
-        <td class="key">${i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.key)}</a>` : esc(i.key)}</td>
-        <td>${esc(i.title)}</td><td class="col">${esc(i.column || "")}</td>
-        <td><select data-k="${k}" aria-label="Horizon for ${esc(i.title)}">${HORIZON_CHOICES.map(([v, l]) => `<option value="${v}" ${v === i.horizon ? "selected" : ""}>${l}</option>`).join("")}</select></td>
-      </tr>`).join("")}</tbody></table></div>`;
+  $("#import-items").innerHTML = levelControl(imported) + itemsTable(imported);
+  wireLevel($("#import-items"), imported, renderImport);
   $("#import-items").querySelectorAll("select[data-k]").forEach((sel) => sel.addEventListener("change", () => {
     imported.items[+sel.dataset.k].horizon = sel.value;
     renderImport();
@@ -2704,9 +2857,10 @@ $("#upload-form").addEventListener("submit", async (e) => {
     body.append("idea", JSON.stringify(answers));
   } else if (mode === "import") {
     if (!imported) { $("#upload-error").textContent = "Load the items first."; return; }
-    const chosen = imported.items.filter((i) => i.horizon !== "skip");
+    const chosen = chosenItems(imported);
     if (!chosen.length) { $("#upload-error").textContent = "Choose at least one item to include."; return; }
     body.append("imported", JSON.stringify(chosen));
+    body.append("grouping", groupingOf(imported));
     body.append("import_source", imported.source);
     body.append("import_kind", $("#import-source").value);
     body.append("import_query", $("#import-query").value.trim());

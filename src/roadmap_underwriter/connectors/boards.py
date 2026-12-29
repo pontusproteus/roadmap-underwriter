@@ -30,6 +30,9 @@ class BoardItem(BaseModel):
     labels: list[str] = []
     url: str = ""
     horizon: str = "later"    # now, next, later, or skip; guessed, then set by the user
+    kind: str = ""            # issue type, e.g. Epic, Story, Task, Bug, Sub-task ("" when the source has none)
+    parent: str = ""          # key of the epic or parent it sits under, if any
+    parent_title: str = ""
 
 
 _RULES = [
@@ -68,26 +71,88 @@ def _clip(text: str, n: int) -> str:
 HEADINGS = {"now": "Now", "next": "Next", "later": "Later"}
 
 
-def items_to_markdown(project: str, source: str, items: list[BoardItem]) -> str:
-    """One section per item, grouped by horizon, in the format the assessment already reads."""
-    lines = [f"# {project} roadmap", "", f"Imported from {source}. Each item below is one roadmap item.", ""]
+GROUPINGS = ("epics", "epics-only", "separate")
+SMALL_KINDS = {"sub-task", "subtask", "bug"}
+_RANK = {"now": 0, "next": 1, "later": 2}
+
+
+def is_epic(item: BoardItem) -> bool:
+    return item.kind.strip().lower() == "epic"
+
+
+def apply_level(items: list[BoardItem], grouping: str, skip_small: bool = False) -> list[BoardItem]:
+    """Which items to bring in at the level chosen: epics only, or everything (optionally
+    leaving out bugs and sub-tasks). The user's horizon choices are kept."""
+    if grouping == "epics-only":
+        return [i for i in items if is_epic(i)]
+    if skip_small:
+        return [i for i in items if i.kind.strip().lower() not in SMALL_KINDS]
+    return items
+
+
+def _item_lines(item: BoardItem) -> list[str]:
+    meta = [f"Type: {item.kind}" if item.kind else "", f"Status: {item.column}" if item.column else "",
+            f"Labels: {', '.join(item.labels)}" if item.labels else "", f"Link: {item.url}" if item.url else ""]
+    body = clean(item.description)
+    comments = [clean(c) for c in item.comments if clean(c)][-MAX_COMMENTS:]
+    text = body or "No description."
+    if comments:
+        text += "\n\nComments:\n" + "\n".join(f"- {_clip(c.replace(chr(10), ' '), 500)}" for c in comments)
+    return [m for m in meta if m] + ["", _clip(text, MAX_TEXT), ""]
+
+
+def items_to_markdown(project: str, source: str, items: list[BoardItem], grouping: str = "epics") -> str:
+    """One section per roadmap item, grouped by horizon, in the format the assessment reads.
+
+    With grouping "epics" (the default), an epic and the tickets under it are one section:
+    a board holds many small tickets, and twenty tickets aren't twenty bets. Tickets whose
+    epic wasn't imported are gathered under its key and title. "separate" gives every item
+    its own section, as a written roadmap would."""
+    grouped = grouping != "separate" and any(is_epic(i) or i.parent for i in items)
+    if grouped:
+        intro = ("Imported from {source}. Each section below is one roadmap item: an epic, with the "
+                 "tickets inside it listed as its parts. Tickets without an epic have a section of "
+                 "their own; where several small ones serve the same goal, treat them as one item.")
+    else:
+        intro = "Imported from {source}. Each item below is one roadmap item."
+    lines = [f"# {project} roadmap", "", intro.format(source=source), ""]
+
+    sections: list[tuple[str, list[str]]] = []  # (horizon, lines)
+    if grouped:
+        epics = {i.key: i for i in items if is_epic(i)}
+        children: dict[str, list[BoardItem]] = {}
+        loose: list[BoardItem] = []
+        for i in items:
+            if is_epic(i):
+                continue
+            if i.parent:
+                children.setdefault(i.parent, []).append(i)
+            else:
+                loose.append(i)
+        parents = list(epics) + [k for k in children if k not in epics]
+        for key in parents:
+            epic, kids = epics.get(key), children.get(key, [])
+            title = epic.title.strip() if epic else (kids[0].parent_title.strip() or key)
+            horizon = epic.horizon if epic else min((k.horizon for k in kids), key=lambda h: _RANK.get(h, 3))
+            body = [f"### {key}: {title}", ""]
+            body += _item_lines(epic) if epic else ["Type: Epic (not imported itself; its tickets were)", ""]
+            if kids:
+                body += [f"Tickets in this epic ({len(kids)}):", ""]
+                body += [f"- {k.key}: {k.title.strip()}" + (f" ({k.column})" if k.column else "")
+                         + (f". {_clip(clean(k.description).replace(chr(10), ' '), 240)}" if clean(k.description) else "")
+                         for k in kids]
+                body.append("")
+            sections.append((horizon, body))
+        sections += [(i.horizon, [f"### {i.key}: {i.title.strip()}", ""] + _item_lines(i)) for i in loose]
+    else:
+        sections = [(i.horizon, [f"### {i.key}: {i.title.strip()}", ""] + _item_lines(i)) for i in items]
+
     for horizon, heading in HEADINGS.items():
-        group = [i for i in items if i.horizon == horizon]
-        if not group:
-            continue
-        lines += [f"## {heading}", ""]
-        for item in group:
-            lines.append(f"### {item.key}: {item.title.strip()}")
-            lines.append("")
-            meta = [f"Status: {item.column}" if item.column else "", f"Labels: {', '.join(item.labels)}" if item.labels else "",
-                    f"Link: {item.url}" if item.url else ""]
-            lines += [m for m in meta if m]
-            body = clean(item.description)
-            comments = [clean(c) for c in item.comments if clean(c)][-MAX_COMMENTS:]
-            text = body or "No description."
-            if comments:
-                text += "\n\nComments:\n" + "\n".join(f"- {_clip(c.replace(chr(10), ' '), 500)}" for c in comments)
-            lines += ["", _clip(text, MAX_TEXT), ""]
+        group = [body for h, body in sections if h == horizon]
+        if group:
+            lines += [f"## {heading}", ""]
+            for body in group:
+                lines += body
     return "\n".join(lines).rstrip() + "\n"
 
 

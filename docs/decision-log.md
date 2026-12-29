@@ -4,6 +4,13 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 032 — A Home page with one next action; epics, not tickets, are bets
+
+**Date:** 2026-12-29
+**Decision:** Next steps becomes **Home**: a compact header (product, stage you can click, goal), one **Next up** action picked by fixed rules, and the steps grouped into four phases (Set up, Fill gaps, Gather evidence, Decide). The batch button names exactly what it will run ("Run 3 steps for you" — no input needed). The sidebar groups into Home, a foldable Bets section, Evidence and Outputs, and vague names are replaced (Portfolio → Value vs cost, Directions → Ideas to consider, What to learn next → Riskiest assumptions). Jira imports choose what counts as one roadmap item, by default an epic with its tickets inside it; each bet lists the tickets it covers, and only keys that were actually imported are kept.
+**Why:** The page worked as a home page without looking like one: a paragraph of stage text, a box mixing your jobs with the app's, and fifteen steps in one column. People need one obvious thing to do next and a sense of where they are. Pinning "your turn" to the top was wrong too: questions matter most when they block the riskiest assumption, so the rule ranks them there, and otherwise later. On imports, a board holds many small tickets; one bet per ticket made noise of the assessment. Grouping by epic is predictable and matches how teams already structure work.
+**Trade-off:** Next up is a rule, so it will sometimes pick something you'd skip; every step is still one click away in its phase. Grouping by epic depends on the board using epics; tickets without one stay as their own items, with the model asked to fold small related ones into the bet they serve.
+
 ## 031 — Fewer questions, by rule; Next steps says whose turn it is
 
 **Date:** 2026-12-29

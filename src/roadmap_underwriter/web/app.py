@@ -155,6 +155,7 @@ def underwrite_documents(
     goal: str = Form(""),
     idea: str = Form(""),
     imported: str = Form(""),
+    grouping: str = Form("epics"),
     import_source: str = Form(""),
     import_kind: str = Form(""),
     import_query: str = Form(""),
@@ -190,9 +191,10 @@ def underwrite_documents(
             from roadmap_underwriter.sources import record_for_new_book
 
             label = import_source.strip()[:80] or "an import"
-            record = record_for_new_book(import_kind or "jira", import_query or label, label, items)
+            grouping = grouping if grouping in ("epics", "separate") else "epics"
+            record = record_for_new_book(import_kind or "jira", import_query or label, label, items, grouping)
             dest = Path(tmp) / record.document
-            dest.write_text(items_to_markdown(project.strip() or "Untitled project", label, items), encoding="utf-8")
+            dest.write_text(items_to_markdown(project.strip() or "Untitled project", label, items, grouping), encoding="utf-8")
             saved.append(dest)
         if roadmap.strip():
             dest = Path(tmp) / "roadmap-entered.md"
@@ -786,6 +788,7 @@ def import_items(source: str = Body(...), query: str = Body("")) -> dict:
 def add_source(
     book_id: str, source: str = Body(...), query: str = Body(...), label: str = Body(...),
     items: list[dict] | None = Body(None), files: list[dict] | None = Body(None), repo: str = Body(""),
+    grouping: str | None = Body(None),
 ) -> dict:
     """Add a Jira or GitHub source to an existing roadmap, or update one imported before."""
     from roadmap_underwriter.connectors.boards import BoardItem
@@ -799,7 +802,7 @@ def add_source(
         raise HTTPException(400, "The imported items couldn't be read. Load them again.") from None
 
     def change(book):
-        result = apply_import(book, source, query, label[:80], items=board, files=repo_files, repo=repo)
+        result = apply_import(book, source, query, label[:80], items=board, files=repo_files, repo=repo, grouping=grouping)
         return {"change": result.model_dump()}
 
     return _change_book(book_id, change)

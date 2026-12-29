@@ -26,7 +26,9 @@ from roadmap_underwriter.underwriter import (
     build_assumption,
     build_questions,
     format_prompt,
+    pick_tickets,
     score_bet,
+    ticket_keys,
 )
 
 CARRIED = ("note", "web", "hackernews", "customer", "code", "experiment")  # evidence the model didn't produce from the documents
@@ -55,7 +57,7 @@ def _current(book: Book) -> str:
     lines = []
     for bet in book.bets:
         mark = ", edited by the team" if bet.edited else (", inferred" if bet.inferred else "")
-        lines.append(f"- {bet.id} [{bet.horizon.value}{mark}] {bet.title}")
+        lines.append(f"- {bet.id} [{bet.horizon.value}{mark}] {bet.title}" + (f" (tickets: {', '.join(bet.tickets)})" if bet.tickets else ""))
         for a in bet.assumptions:
             lines.append(f"    - {a.id} [{a.type.value}{', edited by the team' if a.edited else ''}] {a.statement}")
     answered = [q for q in book.questions if q.answer_id]
@@ -142,6 +144,7 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
         candidates.append(next((b for b in book.bets if _norm(b.title) == title), None))
         return next((c for c in candidates if c and c.id not in used_bets), None)
 
+    known = ticket_keys(book.signals)
     bets: list[Bet] = []
     for raw in result.get("bets", []):
         old = match_old_bet(raw)
@@ -152,6 +155,7 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
             title=raw["title"],
             horizon=Horizon(str(raw.get("horizon") or "later").lower()),
             inferred=bool(raw.get("inferred")),
+            tickets=pick_tickets(raw, known),
             case=raw.get("case", ""),
         )
         if old and old.edited:  # a person's title and horizon win

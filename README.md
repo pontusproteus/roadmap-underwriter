@@ -25,7 +25,7 @@ The product's stage decides which the app leads with. Exploring products start f
 
 **4. Says what to learn next.** It ranks assumptions by fixed rules (how much the bet depends on it, how untested it is, how soon the bet is) and suggests the cheapest test for each of the riskiest: a handful of conversations, a fake door, a manual version. You plan the tests worth running, record what happened, and the result counts as evidence with the trust you give it. It writes interview guides that ask about past behaviour, not hypotheticals.
 
-**5. Weighs value against confidence.** Each bet gets a rough value, cost and cost of delay, set by you or estimated by the model as a labelled starting point. The Portfolio view puts every bet's value next to how well supported it is, and suggests by fixed rules which to back, which to test first, which to do only if cheap and which to consider stopping.
+**5. Weighs value against confidence.** Each bet gets a rough value, cost and cost of delay, set by you or estimated by the model as a labelled starting point. The **Value vs cost** page puts every bet's value next to how well supported it is, and suggests by fixed rules which to back, which to test first, which to do only if cheap and which to consider stopping.
 
 It all lives in one app rather than a chat: a page per bet, the evidence one click from each claim, and a summary you can share. When a bet's assessment should reach the team, **Post to Jira** adds it as a comment on the bet's ticket, after you've seen the exact text.
 
@@ -57,7 +57,7 @@ It all lives in one app rather than a chat: a page per bet, the evidence one cli
    Rating per bet (A-E, or not rated), by fixed rules        Value and cost per bet
             |                                                          |
             v                                                          v
-   Flags when a bet changes, what changed and why, summary   Portfolio: back, test first,
+   Flags when a bet changes, what changed and why, summary   Value vs cost: back, test first,
                                                              do if cheap, consider stopping
 ```
 
@@ -84,10 +84,10 @@ The model reads and suggests; fixed rules score. That split is deliberate: a rat
 
 **Working now**
 - **Legwork:** write in, upload (Markdown, text, PDF) or import from Jira Cloud or GitHub; bulk customer evidence (transcripts, tickets, call notes) with review before it counts; add sources to an existing roadmap and update them later; web and Hacker News checks; competitor maps; repository docs and activity; Check the code.
-- **Sceptic:** assumptions including unstated ones; quoted, checked evidence; trust levels; direct and indirect evidence; questions that end, with suggested answers; product stage; Directions.
+- **Sceptic:** assumptions including unstated ones; quoted, checked evidence; trust levels; direct and indirect evidence; questions that end, with suggested answers; product stage; ideas to consider.
 - **Record:** rule-based ratings; quiet flags; what each re-assessment changed; editing and correcting the model; executive summary; shareable pages and cards; posting a bet's assessment to its Jira ticket.
 - **Learning:** start from an idea; riskiest assumptions ranked by rules; suggested tests; tests with results that count as evidence; interview guides.
-- **Economics:** value, cost and cost of delay per bet; Portfolio view with rule-based suggestions.
+- **Economics:** value, cost and cost of delay per bet; a Value vs cost page with rule-based suggestions.
 - Plus key management in the app, an [evaluation suite](evals/README.md), and a public demo.
 
 **Next**
@@ -181,10 +181,12 @@ Keys take effect straight away, with no restart. They're saved in the `.env` fil
 ### 5. Assess your own roadmap
 
 1. Select **New roadmap**. Then either:
-   - **Start from an idea:** no roadmap yet? Describe the idea, who has the problem, how they cope today, and optionally what you believe and what you're unsure about. The model proposes the first two to four bets worth testing and what each depends on, and the stage is set to Exploring. Then go to [What to learn next](#what-to-learn-next).
+   - **Start from an idea:** no roadmap yet? Describe the idea, who has the problem, how they cope today, and optionally what you believe and what you're unsure about. The model proposes the first two to four bets worth testing and what each depends on, and the stage is set to Exploring. Then go to [Riskiest assumptions](#riskiest-assumptions).
    - **Write it here:** describe the product and add each roadmap item with Now, Next or Later and what you know about it: customer evidence, estimates, risks, competitors. The more you write, the more evidence there is to cite.
    - **Upload documents:** Markdown (`.md`), plain text (`.txt`) or PDF. A roadmap plus the PRDs or briefs behind its main items works best. Headings help, because each section becomes a citable source.
-   - **Import from Jira or GitHub:** a Jira project key or JQL search, a GitHub project board, or a repository's open issues. Select **Load items** and check where each item goes: the app guesses Now, Next or Later from its status, column, milestone or a `now`/`next`/`later` label, and you can change any of them or leave items out. Each item's description and recent comments become a citable source. Nothing is changed in Jira or GitHub. See [Jira and GitHub](#jira-and-github) for setting up access.
+   - **Import from Jira or GitHub:** a Jira project key or JQL search, a GitHub project board, or a repository's open issues. Select **Load items** and check where each item goes: the app guesses Now, Next or Later from its status, column, milestone or a `now`/`next`/`later` label, and you can change any of them or leave items out. Each item's description and recent comments become a citable source. Nothing is changed in Jira or GitHub.
+
+     A board isn't a roadmap: twenty small tickets aren't twenty bets. For Jira, choose **what counts as one roadmap item**. The default is **each epic, with its tickets inside it**: an epic and its tickets become one section, tickets whose epic wasn't imported are gathered under that epic, and tickets without an epic stay on their own. You can also choose **epics only** or **every ticket on its own**, and bugs and sub-tasks are left out unless you say otherwise. Each bet then lists the tickets it covers, with links, and the choice is remembered when you import again. See [Jira and GitHub](#jira-and-github) for setting up access.
 
    - **Try a sample:** three fictional roadmaps (a B2B research tool, a consumer habit app and courier routing software), each written to read like a real one, with a weak spot or two. One click, no documents needed.
 
@@ -194,31 +196,23 @@ Keys take effect straight away, with no restart. They're saved in the `.env` fil
 
 Most runs take under a minute.
 
-### Next steps: the order to work in
+### Home: what to do next
 
-Every roadmap opens on **Next steps**, at the top of the sidebar. It lists the work in order, each with a label saying where it stands: **Your turn** (only you can do it, like answering questions), **Due** (ready to run, or out of date because something changed since), **Optional**, or **Done**. Answers don't change anything on their own: answering a question makes **Re-assess** due, and its line says what you've changed since the last assessment.
+Every roadmap opens on **Home**, at the top of the sidebar. It shows the product name, its stage (click it to change it) and what you're trying to find out, then three things:
 
-1. Assess the roadmap
-2. Answer the model's questions
-3. Re-assess, when you've changed answers, sources or the stage
-4. Plan tests for the riskiest assumptions (optional unless the product is exploring), record their results, and write an interview guide (optional)
-5. Add customer evidence (optional)
-6. Find evidence online
-7. Map competitors
-8. Check the code (optional, once a repository is added)
-9. Put value and cost on bets
-10. Write the executive summary
-11. Suggest directions (optional)
+- **Next up:** one recommended action, picked by fixed rules in this order: assess if nothing has been assessed; review customer evidence waiting for you; answer a question that could settle your riskiest assumption; re-assess if you've changed something; plan how to check your riskiest assumption; answer the remaining questions; record running tests; then search, map competitors, add value and cost, and write the summary. It can be your job or the app's, and it says why. Next to it, **Run N steps for you** runs everything the app can do with no input from you, and names those steps underneath.
+- **Four phases:** *Set up* (assess), *Fill gaps* (answer questions, re-assess), *Gather evidence* (tests, customer evidence, web search, competitors, code) and *Decide* (value and cost, summary, ideas). Each shows what's left in it. Click one to see its steps.
+- **Steps:** each labelled **Your turn** (only you can do it), **Due** (the app can run it, or it's out of date because something changed since), **Optional** or **Done**. Answers don't change anything on their own: answering a question makes **Re-assess** due, and its line says what you've changed since the last assessment.
 
-The box at the top separates **Your turn** from **Ready to run**. **Bring everything up to date** runs the ready steps, in that order, and re-checks after each one, because one step can make a later one out of date (a re-assessment adds assumptions the last search hasn't seen). It stops at the first failure and keeps what was done. Answering questions is up to you, so it's never run for you. Searches and competitor maps count as out of date after 30 days. Below the steps, **What changed recently** lists the bets flagged in the last search and links to what the last re-assessment changed.
+**Run N steps for you** works through the due steps in order and re-checks after each one, because one step can make a later one out of date (a re-assessment adds assumptions the last search hasn't seen). It stops at the first failure and keeps what was done. Searches and competitor maps count as out of date after 30 days. Below, **What changed recently** lists the bets flagged in the last search and links to what the last re-assessment changed.
 
-![Next steps: the order to work in, with what's done and what's out of date](docs/img/steps.png)
+![Home: the recommended next action and the four phases](docs/img/steps.png)
 
-The sidebar follows the same shape: **Overview** (Next steps, what to learn next, summary, portfolio, directions), then the bets by horizon, then **Evidence** (questions and answers, sources, competitors).
+The sidebar: **Home**; **Bets**, which you can fold away, grouped by horizon; **Evidence** (riskiest assumptions, questions and answers, sources, competitors); and **Outputs** (executive summary, value vs cost, ideas to consider).
 
-### What to learn next
+### Riskiest assumptions
 
-**What to learn next**, in the sidebar's Overview, is where exploring work happens, though it works at any stage.
+**Riskiest assumptions**, under Evidence in the sidebar, is where exploring work happens, though it works at any stage.
 
 - **Riskiest assumptions** are ranked by a rule you can read: how much the bet depends on the assumption (the model says high, medium or low when it assesses), times how untested it is (untested or contradicted counts fully; otherwise one minus its confidence), a little more for Now than Later. Holding assumptions aren't listed.
 - **Suggest tests for the riskiest** asks the model for the cheapest test that would tell you something about each risky assumption without one, with what result would count either way. Suggestions wait for you: **Plan it** or **Not now**. You can also **Plan a test** of your own.
@@ -229,7 +223,7 @@ Tests and their results are kept through re-assessments.
 
 ### 6. Find evidence online
 
-With a Tavily key added in **Settings** (or Hacker News turned on), open **Next steps** and select **Find evidence**.
+With a Tavily key added in **Settings** (or Hacker News turned on), open **Home** and select **Find evidence** (under Gather evidence).
 
 The model writes searches for each demand, competitive and strategic assumption, reads the results, and adds any it can quote as evidence. Bets are re-scored with the same rules. If a bet's rating changes or an assumption stops (or starts) holding, the bet is flagged with the reason and the page behind it. Checking the demo saves a copy, so the demo itself never changes.
 
@@ -244,7 +238,7 @@ The first assessment is only as good as the model's reading of your roadmap, so 
 - **Edit the original text** you wrote or uploaded. Quotes are re-checked against the new text, and any that can no longer be found stop counting as evidence.
 - **Edit bets and assumptions directly:** rename a bet or change when it's planned, reword or retype an assumption, add one the model missed, or remove anything that's wrong. Your edits are labelled and kept.
 
-Answers and context become sources the model can cite, and they take priority over the original documents. Select **Re-assess** (in Next steps, or under Questions and answers) to apply them. It revises the current assessment rather than starting again, so bets and assumptions keep their identity: your notes, web evidence, competitor links and edits all carry across. Afterwards, **Questions and answers** lists what moved (each assumption that changed status, appeared or was removed, and whether it now cites your answer), each assumption is marked with its change, and every answer shows how many assumptions cite it.
+Answers and context become sources the model can cite, and they take priority over the original documents. Select **Re-assess** (on Home, or under Questions and answers) to apply them. It revises the current assessment rather than starting again, so bets and assumptions keep their identity: your notes, web evidence, competitor links and edits all carry across. Afterwards, **Questions and answers** lists what moved (each assumption that changed status, appeared or was removed, and whether it now cites your answer), each assumption is marked with its change, and every answer shows how many assumptions cite it.
 
 ![Questions and answers](docs/img/context.png)
 
@@ -306,7 +300,7 @@ Each search for evidence online also re-judges the earlier web and Hacker News e
 
 ### 7. Map competitors
 
-Select **Map competitors** in Next steps or on the Competitors page (it needs the Anthropic key and a search source). It searches for products that do what your product and each bet do, then:
+Select **Map competitors** on Home or on the Competitors page (it needs the Anthropic key and a search source). It searches for products that do what your product and each bet do, then:
 
 - lists each competitor with a quote from a page showing what it does (any it can't quote is dropped)
 - marks which bets each one overlaps with, as **direct** or **partial**
@@ -328,9 +322,9 @@ Select **Executive summary** at the top of the list, then **Write summary**. It 
 
 It writes only from the roadmap's assessment, adding nothing of its own, and any reference to a bet or source that isn't there is removed. The numbers at the top (bets by rating, untested assumptions, flags, competitors) are counted, not written by the model. If you re-assess, find evidence online or map competitors afterwards, the summary is marked out of date.
 
-### 9. Directions
+### 9. Ideas to consider
 
-The review is deliberately sceptical: it asks whether each bet will pay off. That's the wrong frame of mind for new ideas, so **Directions** is a separate step. It looks at the same assessment from five fixed angles, so the ideas spread out instead of all being the obvious next feature:
+The review is deliberately sceptical: it asks whether each bet will pay off. That's the wrong frame of mind for new ideas, so **Ideas to consider** is a separate step. It looks at the same assessment from five fixed angles, so the ideas spread out instead of all being the obvious next feature:
 
 - **A different user:** someone else with the same problem, or a sharper version of it
 - **A different job:** something else people could use what you've built for
@@ -340,9 +334,9 @@ The review is deliberately sceptical: it asks whether each bet will pay off. Tha
 
 Each idea says what prompted it, with links to the bets and sources behind it, and the cheapest first test. Ideas that don't point at anything real in the roadmap are dropped. They're ideas to consider, not findings, and they never change a rating.
 
-### 10. Portfolio: value and cost
+### 10. Value vs cost
 
-Open **Portfolio** under Overview. **Estimate value and cost** asks the model for a rough value a year, a cost in team-weeks and a cost of delay for each bet, from the roadmap's own evidence, with a sentence or two on how it got there. Change any of them on the bet's page under **Value and cost**; numbers you set are marked as yours and never overwritten by a new estimate. Set the currency at the top of the page.
+Open **Value vs cost** under Outputs. **Estimate value and cost** asks the model for a rough value a year, a cost in team-weeks and a cost of delay for each bet, from the roadmap's own evidence, with a sentence or two on how it got there. Change any of them on the bet's page under **Value and cost**; numbers you set are marked as yours and never overwritten by a new estimate. Set the currency at the top of the page.
 
 The chart puts each bet's value against its confidence, and the table suggests what to do, by fixed rules:
 
@@ -351,7 +345,7 @@ The chart puts each bet's value against its confidence, and the table suggests w
 - worth less, well supported and nothing contradicted: **do it if it's cheap**
 - worth less and the evidence is thin or against it: **consider stopping**
 
-![Portfolio: each bet's value against its confidence, with a suggestion](docs/img/portfolio.png)
+![Value vs cost: each bet's value against its confidence, with a suggestion](docs/img/portfolio.png)
 
 Within each group, the bets losing the most value per team-week of delay come first. The suggestions are relative to the rest of the roadmap, so changing one bet's numbers can move another. None of this changes a rating: a valuable bet can still rest on weak evidence, and the point is to see both.
 

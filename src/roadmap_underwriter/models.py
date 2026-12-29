@@ -91,6 +91,7 @@ class Bet(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0, default=0.5)
     confidence_note: str = ""        # plain-English explanation of the score
     economics: Economics | None = None
+    tickets: list[str] = []          # board items this bet covers, e.g. ["KAN-4", "KAN-7"]
 
 
 class Flag(BaseModel):
@@ -160,6 +161,7 @@ class ImportRecord(BaseModel):
     items: list[dict] = []       # board items as imported (key, title, horizon, ...), to compare next time
     files: list[str] = []        # repository paths included
     skipped: list[str] = []      # repository paths the user left out, left out again next time
+    grouping: str = "epics"      # board items: "epics" (an epic and its tickets are one item) or "separate"
 
 
 class Change(BaseModel):
