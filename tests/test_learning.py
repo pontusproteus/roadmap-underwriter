@@ -164,3 +164,21 @@ def test_api_experiments_and_idea(monkeypatch, tmp_path):
     assert any(s["id"] == f"exp:{eid}" for s in book["signals"])
     assert client.delete(f"/api/books/{book_id}/experiments/{eid}").status_code == 200
     assert client.get(f"/api/books/{book_id}").json()["experiments"] == []
+
+
+def test_one_rule_for_what_needs_a_test():
+    """A suggested, finished or set-aside test all count as dealt with; the suggester uses the same rule."""
+    book = _book()
+    for b in book.bets:
+        for a in b.assumptions:
+            a.status, a.importance = "untested", "high"
+    learning.refresh(book)
+    need = [r["assumption_id"] for r in book.risks if r["needs_test"]]
+    assert need
+    e = learning.add_experiment(book, need[0], "Calls")
+    learning.update_experiment(book, e["id"], status="dropped")
+    learning.refresh(book)
+    assert need[0] not in [r["assumption_id"] for r in book.risks if r["needs_test"]], "Not now counts as a decision"
+    llm = Fake(lambda p: {"tests": []})
+    learning.suggest_tests(book, llm)
+    assert f"- {need[0]} |" not in llm.prompts[0]

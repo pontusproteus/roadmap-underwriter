@@ -1617,7 +1617,9 @@ function openLearn(planFor) {
     ${risks.length ? `<ol class="risk-list">${risks.slice(0, 10).map((r) => `<li>
       <span><button class="link" data-goto-a="${esc(r.bet_id)}|${esc(r.assumption_id)}">${esc(r.statement)}</button><span class="imp ${r.importance}">${r.importance === "high" ? "Bet fails without it" : r.importance === "medium" ? "Matters" : "Minor"}</span>
         <span class="step-what">${esc(r.reason)} ${esc(r.bet)}.</span></span>
-      <span>${r.experiment ? `<button class="link" data-goto-exp="${esc(r.experiment)}">See its test</button>` : `<button class="btn quiet" data-plan="${esc(r.assumption_id)}">Plan a test</button>`}</span>
+      <span>${(() => { const e = r.experiment || (book.experiments || []).filter((x) => x.assumption_id === r.assumption_id && x.status !== "dropped").map((x) => x.id).pop();
+        const sug = (book.experiments || []).some((x) => x.id === e && x.status === "suggested");
+        return e ? `<button class="link" data-goto-exp="${esc(e)}">${sug ? "See the suggestion" : "See its test"}</button>` : `<button class="btn quiet" data-plan="${esc(r.assumption_id)}">Plan a test</button>`; })()}</span>
     </li>`).join("")}</ol>` : `<p class="note">Every assumption is holding. Nothing urgent to learn.</p>`}
     <form class="value-form" id="plan-form" hidden style="grid-template-columns: 1fr 1fr">
       <input type="hidden" name="assumption_id">
@@ -1747,8 +1749,9 @@ $("#jira-post-form").addEventListener("submit", async (e) => {
 // --- Home: the recommended next action, and every step by phase -----------------------------
 
 let svc = { live: true, web: true };     // refreshed from /api/status when Next steps opens
-const untestedRisky = () => (book.risks || []).filter((r) => r.risk >= 0.5 && !r.experiment && r.status !== "holding"
-  && !(book.experiments || []).some((e) => e.assumption_id === r.assumption_id && e.status === "suggested")).length;
+// Both come from the server's one rule (learning.riskiest), so every place agrees.
+const untestedRisky = () => (book.risks || []).filter((r) => r.needs_test).length;
+const suggestedTests = () => (book.experiments || []).filter((e) => e.status === "suggested").length;
 const STALE_DAYS = 30;
 const after = (a, b) => a && b && new Date(a) > new Date(b);
 const old = (t) => t && (Date.now() - new Date(t)) / 864e5 > STALE_DAYS;
@@ -1770,11 +1773,17 @@ function steps() {
       state: book.needs_reassessment ? "stale" : "done",
       status: book.needs_reassessment ? pendingText() : "Nothing new to apply",
       action: "Re-assess", run: "reassess" },
-    { key: "tests", title: "Plan tests for the riskiest assumptions", optional: book.stage !== "exploring",
-      what: "The cheapest way to find out about each assumption that would sink a bet. You decide which to run.",
-      state: !untestedRisky() ? "done" : "todo",
-      status: untestedRisky() ? `${untestedRisky()} risky ${untestedRisky() === 1 ? "assumption has" : "assumptions have"} no test` : "Each risky assumption has a test",
-      action: "Suggest tests", run: "tests" },
+    // Two halves: the app suggests tests, then you choose which to run. Waiting suggestions are yours.
+    suggestedTests()
+      ? { key: "tests", title: `Review ${suggestedTests()} suggested ${suggestedTests() === 1 ? "test" : "tests"}`,
+          what: "The cheapest way to find out about each risky assumption. Plan the ones worth running; set the rest aside with Not now.",
+          state: "yours", status: `Waiting for you${untestedRisky() ? `. ${untestedRisky()} more risky ${untestedRisky() === 1 ? "assumption has" : "assumptions have"} no test yet` : ""}`,
+          action: "Review", open: () => openLearn() }
+      : { key: "tests", title: "Suggest tests for the riskiest assumptions", optional: book.stage !== "exploring",
+          what: "The cheapest way to find out about each assumption that would sink a bet. You decide which to run.",
+          state: untestedRisky() ? "todo" : "done",
+          status: untestedRisky() ? `${untestedRisky()} risky ${untestedRisky() === 1 ? "assumption has" : "assumptions have"} no test yet` : "Every risky assumption has a test, or you've set it aside",
+          action: "Suggest tests", run: "tests" },
     { key: "results", title: "Record test results", optional: true,
       what: "What happened in each test becomes evidence for or against its assumption, and the bet is re-scored.",
       state: (book.experiments || []).some((e) => e.status === "running" || e.status === "planned") ? "todo" : (book.experiments || []).some((e) => e.status === "done") ? "done" : "off",
@@ -1837,10 +1846,11 @@ function nextUp(list) {
   if (qOnTop) return { step: "questions", question: qOnTop, title: "Answer a question about your riskiest assumption", why: `It could settle "${clip(top.statement, 90)}".` };
   if (openQuestions().length) return { step: "questions", question: openQuestions()[0], title: openQuestions().length > 1 ? `Answer ${openQuestions().length} questions` : "Answer a question", why: book.needs_reassessment ? "Answer these first, so one re-assessment applies everything." : "Only you can answer these, and each could change an assumption." };
   if (book.needs_reassessment) return { step: "reassess", title: "Re-assess to apply your changes", why: `${pendingText().replace(/\. Re-assess to apply (them|it)$/, "")}. Takes about a minute; nothing you've added is lost.` };
-  if (top && !top.experiment && !(book.experiments || []).some((e) => e.assumption_id === top.assumption_id && e.status !== "dropped"))
+  if (suggestedTests()) return { step: "tests", title: get("tests").title, why: "The app suggested the cheapest way to check each one. Plan the ones worth running; set the rest aside with Not now." };
+  if (top && top.needs_test)
     return { plan: top.assumption_id, title: "Check your riskiest assumption", why: `"${top.statement}" is ${top.status === "untested" ? "untested" : top.status === "contradicted" ? "contradicted by the evidence" : "only weakly supported"}${top.importance === "high" ? ", and the bet fails without it" : ""}.`, action: "Plan how to check it" };
   if ((book.experiments || []).some((e) => e.status === "running")) return { step: "results", title: "Record your test results", why: "A result counts as evidence once it's recorded." };
-  for (const k of ["evidence", "competitors", "value", "summary"]) {
+  for (const k of ["tests", "evidence", "competitors", "value", "summary"]) {
     const x = get(k);
     if (x && isDue(x) && x.state !== "off") return { step: k, title: x.title, why: x.status + "." };
   }
@@ -1893,8 +1903,10 @@ function drawSteps(result) {
   const others = auto.filter((x) => x.key !== next?.step);
   const showAuto = svc.live && !next?.question && others.length > 0;
   const lc = (t) => t.replace(/^./, (c) => c.toLowerCase());
+  const SHORT = { tests: "suggest tests", evidence: "search for evidence", competitors: "map competitors", code: "check the code",
+    value: "estimate value", summary: "update the summary", directions: "suggest ideas", reassess: "re-assess", guide: "write a guide" };
   const autoLabel = nextStep?.run
-    ? (others.length === 1 ? `${nextStep.action}, then ${lc(others[0].action)}` : `Run all ${auto.length} steps`)
+    ? (others.length === 1 ? `${nextStep.action}, then ${SHORT[others[0].key] || lc(others[0].action)}` : `Run all ${auto.length} steps`)
     : `Meanwhile, run ${others.length} ${others.length === 1 ? "step" : "steps"} for you`;
   const autoNote = `${nextStep?.run && others.length > 1 ? "In order: " : "No input needed from you: "}${(nextStep?.run ? auto : others).map((x) => lc(x.title)).join(", ")}. Each is a model call; searches use your Tavily credits.`;
   if (!openPhase || !PHASES.some((p) => p.key === openPhase)) openPhase = PHASES.find((p) => p.steps.includes(next?.step || (next?.plan ? "tests" : "")))?.key || "evidence";
@@ -1985,7 +1997,9 @@ function bringUpToDate(btn) {
         const res = await api(`/api/books/${encodeURIComponent(id)}/${x.run}`, { method: "POST" });
         id = res.id;
         book = await api(`/api/books/${encodeURIComponent(id)}`);  // so the next step sees what this one changed
-        done.push(x.key === "evidence" && res.flags ? `${x.title.toLowerCase()} (${res.flags} ${res.flags === 1 ? "bet" : "bets"} changed)` : x.title.toLowerCase());
+        done.push(x.key === "evidence" && res.flags ? `${x.title.toLowerCase()} (${res.flags} ${res.flags === 1 ? "bet" : "bets"} changed)`
+          : x.key === "tests" ? (res.suggested ? `suggested ${res.suggested} ${res.suggested === 1 ? "test" : "tests"} for you to review` : "no new tests needed")
+          : x.title.toLowerCase());
         if (row) { row.className = "step is-done"; row.querySelector(".mark").textContent = STEP_MARK.done; row.querySelector(".step-state").textContent = "Done just now"; }
       } catch (err) {
         await loadBooks(id, "steps");
@@ -1994,7 +2008,7 @@ function bringUpToDate(btn) {
       }
     }
     await loadBooks(id, "steps");
-    openSteps(`<strong>Up to date.</strong> Done: ${esc(done.join(", "))}.`);
+    openSteps(`<strong>Finished.</strong> Done: ${esc(done.join(", "))}.${suggestedTests() ? " Next up below is yours." : ""}`);
   });
 }
 

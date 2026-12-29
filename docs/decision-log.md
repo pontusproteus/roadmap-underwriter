@@ -4,6 +4,12 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 035 — One rule for which assumptions need a test
+
+**Date:** 2026-12-29
+**Decision:** The server decides, once, whether an assumption needs a test: not holding, risk of 0.5 or more, and no test of any kind yet (a suggestion waiting for review, a finished test or one set aside with Not now all count as dealt with). The suggester, the Home step and Next up all use it. While suggestions wait, the step becomes **Review N suggested tests** (your turn) instead of staying "Due", and a run's summary says "suggested 6 tests for you to review".
+**Why:** After a run, the summary said tests were done while the step below still said "Due: 8 risky assumptions have no test" and Next up said "Nothing urgent". The suggester and the step counted differently, and the step ignored the half of the job that's yours.
+
 ## 034 — Evidence search judges results in small batches
 
 **Date:** 2026-12-29

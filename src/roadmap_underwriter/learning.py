@@ -59,15 +59,24 @@ class RiskRow(BaseModel):
     risk: float
     reason: str
     experiment: str = ""        # id of the open experiment for it, if any
+    needs_test: bool = False
 
 
 def importance_of(a: Assumption) -> str:
     return a.importance or TYPE_IMPORTANCE.get(a.type.value, "medium")
 
 
+RISK_BAR = 0.5  # at or above this, an assumption that isn't holding should have a test, or a decision not to
+
+
 def riskiest(book: Book) -> list[RiskRow]:
-    """Every assumption, riskiest first: importance x uncertainty x horizon. Fixed rules."""
+    """Every assumption, riskiest first: importance x uncertainty x horizon. Fixed rules.
+
+    `needs_test` is the one rule the app uses everywhere (Next up, the step, the suggester):
+    risky enough, not holding, and no test of any kind yet. A suggested test waiting for
+    review, a finished one, or one you set aside with "Not now" all count as dealt with."""
     open_exp = {e["assumption_id"]: e["id"] for e in book.experiments if e["status"] in ("planned", "running")}
+    covered = {e["assumption_id"] for e in book.experiments}
     rows = []
     for bet in book.bets:
         for a in bet.assumptions:
@@ -86,7 +95,8 @@ def riskiest(book: Book) -> list[RiskRow]:
                 reason = "Holding."
             rows.append(RiskRow(bet_id=bet.id, bet=bet.title, assumption_id=a.id, statement=a.statement,
                                 importance=imp, status=a.status, risk=risk, reason=reason,
-                                experiment=open_exp.get(a.id, "")))
+                                experiment=open_exp.get(a.id, ""),
+                                needs_test=a.status != "holding" and risk >= RISK_BAR and a.id not in covered))
     rows.sort(key=lambda r: -r.risk)
     return rows
 
@@ -230,12 +240,11 @@ TEST_SCHEMA = {
 }
 
 
-def suggest_tests(book: Book, llm: LLM, limit: int = 6) -> int:
+def suggest_tests(book: Book, llm: LLM, limit: int = 8) -> int:
     """Suggest a test for the riskiest assumptions that don't already have one. Returns how many."""
     from roadmap_underwriter.stage import summary_rule
 
-    covered = {e["assumption_id"] for e in book.experiments if e["status"] in ("suggested", "planned", "running")}
-    targets = [r for r in riskiest(book) if r.assumption_id not in covered and r.status != "holding"][:limit]
+    targets = [r for r in riskiest(book) if r.needs_test][:limit]
     if not targets:
         return 0
     listing = "\n".join(f"- {r.assumption_id} | bet: {r.bet} | {r.statement} ({r.status}, importance {r.importance})" for r in targets)
