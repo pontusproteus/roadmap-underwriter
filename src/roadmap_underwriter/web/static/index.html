@@ -6,21 +6,35 @@
 <title>Roadmap Underwriter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Spectral:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Spectral:wght@600;700&display=swap" rel="stylesheet">
 <style>
   [hidden] { display: none !important; }  /* a layout rule must never un-hide something */
   :root {
-    --paper: #eef1ec;
-    --sheet: #f8faf7;
-    --ink: #1c2a26;
-    --ink-soft: #52605b;
-    --rule: #c3ccc5;
-    --good: #1f6b4a;
-    --watch: #9a6512;
-    --bad: #8e2b2b;
-    --marker: #f1df6c;
-    --serif: "Spectral", Georgia, serif;
-    --sans: "Public Sans", system-ui, sans-serif;
+    /* Warm neutrals, one quiet accent. Status colours carry meaning, nothing else does. */
+    --paper: #f6f5f2;      /* page */
+    --side: #efede8;       /* sidebar */
+    --sheet: #ffffff;      /* cards and panels */
+    --ink: #24272c;
+    --ink-soft: #62666e;
+    --rule: #e2dfd8;
+    --rule-strong: #cdc9c0;
+    --accent: #2f5e6e;     /* primary actions, selection */
+    --accent-soft: #e7eff1;
+    --good: #2c7a55; --good-soft: #e6f2eb;
+    --watch: #a2650f; --watch-soft: #f8efdf;
+    --bad: #a53c3c; --bad-soft: #f8e7e5;
+    --marker: #f3e28a;
+    --serif: "Spectral", Georgia, serif;   /* rating letters and the wordmark only */
+    --sans: "Figtree", system-ui, sans-serif;
+    --t-xs: 0.8125rem;     /* 13px: meta, chips */
+    --t-sm: 0.875rem;      /* 14px: secondary text */
+    --t-md: 0.9375rem;     /* 15px: body */
+    --t-lg: 1.0625rem;     /* 17px: section headings */
+    --t-xl: 1.375rem;      /* 22px: page titles */
+    --r: 10px;             /* cards */
+    --r-sm: 6px;           /* buttons, inputs, chips */
+    --read: 72ch;          /* comfortable line length for prose */
+    --content: 1120px;     /* the main column */
   }
   * { box-sizing: border-box; }
   html { background: var(--paper); color: var(--ink); }
@@ -32,10 +46,10 @@
     display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;
     padding: 0.9rem 1.5rem; border-bottom: 1px solid var(--rule);
   }
-  header h1 { font: 600 1.15rem/1 var(--serif); margin: 0 auto 0 0; letter-spacing: 0.01em; }
-  header label { color: var(--ink-soft); font-size: 0.9rem; }
-  select { margin-left: 0.4rem; padding: 0.35rem 0.5rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: 3px; }
-  .btn { padding: 0.45rem 0.9rem; border: 1px solid var(--ink); background: var(--ink); color: var(--sheet); border-radius: 3px; cursor: pointer; }
+  header h1 { font: 600 1.15rem/1 var(--sans); margin: 0 auto 0 0; letter-spacing: 0.01em; }
+  header label { color: var(--ink-soft); font-size: var(--t-sm); }
+  select { margin-left: 0.4rem; padding: 0.35rem 0.5rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-sm); }
+  .btn { padding: 0.45rem 0.9rem; border: 1px solid var(--ink); background: var(--ink); color: var(--sheet); border-radius: var(--r-sm); cursor: pointer; }
   .btn.quiet { background: transparent; color: var(--ink); }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -52,8 +66,8 @@
   }
   .bet-row:hover { background: var(--sheet); }
   .bet-row[aria-current="true"] { background: var(--sheet); border-left-color: var(--ink); }
-  .bet-row .letter { font: 700 1.3rem/1 var(--serif); }
-  .bet-row .pct { color: var(--ink-soft); font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+  .bet-row .letter { font: 700 1.3rem/1 var(--sans); }
+  .bet-row .pct { color: var(--ink-soft); font-variant-numeric: tabular-nums; font-size: var(--t-sm); }
 
   .r-A, .r-B { color: var(--good); }
   .r-C { color: var(--watch); }
@@ -61,25 +75,25 @@
   .r-NR { color: var(--ink-soft); }
   .bet-row .letter.r-NR { font-size: 0.95rem; letter-spacing: 0.02em; }
   .rating.r-NR { font-size: 3.4rem; border-style: dashed; }
-  .tag { display: inline-block; font-size: 0.78rem; color: var(--ink-soft); border: 1px solid var(--rule); border-radius: 2px; padding: 0 0.35rem; margin-left: 0.4rem; vertical-align: 0.1em; font-weight: 400; }
-  .inferred-note { display: block; font-size: 0.82rem; color: var(--ink-soft); margin-top: 0.15rem; }
+  .tag { display: inline-block; font-size: var(--t-xs); color: var(--ink-soft); border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 0 0.35rem; margin-left: 0.4rem; vertical-align: 0.1em; font-weight: 400; }
+  .inferred-note { display: block; font-size: var(--t-xs); color: var(--ink-soft); margin-top: 0.15rem; }
 
   /* The bet file */
   #file { padding: 2rem clamp(1.25rem, 4vw, 3.5rem) 4rem; max-width: 900px; }
   .file-head { display: grid; grid-template-columns: auto 1fr; gap: 1.5rem; align-items: start; padding-bottom: 1.5rem; border-bottom: 1px solid var(--rule); }
   .rating {
-    font: 700 5.5rem/0.85 var(--serif); width: 6.5rem; height: 6.5rem;
-    display: grid; place-items: center; border: 2px solid currentColor; border-radius: 4px;
+    font: 700 5.5rem/0.85 var(--sans); width: 6.5rem; height: 6.5rem;
+    display: grid; place-items: center; border: 2px solid currentColor; border-radius: var(--r-sm);
   }
-  .file-head h2 { font: 600 1.9rem/1.15 var(--serif); margin: 0.1rem 0 0.6rem; }
+  .file-head h2 { font: 600 1.9rem/1.15 var(--sans); margin: 0.1rem 0 0.6rem; }
   .file-head p { margin: 0.2rem 0; color: var(--ink-soft); }
   .file-head .weakest { color: var(--ink); }
 
-  h3 { font: 600 1.2rem var(--serif); margin: 2rem 0 0.75rem; }
-  .case { font: 400 1.1rem/1.7 var(--serif); max-width: 68ch; margin: 0; }
+  h3 { font: 600 1.2rem var(--sans); margin: 2rem 0 0.75rem; }
+  .case { font: 400 1.1rem/1.7 var(--sans); max-width: var(--read); margin: 0; }
   .cite {
-    font: 500 0.78rem var(--sans); padding: 0.05rem 0.35rem; margin: 0 0.1rem;
-    border: 1px solid var(--rule); background: var(--sheet); border-radius: 2px; cursor: pointer; vertical-align: 0.1em;
+    font: 500 var(--t-xs) var(--sans); padding: 0.05rem 0.35rem; margin: 0 0.1rem;
+    border: 1px solid var(--rule); background: var(--sheet); border-radius: var(--r-sm); cursor: pointer; vertical-align: 0.1em;
   }
   .cite:hover { border-color: var(--ink); }
   .cite-rating { font-weight: 600; margin-left: .15em; }
@@ -91,55 +105,55 @@
     width: 100%; padding: 0.85rem 0; border: 0; background: none; text-align: left; cursor: pointer;
   }
   .a-head .mark { font-weight: 600; }
-  .a-head .type { color: var(--ink-soft); font-size: 0.9rem; }
+  .a-head .type { color: var(--ink-soft); font-size: var(--t-sm); }
   .a-head .statement { font-weight: 500; }
-  .meter { display: flex; align-items: center; gap: 0.5rem; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
-  .meter .track { display: block; flex: 1; height: 6px; background: var(--rule); border-radius: 1px; overflow: hidden; }
+  .meter { display: flex; align-items: center; gap: 0.5rem; font-variant-numeric: tabular-nums; font-size: var(--t-sm); }
+  .meter .track { display: block; flex: 1; height: 6px; background: var(--rule); border-radius: 999px; overflow: hidden; }
   .meter .fill { display: block; height: 100%; background: currentColor; }
   .holding { color: var(--good); }
   .untested { color: var(--ink-soft); }
   .weak { color: var(--watch); }
   .note-ev { background: var(--sheet); padding: 0.5rem 0.75rem; }
-  .trust-pick select { margin-left: 0.3rem; padding: 0.1rem 0.3rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+  .trust-pick select { margin-left: 0.3rem; padding: 0.1rem 0.3rem; border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; }
   .add-note { margin: 0.25rem 0 0.5rem; }
   .add-note summary { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; width: fit-content; }
-  .note-form { margin-top: 0.75rem; padding: 1rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: 3px; max-width: 60ch; }
+  .note-form { margin-top: 0.75rem; padding: 1rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-sm); max-width: 60ch; }
   .note-form label { display: block; margin: 0 0 0.75rem; }
   .note-form label.inline { display: inline-block; margin-right: 1.25rem; }
   .note-form textarea, .note-form input[type=text], .note-form input[type=date], .note-form select {
-    display: block; width: 100%; margin-top: 0.3rem; padding: 0.4rem 0.5rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; font: inherit; }
+    display: block; width: 100%; margin-top: 0.3rem; padding: 0.4rem 0.5rem; border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; font: inherit; }
   .note-row { display: grid; grid-template-columns: 1fr 11rem; gap: 0.75rem; border: 0; padding: 0; margin: 0 0 0.25rem; }
   fieldset.note-row { display: block; margin-bottom: 0.75rem; }
-  .edit-links { margin: 0.25rem 0 0.5rem !important; display: flex; gap: 1rem; font-size: 0.9rem; }
-  .edit-form { margin: 0.5rem 0 1rem; padding: 1rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: 3px; max-width: 60ch; }
+  .edit-links { margin: 0.25rem 0 0.5rem !important; display: flex; gap: 1rem; font-size: var(--t-sm); }
+  .edit-form { margin: 0.5rem 0 1rem; padding: 1rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-sm); max-width: 60ch; }
   .edit-form label { display: block; margin: 0 0 0.75rem; }
-  .edit-form input[type=text], .edit-form textarea, .edit-form select { display: block; width: 100%; margin-top: 0.3rem; padding: 0.4rem 0.5rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; font: inherit; }
+  .edit-form input[type=text], .edit-form textarea, .edit-form select { display: block; width: 100%; margin-top: 0.3rem; padding: 0.4rem 0.5rem; border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; font: inherit; }
   .file-head h2 .tag { font-family: var(--sans); vertical-align: 0.35em; }
   .flag.question { border-left-color: var(--watch); }
-  .question-card { padding: 0.9rem 0; border-top: 1px solid var(--rule); max-width: 68ch; }
-  .question-card .q-about { margin: 0; font-size: 0.85rem; color: var(--ink-soft); }
-  .question-card .q-text { margin: 0.15rem 0 0.25rem; font: 600 1.05rem/1.45 var(--serif); }
+  .question-card { padding: 0.9rem 0; border-top: 1px solid var(--rule); max-width: var(--read); }
+  .question-card .q-about { margin: 0; font-size: var(--t-sm); color: var(--ink-soft); }
+  .question-card .q-text { margin: 0.15rem 0 0.25rem; font: 600 1.05rem/1.45 var(--sans); }
   .question-card .note { margin: 0 0 0.6rem; }
-  .answer-form textarea { display: block; width: 100%; padding: 0.4rem 0.5rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; font: inherit; margin-bottom: 0.5rem; }
+  .answer-form textarea { display: block; width: 100%; padding: 0.4rem 0.5rem; border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; font: inherit; margin-bottom: 0.5rem; }
   .stage-line { margin: 0.25rem 0 0; color: var(--ink-soft); }
-  .stage-form { max-width: 68ch; margin: 0.5rem 0 1rem; display: grid; gap: 0.6rem; }
+  .stage-form { max-width: var(--read); margin: 0.5rem 0 1rem; display: grid; gap: 0.6rem; }
   .stage-form label { display: grid; gap: 0.25rem; }
-  .stage-form .hint, form.sheet .hint { color: var(--ink-soft); font-size: 0.88rem; }
+  .stage-form .hint, form.sheet .hint { color: var(--ink-soft); font-size: var(--t-sm); }
   .r-early { color: var(--ink-soft); }
-  .idea { padding: 1rem 0; border-top: 1px solid var(--rule); max-width: 68ch; }
-  .idea .angle { margin: 0; font-size: 0.85rem; color: var(--ink-soft); }
-  .idea h3 { margin: 0.15rem 0 0.4rem; font: 600 1.15rem/1.4 var(--serif); }
+  .idea { padding: 1rem 0; border-top: 1px solid var(--rule); max-width: var(--read); }
+  .idea .angle { margin: 0; font-size: var(--t-sm); color: var(--ink-soft); }
+  .idea h3 { margin: 0.15rem 0 0.4rem; font: 600 1.15rem/1.4 var(--sans); }
   .idea p { margin: 0.35rem 0; }
   .idea .label { font-weight: 600; }
   .qbox { margin: 0.6rem 0 0.4rem 2.4rem; padding: 0.7rem 0.9rem; border-left: 3px solid var(--watch); background: #fff; max-width: 64ch; }
   .qbox.bet-level { margin-left: 0; }
   .qbox .q-text { margin: 0; font-weight: 600; }
-  .qbox .q-why { margin: 0.2rem 0 0; color: var(--ink-soft); font-size: 0.92rem; }
+  .qbox .q-why { margin: 0.2rem 0 0; color: var(--ink-soft); font-size: var(--t-sm); }
   .q-options { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 0; }
-  .q-options .btn { padding: 0.3rem 0.65rem; font-size: 0.92rem; }
+  .q-options .btn { padding: 0.3rem 0.65rem; font-size: var(--t-sm); }
   .qbox .answer-form { margin-top: 0.6rem; }
-  .q-closed { color: var(--ink-soft); font-size: 0.92rem; }
-  .changes { max-width: 68ch; margin: 1rem 0 0; padding: 0.8rem 1rem; border: 1px solid var(--rule); background: #fff; }
+  .q-closed { color: var(--ink-soft); font-size: var(--t-sm); }
+  .changes { max-width: var(--read); margin: 1rem 0 0; padding: 0.8rem 1rem; border: 1px solid var(--rule); background: #fff; }
   .changes h3 { margin-top: 0; }
   .changes h4 { margin: 1rem 0 0.25rem; font: 600 0.95rem/1.4 var(--sans); color: var(--ink-soft); }
   .changes ul { list-style: none; margin: 0; padding: 0; }
@@ -151,12 +165,12 @@
   .c-move { font-weight: 600; white-space: nowrap; }
   .c-move .arrow { color: var(--ink-soft); font-weight: 400; margin: 0 0.2rem; }
   .c-statement { display: block; line-height: 1.4; }
-  .c-bet { display: block; font-size: 0.85rem; color: var(--ink-soft); margin-top: 0.1rem; }
+  .c-bet { display: block; font-size: var(--t-sm); color: var(--ink-soft); margin-top: 0.1rem; }
   .changes .more { margin-top: 0.5rem; }
-  .moved { font-size: 0.85rem; color: var(--ink-soft); margin-left: 0.5rem; white-space: nowrap; }
+  .moved { font-size: var(--t-sm); color: var(--ink-soft); margin-left: 0.5rem; white-space: nowrap; }
   .import-row { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: end; margin: 0 0 0.5rem; }
   form.sheet .import-row label { margin: 0; }
-  .import-table { width: 100%; border-collapse: collapse; margin: 0.6rem 0 0; font-size: 0.92rem; }
+  .import-table { width: 100%; border-collapse: collapse; margin: 0.6rem 0 0; font-size: var(--t-sm); }
   .import-table th { text-align: left; font-weight: 600; color: var(--ink-soft); padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--rule); }
   .import-table td { padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
   .import-table td.key { white-space: nowrap; color: var(--ink-soft); }
@@ -168,126 +182,126 @@
   .level-opt { display: flex; gap: 0.5rem; align-items: baseline; margin: 0.25rem 0; font-weight: 400; }
   .import-table tr.child td:nth-child(2) { padding-left: 1.4rem; }
   .import-list { max-height: 18rem; overflow: auto; border: 1px solid var(--rule); background: #fff; }
-  .source-list { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; max-width: 72ch; }
+  .source-list { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; max-width: none; }
   .source-list li { display: grid; grid-template-columns: 1fr auto; gap: 0.75rem; align-items: start; padding: 0.6rem 0; border-top: 1px solid var(--rule); }
   .source-list li:first-child { border-top: 0; }
-  .source-list .meta { display: block; color: var(--ink-soft); font-size: 0.88rem; margin-top: 0.1rem; }
-  .add-source { max-width: 72ch; border: 1px solid var(--rule); background: #fff; padding: 1rem; margin: 0.5rem 0 1.5rem; }
+  .source-list .meta { display: block; color: var(--ink-soft); font-size: var(--t-sm); margin-top: 0.1rem; }
+  .add-source { max-width: none; border: 1px solid var(--rule); background: #fff; padding: 1rem; margin: 0.5rem 0 1.5rem; }
   .add-source label { display: grid; gap: 0.25rem; margin: 0 0 0.6rem; }
-  .add-source .hint { color: var(--ink-soft); font-size: 0.88rem; }
+  .add-source .hint { color: var(--ink-soft); font-size: var(--t-sm); }
   .add-source select, .add-source input[type=text] { font: inherit; padding: 0.35rem 0.5rem; }
-  .source-result { max-width: 72ch; padding: 0.8rem 1rem; border-left: 3px solid var(--ink); background: #fff; margin: 0.5rem 0 1.25rem; }
+  .source-result { max-width: none; padding: 0.8rem 1rem; border-left: 3px solid var(--ink); background: #fff; margin: 0.5rem 0 1.25rem; }
   .source-result ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
-  #source-text.code { font: 0.85rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
-  .code-check { max-width: 72ch; margin: 0 0 1.5rem; }
+  #source-text.code { font: var(--t-sm)/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
+  .code-check { max-width: none; margin: 0 0 1.5rem; }
   .code-check label.switch { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.4rem 0; }
   .code-reads { list-style: none; padding: 0; margin: 0.5rem 0 0; }
   .code-reads li { padding: 0.5rem 0; border-top: 1px solid var(--rule); }
-  .code-reads code { font-size: 0.85rem; }
-  .code-reads .meta { display: block; color: var(--ink-soft); font-size: 0.88rem; margin-top: 0.15rem; }
-  .value-block { max-width: 68ch; margin: 1rem 0 1.5rem; padding: 0.8rem 1rem; border: 1px solid var(--rule); background: #fff; }
+  .code-reads code { font-size: var(--t-sm); }
+  .code-reads .meta { display: block; color: var(--ink-soft); font-size: var(--t-sm); margin-top: 0.15rem; }
+  .value-block { max-width: var(--read); margin: 1rem 0 1.5rem; padding: 0.8rem 1rem; border: 1px solid var(--rule); background: #fff; }
   .value-block h3 { margin: 0 0 0.4rem; }
   .value-nums { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; margin: 0.3rem 0; }
   .value-nums div { display: grid; }
-  .value-nums dt { font-size: 0.85rem; color: var(--ink-soft); }
-  .value-nums dd { margin: 0; font: 600 1.15rem/1.3 var(--serif); }
+  .value-nums dt { font-size: var(--t-sm); color: var(--ink-soft); }
+  .value-nums dd { margin: 0; font: 600 1.15rem/1.3 var(--sans); }
   .value-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.6rem; }
-  .value-form label { display: grid; gap: 0.2rem; font-size: 0.9rem; }
+  .value-form label { display: grid; gap: 0.2rem; font-size: var(--t-sm); }
   .value-form .wide { grid-column: 1 / -1; }
   .value-form input, .value-form textarea { font: inherit; padding: 0.35rem 0.5rem; }
   .suggest { font-weight: 600; }
   .suggest.back { color: var(--good, #2f6b3a); } .suggest.test { color: var(--watch); }
   .suggest.stop { color: var(--bad, #9b2c2c); } .suggest.cheap, .suggest.numbers { color: var(--ink-soft); }
   .portfolio-table { width: 100%; max-width: 72rem; border-collapse: collapse; margin: 0.75rem 0 1.5rem; }
-  .portfolio-table th { text-align: left; font-weight: 600; color: var(--ink-soft); font-size: 0.88rem; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--rule); }
+  .portfolio-table th { text-align: left; font-weight: 600; color: var(--ink-soft); font-size: var(--t-sm); padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--rule); }
   .portfolio-table td { padding: 0.55rem 0.5rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
   .portfolio-table button.link { text-align: left; }
   .portfolio-table td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .portfolio-table .reason { display: block; font-size: 0.85rem; color: var(--ink-soft); }
+  .portfolio-table .reason { display: block; font-size: var(--t-sm); color: var(--ink-soft); }
   .portfolio-chart { max-width: 46rem; margin: 0.5rem 0 1rem; }
   .portfolio-chart text { font: 12px var(--sans); fill: var(--ink-soft); }
   .portfolio-chart .pt-label { fill: var(--ink); font-size: 12.5px; }
-  .btn.small { padding: 0.3rem 0.6rem; font-size: 0.88rem; }
-  .steps { list-style: none; padding: 0; margin: 1rem 0; max-width: 72ch; }
+  .btn.small { padding: 0.3rem 0.6rem; font-size: var(--t-sm); }
+  .steps { list-style: none; padding: 0; margin: 1rem 0; max-width: none; }
   .step { display: grid; grid-template-columns: 1.75rem 1fr auto; gap: 0.75rem; align-items: start; padding: 0.8rem 0; border-top: 1px solid var(--rule); }
   .step:first-child { border-top: 0; }
   .step .mark { font-weight: 700; text-align: center; line-height: 1.6; }
   .step.is-done .mark { color: var(--good, #2f6b3a); } .step.is-todo .mark, .step.is-stale .mark { color: var(--watch); }
   .step.is-off .mark, .step.is-off .step-title { color: var(--ink-soft); }
   .step-title { font-weight: 600; display: block; }
-  .step-what { display: block; color: var(--ink-soft); font-size: 0.9rem; margin-top: 0.1rem; }
-  .step-state { display: block; font-size: 0.9rem; margin-top: 0.2rem; }
+  .step-what { display: block; color: var(--ink-soft); font-size: var(--t-sm); margin-top: 0.1rem; }
+  .step-state { display: block; font-size: var(--t-sm); margin-top: 0.2rem; }
   .step.is-stale .step-state, .step.is-todo .step-state { color: var(--watch); }
   .step .btn { white-space: nowrap; }
   .home-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
   .home-head h2 { margin: 0; }
-  .stage-chip { font: 500 0.85rem/1.6 var(--sans); padding: 0.05rem 0.6rem; border: 1px solid var(--rule); background: #fff; border-radius: 999px; cursor: pointer; color: var(--ink); }
+  .stage-chip { font: 500 var(--t-sm)/1.6 var(--sans); padding: 0.05rem 0.6rem; border: 1px solid var(--rule); background: #fff; border-radius: 999px; cursor: pointer; color: var(--ink); }
   .stage-chip:hover { border-color: var(--ink-soft); }
-  .quiet-link { font-size: 0.85rem; color: var(--ink-soft); }
-  .home-goal { color: var(--ink-soft); margin: 0.35rem 0 1.25rem; max-width: 72ch; font-size: 0.95rem; }
-  .next-up { max-width: 72ch; border: 1px solid var(--ink); background: #fff; padding: 1rem 1.25rem; margin: 0 0 1.5rem; }
-  .next-label { font: 500 0.8rem/1 var(--sans); color: var(--ink-soft); margin: 0 0 0.4rem; }
+  .quiet-link { font-size: var(--t-sm); color: var(--ink-soft); }
+  .home-goal { color: var(--ink-soft); margin: 0.35rem 0 1.25rem; max-width: none; font-size: 0.95rem; }
+  .next-up { max-width: none; border: 1px solid var(--ink); background: #fff; padding: 1rem 1.25rem; margin: 0 0 1.5rem; }
+  .next-label { font: 500 var(--t-xs)/1 var(--sans); color: var(--ink-soft); margin: 0 0 0.4rem; }
   .next-up h3 { margin: 0 0 0.3rem; font: 600 1.15rem/1.35 var(--sans); }
   .next-why { margin: 0 0 0.8rem; }
   .next-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0; }
-  .next-auto { font-size: 0.85rem; color: var(--ink-soft); margin: 0.5rem 0 0; }
-  .phases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; max-width: 72ch; margin-bottom: 0.5rem; }
+  .next-auto { font-size: var(--t-sm); color: var(--ink-soft); margin: 0.5rem 0 0; }
+  .phases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; max-width: none; margin-bottom: 0.5rem; }
   @media (max-width: 760px) { .phases { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .phase { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 0.15rem; padding: 0.6rem 0.7rem; border: 1px solid var(--rule); background: #fff; }
   .phase:hover { border-color: var(--ink-soft); }
   .phase:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .phase.open { border-color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
-  .phase-title { font: 600 0.92rem/1.3 var(--sans); }
-  .phase-what { font-size: 0.8rem; color: var(--ink-soft); }
-  .phase-state { font-size: 0.8rem; margin-top: 0.2rem; color: var(--watch); }
+  .phase-title { font: 600 var(--t-sm)/1.3 var(--sans); }
+  .phase-what { font-size: var(--t-xs); color: var(--ink-soft); }
+  .phase-state { font-size: var(--t-xs); margin-top: 0.2rem; color: var(--watch); }
   .phase.done .phase-state { color: var(--good, #2f6b3a); }
   .nav-group { padding: 0; }
   .nav-toggle { all: unset; cursor: pointer; display: flex; gap: 0.4rem; width: 100%; box-sizing: border-box; align-items: baseline; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
   .nav-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .nav-toggle .pct { margin-left: auto; }
-  .nav-sub { font: 500 0.78rem/1 var(--sans); color: var(--ink-soft); margin: 0.6rem 0 0.2rem 1.5rem; }
-  .nav-note { font-size: 0.82rem; color: var(--watch); margin: -0.2rem 0 0.4rem 1.5rem; }
-  .step-chip { display: inline-block; font: 500 0.75rem/1.5 var(--sans); padding: 0 0.4rem; border: 1px solid var(--rule); border-radius: 3px; margin-left: 0.35rem; vertical-align: 0.1em; color: var(--ink-soft); }
+  .nav-sub { font: 500 var(--t-xs)/1 var(--sans); color: var(--ink-soft); margin: 0.6rem 0 0.2rem 1.5rem; }
+  .nav-note { font-size: var(--t-xs); color: var(--watch); margin: -0.2rem 0 0.4rem 1.5rem; }
+  .step-chip { display: inline-block; font: 500 var(--t-xs)/1.5 var(--sans); padding: 0 0.4rem; border: 1px solid var(--rule); border-radius: var(--r-sm); margin-left: 0.35rem; vertical-align: 0.1em; color: var(--ink-soft); }
   .step-chip.due { border-color: var(--watch); color: var(--watch); }
   .step-chip.yours { border-color: var(--ink); color: var(--ink); font-weight: 600; }
   .step-chip.done { color: var(--good, #2f6b3a); border-color: transparent; padding-left: 0; }
   .step.is-yours .mark { color: var(--ink); }
   .step.is-optional .step-state { color: var(--ink-soft); }
   .step.is-running .step-state { color: var(--ink); font-style: italic; }
-  .update-all { max-width: 72ch; padding: 0.9rem 1rem; background: #fff; border: 1px solid var(--rule); margin: 0.5rem 0 1rem; }
+  .update-all { max-width: none; padding: 0.9rem 1rem; background: #fff; border: 1px solid var(--rule); margin: 0.5rem 0 1rem; }
   .update-all p { margin: 0.3rem 0; }
-  .recent { max-width: 72ch; margin: 1.5rem 0 0; }
+  .recent { max-width: none; margin: 1.5rem 0 0; }
   .recent ul { padding-left: 1.1rem; }
   .review-group { padding: 0.6rem 0; border-top: 1px solid var(--rule); }
   .review-item { display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.4rem; margin: 0.4rem 0; cursor: pointer; }
   .review-item blockquote { margin: 0; font-style: italic; }
-  .review-item .meta { display: block; font-size: 0.86rem; color: var(--ink-soft); margin-top: 0.15rem; }
-  .risk-list { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; max-width: 72ch; }
+  .review-item .meta { display: block; font-size: var(--t-sm); color: var(--ink-soft); margin-top: 0.15rem; }
+  .risk-list { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; max-width: none; }
   .risk-list li { display: grid; grid-template-columns: 1fr auto; gap: 0.75rem; padding: 0.65rem 0; border-top: 1px solid var(--rule); align-items: start; }
   .risk-list li:first-child { border-top: 0; }
-  .imp { font-size: 0.8rem; padding: 0.05rem 0.4rem; border: 1px solid var(--rule); border-radius: 3px; margin-left: 0.4rem; white-space: nowrap; }
+  .imp { font-size: var(--t-xs); padding: 0.05rem 0.4rem; border: 1px solid var(--rule); border-radius: var(--r-sm); margin-left: 0.4rem; white-space: nowrap; }
   .imp.high { border-color: var(--bad, #9b2c2c); color: var(--bad, #9b2c2c); }
-  .test-card { max-width: 72ch; padding: 0.8rem 1rem; border: 1px solid var(--rule); background: #fff; margin: 0.6rem 0; }
+  .test-card { max-width: none; padding: 0.8rem 1rem; border: 1px solid var(--rule); background: #fff; margin: 0.6rem 0; }
   .test-card h4 { margin: 0 0 0.2rem; font: 600 1rem/1.4 var(--sans); }
   .test-card p { margin: 0.3rem 0; }
   .test-card .label { font-weight: 600; }
   .test-card .actions { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
   .outcome { font-weight: 600; } .outcome.supports { color: var(--good, #2f6b3a); } .outcome.contradicts { color: var(--bad, #9b2c2c); } .outcome.inconclusive { color: var(--ink-soft); }
-  .guide { max-width: 72ch; background: #fff; border: 1px solid var(--rule); padding: 1rem; margin: 0.5rem 0 1.5rem; }
-  .guide ol { padding-left: 1.3rem; } .guide li { margin: 0.5rem 0; } .guide .listen { display: block; font-size: 0.88rem; color: var(--ink-soft); }
-  .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: 68ch; color: var(--ink-soft); }
+  .guide { max-width: none; background: #fff; border: 1px solid var(--rule); padding: 1rem; margin: 0.5rem 0 1.5rem; }
+  .guide ol { padding-left: 1.3rem; } .guide li { margin: 0.5rem 0; } .guide .listen { display: block; font-size: var(--t-sm); color: var(--ink-soft); }
+  .reassess-row { margin: 1.5rem 0 0; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; max-width: var(--read); color: var(--ink-soft); }
   .doc-edit { margin: 0.5rem 0; }
   .doc-edit summary { cursor: pointer; font-weight: 500; }
-  .doc-edit textarea { font: 0.92rem/1.5 ui-monospace, Menlo, Consolas, monospace; }
-  .share-links { margin: 0.15rem 0 0.5rem !important; display: flex; gap: 1rem; font-size: 0.9rem; }
-  .fragile { margin: 1rem 0 0; max-width: 68ch; }
+  .doc-edit textarea { font: var(--t-sm)/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  .share-links { margin: 0.15rem 0 0.5rem !important; display: flex; gap: 1rem; font-size: var(--t-sm); }
+  .fragile { margin: 1rem 0 0; max-width: var(--read); }
   .share-what { border: 0; padding: 0; margin: 0 0 1rem; }
   .share-what legend { margin-bottom: 0.4rem; }
   .share-what label.inline { display: block; margin: 0.3rem 0; }
   label.check { display: flex; gap: 0.5rem; align-items: baseline; margin: 0 0 0.3rem; }
   .exported #open-settings, .exported #compete, .exported #check, .exported #new, .exported .edit-links,
   .exported .add-note, .exported [data-view="context"], .exported [data-view="sources"], .exported #value-edit, .exported #estimate, .exported #currency, .exported [data-share], .exported #write-directions, .exported #show-grades, .exported .stage-change { display: none !important; }
-  #export-note { padding: 1.25rem 1.5rem 2rem; color: var(--ink-soft); font-size: 0.9rem; border-top: 1px solid var(--rule); }
+  #export-note { padding: 1.25rem 1.5rem 2rem; color: var(--ink-soft); font-size: var(--t-sm); border-top: 1px solid var(--rule); }
   #export-note a { color: var(--ink); }
 
   /* The card: a fixed 1200 x 627 canvas, scaled to fit */
@@ -298,30 +312,30 @@
   .card-top .rating { width: 150px; height: 150px; font-size: 126px; }
   .card-top .rating.r-NR { font-size: 70px; }
   .card-kicker { margin: 0 0 6px; font-size: 19px; color: var(--ink-soft); }
-  .card h2 { font: 600 42px/1.12 var(--serif); margin: 0 0 14px; }
+  .card h2 { font: 600 42px/1.12 var(--sans); margin: 0 0 14px; }
   .card-lede { font-size: 21px; line-height: 1.4; margin: 0; }
   .card-body { display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; border-top: 2px solid var(--ink); padding-top: 22px; min-height: 0; }
   .card h3 { font: 600 17px var(--sans); margin: 0 0 10px; color: var(--ink-soft); }
   .card ul { list-style: none; margin: 0; padding: 0; }
   .card li { display: grid; grid-template-columns: 26px 1fr; font-size: 19px; line-height: 1.35; margin: 0 0 9px; }
   .card li .mark { font-weight: 700; }
-  .card blockquote { font: italic 400 23px/1.4 var(--serif); margin: 0 0 10px; }
+  .card blockquote { font: italic 400 23px/1.4 var(--sans); margin: 0 0 10px; }
   .card-src { font-size: 16px; color: var(--ink-soft); margin: 0; }
   .card-foot { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; color: var(--ink-soft); }
-  .card .wordmark { font: 600 22px var(--serif); color: var(--ink); }
+  .card .wordmark { font: 600 22px var(--sans); color: var(--ink); }
   .card-help { margin-top: 1rem; }
   /* Full size: the card at 1:1 on its own, for a clean screenshot. Escape or a click outside closes it. */
   body.card-full .card-frame { position: fixed; inset: 0; max-width: none; height: 100vh !important; z-index: 10;
     background: var(--paper); display: grid; place-items: center; overflow: auto; }
   body.card-full .card { position: relative; transform: none !important; box-shadow: 0 0 0 1px var(--rule); }
   .samples { display: grid; gap: 0.5rem; margin: 0.5rem 0 0.75rem; }
-  form.sheet .samples label.sample { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; margin: 0; padding: 0.6rem 0.75rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; cursor: pointer; }
+  form.sheet .samples label.sample { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; margin: 0; padding: 0.6rem 0.75rem; border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; cursor: pointer; }
   form.sheet .samples label.sample:has(input:checked) { border-color: var(--ink); box-shadow: inset 3px 0 0 var(--ink); }
   .samples label.sample input { grid-row: span 2; margin-top: 0.25rem; }
-  .samples label.sample span { color: var(--ink-soft); font-size: 0.9rem; }
+  .samples label.sample span { color: var(--ink-soft); font-size: var(--t-sm); }
   .sample-preview summary { cursor: pointer; }
-  .sample-preview pre { white-space: pre-wrap; font: 0.88rem/1.5 var(--sans); background: #fff; border: 1px solid var(--rule); padding: 0.75rem; max-height: 16rem; overflow: auto; }
-  .privacy { margin: 0 0 1rem; padding: 0.75rem 1rem; background: #fff; border: 1px solid var(--rule); border-radius: 3px; }
+  .sample-preview pre { white-space: pre-wrap; font: var(--t-sm)/1.5 var(--sans); background: #fff; border: 1px solid var(--rule); padding: 0.75rem; max-height: 16rem; overflow: auto; }
+  .privacy { margin: 0 0 1rem; padding: 0.75rem 1rem; background: #fff; border: 1px solid var(--rule); border-radius: var(--r-sm); }
   .privacy summary { cursor: pointer; font-weight: 600; }
   .privacy dl { margin: 0.75rem 0 0; display: grid; grid-template-columns: 11rem 1fr; gap: 0.5rem 1rem; }
   .privacy dt { font-weight: 600; }
@@ -335,33 +349,33 @@
   .ev { margin: 0 0 0.9rem; padding-left: 0.9rem; border-left: 3px solid var(--rule); }
   .ev.supports { border-left-color: var(--good); }
   .ev.contradicts { border-left-color: var(--bad); }
-  .ev blockquote { font: italic 400 1.02rem/1.55 var(--serif); margin: 0 0 0.25rem; }
-  .ev .why { color: var(--ink-soft); font-size: 0.9rem; margin: 0; }
-  .ev .meta { font-size: 0.85rem; margin: 0.3rem 0 0; display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: baseline; }
+  .ev blockquote { font: italic 400 1.02rem/1.55 var(--sans); margin: 0 0 0.25rem; }
+  .ev .why { color: var(--ink-soft); font-size: var(--t-sm); margin: 0; }
+  .ev .meta { font-size: var(--t-sm); margin: 0.3rem 0 0; display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: baseline; }
   .unverified { color: var(--bad); font-weight: 600; }
   .verified { color: var(--good); }
   .link { background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; color: var(--ink); }
   .none { color: var(--ink-soft); font-style: italic; margin: 0 0 0.9rem; }
 
   /* Source sheet, with the cited passage marked */
-  dialog { border: 1px solid var(--rule); border-radius: 4px; padding: 0; background: var(--sheet); color: var(--ink); width: min(680px, 94vw); }
+  dialog { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 0; background: var(--sheet); color: var(--ink); width: min(680px, 94vw); }
   dialog::backdrop { background: rgb(28 42 38 / 0.35); }
   .sheet { padding: 1.5rem 1.75rem; }
-  .sheet h2 { font: 600 1.15rem var(--serif); margin: 0 0 1rem; }
-  .sheet .text { font: 400 1.05rem/1.75 var(--serif); white-space: pre-wrap; max-height: 60vh; overflow: auto; }
+  .sheet h2 { font: 600 1.15rem var(--sans); margin: 0 0 1rem; }
+  .sheet .text { font: 400 1.05rem/1.75 var(--sans); white-space: pre-wrap; max-height: 60vh; overflow: auto; }
   mark { background: linear-gradient(transparent 12%, var(--marker) 12%, var(--marker) 88%, transparent 88%); color: inherit; padding: 0 0.1em; }
-  .sheet footer { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-top: 1.25rem; color: var(--ink-soft); font-size: 0.85rem; }
+  .sheet footer { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-top: 1.25rem; color: var(--ink-soft); font-size: var(--t-sm); }
 
   #upload { width: min(760px, 96vw); }
   #upload .sheet { max-height: 88vh; overflow: auto; }
   form.sheet label { display: block; margin: 0 0 1rem; }
   form.sheet input[type=text], form.sheet input[type=file], form.sheet textarea, form.sheet select {
     display: block; width: 100%; margin-top: 0.35rem; padding: 0.45rem 0.5rem;
-    border: 1px solid var(--rule); border-radius: 3px; background: #fff; font: inherit;
+    border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; font: inherit;
   }
   form.sheet textarea { resize: vertical; line-height: 1.45; }
-  .hint { display: block; color: var(--ink-soft); font-size: 0.85rem; }
-  .modes { display: flex; border: 1px solid var(--ink); border-radius: 3px; width: fit-content; margin: 0 0 1.25rem; }
+  .hint { display: block; color: var(--ink-soft); font-size: var(--t-sm); }
+  .modes { display: flex; border: 1px solid var(--ink); border-radius: var(--r-sm); width: fit-content; margin: 0 0 1.25rem; }
   form.sheet .modes label { margin: 0; padding: 0.4rem 0.9rem; cursor: pointer; }
   .modes label:has(input:checked) { background: var(--ink); color: var(--sheet); }
   .modes label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -372,7 +386,7 @@
   .item-row { display: grid; grid-template-columns: 1fr 7.5rem auto; gap: 0.5rem; align-items: center; }
   .item-row input, .item-row select { margin-top: 0 !important; }
   .item textarea { margin-top: 0.5rem !important; }
-  .note { color: var(--ink-soft); font-size: 0.9rem; }
+  .note { color: var(--ink-soft); font-size: var(--t-sm); }
   .note a { color: var(--ink); text-underline-offset: 2px; }
   .static .fields, .static #upload-go { display: none; }
 
@@ -385,11 +399,11 @@
   .connector.planned { color: var(--ink-soft); }
   .connector a { color: var(--ink); text-underline-offset: 2px; }
   .setting { margin: 0.6rem 0 0; }
-  .setting-state { margin: 0 0 0.35rem; font-size: 0.92rem; }
-  .setting-state code { font-size: 0.9rem; background: #fff; border: 1px solid var(--rule); padding: 0 0.3rem; border-radius: 2px; }
+  .setting-state { margin: 0 0 0.35rem; font-size: var(--t-sm); }
+  .setting-state code { font-size: var(--t-sm); background: #fff; border: 1px solid var(--rule); padding: 0 0.3rem; border-radius: var(--r-sm); }
   .setting-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
-  .setting-row input { flex: 1 1 16rem; padding: 0.45rem 0.5rem; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
-  .setting-msg { margin: 0.35rem 0 0; font-size: 0.9rem; min-height: 1.2em; }
+  .setting-row input { flex: 1 1 16rem; padding: 0.45rem 0.5rem; border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; }
+  .setting-msg { margin: 0.35rem 0 0; font-size: var(--t-sm); min-height: 1.2em; }
   .setting-msg.ok { color: var(--good); }
   .setting-msg.bad { color: var(--bad); }
   .state-on { color: var(--good); font-weight: 600; }
@@ -397,18 +411,18 @@
   .error { color: var(--bad); }
 
   /* Flags from the latest web check */
-  .flag-note { display: block; font-size: 0.82rem; margin-top: 0.15rem; }
+  .flag-note { display: block; font-size: var(--t-xs); margin-top: 0.15rem; }
   .flag-note.weakened { color: var(--bad); }
   .flag-note.strengthened { color: var(--good); }
-  .flag { margin: 1.5rem 0 0; padding: 0.85rem 1rem; background: var(--sheet); border-left: 3px solid var(--bad); max-width: 68ch; }
+  .flag { margin: 1.5rem 0 0; padding: 0.85rem 1rem; background: var(--sheet); border-left: 3px solid var(--bad); max-width: var(--read); }
   .flag.strengthened { border-left-color: var(--good); }
   .flag strong { display: block; font-weight: 600; margin-bottom: 0.2rem; }
   .flag p { margin: 0; }
   #source-link { color: var(--ink); text-underline-offset: 2px; }
 
   /* Competitor map */
-  .market-row .letter { font: 400 1.1rem/1 var(--serif); color: var(--ink-soft); }
-  .comp { padding: 1.1rem 0; border-top: 1px solid var(--rule); max-width: 68ch; }
+  .market-row .letter { font: 400 1.1rem/1 var(--sans); color: var(--ink-soft); }
+  .comp { padding: 1.1rem 0; border-top: 1px solid var(--rule); max-width: var(--read); }
   .comp:first-child { border-top: 0; }
   .comp h3 { margin: 0 0 0.2rem; font-size: 1.15rem; }
   .comp h3 a { color: var(--ink); text-underline-offset: 3px; }
@@ -420,26 +434,26 @@
   .vendor-note { color: var(--watch); font-weight: 600; }
   .degree.direct { color: var(--bad); }
   .degree.partial { color: var(--watch); }
-  .positioning { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; max-width: 68ch; margin-top: 0.75rem; }
+  .positioning { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; max-width: var(--read); margin-top: 0.75rem; }
   .positioning h4 { font: 600 0.95rem var(--sans); margin: 0 0 0.3rem; }
-  .positioning p { font: 400 1rem/1.6 var(--serif); margin: 0; }
-  .rivals { margin: 0; padding: 0; list-style: none; max-width: 68ch; }
+  .positioning p { font: 400 1rem/1.6 var(--sans); margin: 0; }
+  .rivals { margin: 0; padding: 0; list-style: none; max-width: var(--read); }
   .rivals li { margin: 0.2rem 0; }
   @media (max-width: 760px) { .positioning { grid-template-columns: 1fr; } }
 
   /* Executive summary */
-  .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1rem; margin: 1.5rem 0 0; max-width: 80ch; }
+  .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1rem; margin: 1.5rem 0 0; max-width: none; }
   .glance div { border-top: 2px solid var(--ink); padding-top: 0.5rem; }
-  .glance dt { color: var(--ink-soft); font-size: 0.85rem; }
-  .glance dd { margin: 0.15rem 0 0; font: 600 1.35rem/1.2 var(--serif); }
-  .glance dd small { display: block; font: 400 0.85rem/1.4 var(--sans); color: var(--ink-soft); margin-top: 0.15rem; }
-  .headline { font: 600 1.6rem/1.3 var(--serif); margin: 2rem 0 0.75rem; max-width: 34ch; }
-  .verdict { font: 400 1.12rem/1.7 var(--serif); max-width: 68ch; margin: 0; }
-  .summary-section p, .summary-list li { font: 400 1.05rem/1.65 var(--serif); max-width: 68ch; }
+  .glance dt { color: var(--ink-soft); font-size: var(--t-sm); }
+  .glance dd { margin: 0.15rem 0 0; font: 600 1.35rem/1.2 var(--sans); }
+  .glance dd small { display: block; font: 400 var(--t-sm)/1.4 var(--sans); color: var(--ink-soft); margin-top: 0.15rem; }
+  .headline { font: 600 1.6rem/1.3 var(--sans); margin: 2rem 0 0.75rem; max-width: 34ch; }
+  .verdict { font: 400 1.12rem/1.7 var(--sans); max-width: var(--read); margin: 0; }
+  .summary-section p, .summary-list li { font: 400 1.05rem/1.65 var(--sans); max-width: var(--read); }
   .summary-section p { margin: 0; }
-  .summary-list { margin: 0; padding-left: 1.2rem; max-width: 68ch; }
+  .summary-list { margin: 0; padding-left: 1.2rem; max-width: var(--read); }
   .summary-list li { margin: 0.35rem 0; }
-  .stale { margin: 1.5rem 0 0; padding: 0.75rem 1rem; background: var(--sheet); border-left: 3px solid var(--watch); max-width: 68ch; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .stale { margin: 1.5rem 0 0; padding: 0.75rem 1rem; background: var(--sheet); border-left: 3px solid var(--watch); max-width: var(--read); display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   @media (max-width: 760px) { .glance { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
   @media (max-width: 760px) {
@@ -450,6 +464,130 @@
     .file-head { grid-template-columns: 1fr; }
     .rating { width: 4.5rem; height: 4.5rem; font-size: 3.8rem; }
   }
+
+  /* --- Shared finish: one type scale, soft cards, consistent controls --------------------- */
+  body { font: var(--t-md)/1.55 var(--sans); background: var(--paper); -webkit-font-smoothing: antialiased; }
+  header { background: var(--sheet); border-bottom-color: var(--rule); padding: 0.75rem 1.5rem; }
+  header h1 { font: 700 1.15rem/1 var(--serif); letter-spacing: 0; }
+  main { grid-template-columns: minmax(240px, 300px) 1fr; }
+  #book { background: var(--side); border-right-color: var(--rule); padding: 1rem 0.5rem; }
+  #book h2 { font: 600 var(--t-xs)/1 var(--sans); color: var(--ink-soft); margin: 1.25rem 1rem 0.4rem; }
+  .bet-row { padding: 0.5rem 0.75rem; border-radius: var(--r-sm); border-left: 0; gap: 0.5rem; grid-template-columns: 1.75rem 1fr auto; font-size: var(--t-sm); }
+  .bet-row:hover { background: rgb(255 255 255 / 0.6); }
+  .bet-row[aria-current="true"] { background: var(--sheet); box-shadow: 0 0 0 1px var(--rule); }
+  .bet-row .letter { font: 700 1.15rem/1 var(--serif); }
+  .market-row .letter { font: 500 1rem/1 var(--sans); }
+  .nav-sub { margin: 0.75rem 0 0.2rem 1rem; font-size: var(--t-xs); }
+  .nav-note { margin: 0 0 0.3rem 1rem; }
+  #book h2.nav-group { margin: 1rem 0.25rem 0.25rem; }
+  .nav-toggle { padding: 0.4rem 0.75rem; border-radius: var(--r-sm); }
+  .nav-toggle:hover { background: rgb(255 255 255 / 0.6); }
+
+  #file { max-width: var(--content); padding: 2rem clamp(1.25rem, 3.5vw, 3rem) 4rem; }
+  h3 { font: 600 var(--t-lg)/1.35 var(--sans); margin: 2rem 0 0.75rem; }
+  .file-head h2, .home-head h2 { font: 600 var(--t-xl)/1.25 var(--sans); letter-spacing: -0.005em; }
+  .file-head { border-bottom: 0; padding-bottom: 0.5rem; }
+  .rating { font: 700 4rem/0.85 var(--serif); width: 5rem; height: 5rem; border-width: 2px; border-radius: var(--r); background: var(--sheet); }
+  .rating.r-NR { font: 600 1.6rem/1 var(--sans); }
+  .card .rating, .card-top .rating { font-family: var(--serif); }
+  .case, .verdict, .summary-section p, .summary-list li, .positioning p { font: 400 var(--t-md)/1.65 var(--sans); }
+  .headline { font: 600 1.375rem/1.3 var(--sans); }
+  .glance dd, .value-nums dd { font: 600 1.2rem/1.3 var(--sans); }
+  .note, .hint { font-size: var(--t-sm); }
+
+  .btn { padding: 0.5rem 1rem; border-radius: var(--r-sm); border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 500; line-height: 1.3; transition: background 0.12s, border-color 0.12s; }
+  .btn:hover { background: #264e5c; border-color: #264e5c; }
+  .btn.quiet { background: var(--sheet); color: var(--ink); border-color: var(--rule-strong); }
+  .btn.quiet:hover { background: var(--paper); border-color: var(--ink-soft); }
+  .btn.small, .q-options .btn { padding: 0.35rem 0.7rem; font-size: var(--t-sm); }
+  .link { color: var(--ink); text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+  .link:hover { text-decoration-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  select, input[type=text], input[type=date], input[type=password], input[type=number], textarea { border-radius: var(--r-sm) !important; border-color: var(--rule-strong) !important; }
+  .tag, .step-chip, .imp { border-radius: 999px; padding: 0.05rem 0.5rem; font-size: var(--t-xs); }
+
+  .next-up { padding: 1.1rem 1.35rem; border-color: var(--rule-strong); }
+  .next-label { font: 600 var(--t-xs)/1 var(--sans); color: var(--accent); margin-bottom: 0.45rem; }
+  .next-up h3 { font: 600 1.15rem/1.35 var(--sans); }
+  .next-up .qbox { margin: 0.75rem 0 0; border: 0; padding: 0; background: none; }
+  .next-up .qbox .q-text { font-size: var(--t-md); }
+  .changes { padding: 1rem 1.25rem; margin-top: 2rem; max-width: none; }
+  .betref-link { text-align: left; }
+  .question-card { max-width: var(--read); }
+  .question-card .q-text { font: 600 var(--t-md)/1.45 var(--sans); }
+  .question-card .q-about { font-size: var(--t-xs); }
+  .dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--rule-strong); justify-self: center; align-self: start; margin-top: 0.45rem; }
+  .dot.failing { background: var(--bad); } .dot.weak { background: var(--watch); } .dot.holding { background: var(--good); }
+  .changes-head { display: flex; gap: 0.75rem; align-items: baseline; flex-wrap: wrap; }
+  .changes-head h3 { margin: 0; }
+  .change-list { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+  .change-row { display: grid; grid-template-columns: 7.5rem 3rem minmax(0, 1fr) minmax(0, 14rem); gap: 0.75rem; align-items: center; padding: 0.45rem 0.25rem; border-top: 1px solid var(--rule); border-radius: 0; }
+  .change-row:hover { background: var(--paper); }
+  .c-statement { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .c-bet { margin: 0; font-size: var(--t-xs); color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .c-word { font-size: var(--t-xs); font-weight: 600; padding: 0.05rem 0.55rem; border-radius: 999px; justify-self: start; background: var(--paper); color: var(--ink-soft); }
+  .c-word.weaker, .c-word.removed { background: var(--bad-soft); color: var(--bad); }
+  .c-word.stronger { background: var(--good-soft); color: var(--good); }
+  .c-word.new { background: var(--accent-soft); color: var(--accent); }
+  @media (max-width: 760px) { .change-row { grid-template-columns: 6.5rem minmax(0, 1fr); } .c-move, .c-bet { display: none; } }
+  .reassess-row, #reassess-bar { margin: 1.25rem 0 0; padding: 0.85rem 1rem; border-radius: var(--r); display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .reassess-row { background: transparent; padding-left: 0; padding-right: 0; }
+
+  .bet-meta { display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem; align-items: center; font-size: var(--t-sm); color: var(--ink-soft); margin: 0 0 0.35rem !important; }
+  .bet-meta .tag { margin: 0; }
+  .bet-meta a { color: var(--ink); }
+  .bet-actions { display: flex; gap: 1rem; font-size: var(--t-sm); margin: 0 0 0.75rem !important; }
+  .bet-actions .link { color: var(--ink-soft); }
+  .bet-score { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; color: var(--ink) !important; margin: 0.5rem 0 0.35rem !important; }
+  .bet-score strong { font-weight: 600; margin-right: 0.35rem; }
+  .state-chip { font-size: var(--t-xs); padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--paper); font-weight: 500; }
+  .state-chip.holding { background: var(--good-soft); } .state-chip.weak { background: var(--watch-soft); } .state-chip.failing { background: var(--bad-soft); color: var(--bad); }
+  .file-head .weakest { color: var(--ink-soft); font-size: var(--t-sm); max-width: var(--read); }
+  .h-note { font: 400 var(--t-xs) var(--sans); color: var(--ink-soft); margin-left: 0.5rem; }
+  .assumptions { padding: 0 1.1rem; }
+  .assumption, .assumption:last-child { border: 0; border-top: 1px solid var(--rule); }
+  .assumptions > .assumption:first-child { border-top: 0; }
+  .a-head { grid-template-columns: 1.4rem 1fr 9rem; gap: 0.85rem; padding: 0.8rem 0; align-items: start; }
+  .a-head:hover .statement { color: var(--accent); }
+  .a-head .mark { line-height: 1.5; text-align: center; }
+  .a-head .statement { font-weight: 500; line-height: 1.45; }
+  .a-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin-top: 0.3rem; font-weight: 400; }
+  .a-tags .tag { margin: 0; }
+  .a-head .type { font-size: var(--t-xs); color: var(--ink-soft); }
+  .a-tags .type::after { content: "·"; margin-left: 0.35rem; }
+  .ev-count { font-size: var(--t-xs); color: var(--ink-soft); }
+  .tag.moved.weaker { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+  .tag.moved.stronger { background: var(--good-soft); color: var(--good); border-color: transparent; }
+  .tag.moved.new { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .a-head .meter { padding-top: 0.2rem; }
+  .evidence { padding: 0 0 1rem 2.25rem; }
+  .ev { margin: 0 0 0.65rem; padding: 0.55rem 0.8rem; border-left: 3px solid var(--rule); background: var(--paper); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+  .ev blockquote { font: 400 var(--t-md)/1.55 var(--sans); margin: 0.25rem 0 0.15rem; }
+  .ev blockquote.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+  .ev.full blockquote.clamp { -webkit-line-clamp: unset; display: block; }
+  .ev .why { font-size: var(--t-sm); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ev.full .why { -webkit-line-clamp: unset; display: block; }
+  .ev .meta { margin: 0; gap: 0.6rem; font-size: var(--t-xs); align-items: center; }
+  .ev .meta .tag { margin: 0; }
+  .stance { font-weight: 600; } .stance.supports { color: var(--good); } .stance.contradicts { color: var(--bad); }
+  .evidence .edit-links { font-size: var(--t-xs); margin-top: 0.4rem !important; }
+  .evidence .edit-links .link, .add-note summary { color: var(--ink-soft); }
+  .add-note summary { font-size: var(--t-sm); }
+
+  /* Cards: one look for every boxed panel */
+  .next-up, .phase, .update-all, .changes, .value-block, .test-card, .guide, .add-source, .source-result, .level, .privacy,
+  .note-form, .edit-form, .flag, .stale, .qbox, .import-list, .assumptions, .home-card {
+    background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); }
+  .flag, .stale, .source-result { border-left-width: 1px; }
+  .flag { background: var(--bad-soft); border-color: transparent; }
+  .flag.strengthened { background: var(--good-soft); }
+  .stale { background: var(--watch-soft); border-color: transparent; }
+  .source-result { background: var(--accent-soft); border-color: transparent; }
+  dialog { border-radius: var(--r); border-color: var(--rule); box-shadow: 0 12px 40px rgb(36 39 44 / 0.18); }
+  .sheet h2 { font: 600 var(--t-lg) var(--sans); }
+  .sheet .text { font: 400 var(--t-md)/1.7 var(--sans); }
+  .modes { border-color: var(--rule-strong); border-radius: var(--r-sm); overflow: hidden; }
+  .modes label:has(input:checked) { background: var(--accent); color: #fff; }
 </style>
 </head>
 <body>
@@ -751,8 +889,9 @@ function renderLedger() {
     if (!bets.length) return "";
     return `<h3 class="nav-sub">${label}</h3>` + bets.map((b) => `
       <button class="bet-row" data-bet="${esc(b.id)}">
-        <span class="letter ${gClass(b.risk_rating)}" aria-label="${gLabel(b.risk_rating)}">${esc(gLetter(b.risk_rating))}</span>
-        <span>${esc(b.title)}${b.inferred ? `<span class="inferred-note">Inferred, not on your roadmap</span>` : ""}${(b.tickets || []).length ? `<span class="inferred-note">${b.tickets.length} ${b.tickets.length === 1 ? "ticket" : "tickets"}</span>` : ""}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last evidence search</span>` : ""}</span>
+        ${gradesHidden() ? `<span class="dot ${worst(b)}" title="${esc(stateCounts(b))}" aria-label="${esc(stateCounts(b))}"></span>`
+          : `<span class="letter ${gClass(b.risk_rating)}" aria-label="${gLabel(b.risk_rating)}">${esc(gLetter(b.risk_rating))}</span>`}
+        <span>${esc(b.title)}${b.inferred ? `<span class="inferred-note">Inferred, not on your roadmap</span>` : ""}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last evidence search</span>` : ""}</span>
         <span class="pct">${b.risk_rating === "NR" || gradesHidden() ? "" : pct(b.confidence)}</span>
       </button>`).join("");
   }).join("") + `</div>
@@ -846,6 +985,7 @@ function openBet(id, openAssumption) {
   if (!bet) { $("#file").innerHTML = `<p class="note">Upload a roadmap to see its bets here.</p>`; return; }
   current = bet;
   document.querySelectorAll(".bet-row").forEach((el) => el.setAttribute("aria-current", el.dataset.bet === id));
+  if (!openAssumption) window.scrollTo(0, 0);
   const rivals = book.competitors.flatMap((c) => c.overlaps.filter((o) => o.bet_id === id).map((o) => ({ c, o })));
   const pos = book.positioning.find((p) => p.bet_id === id);
   const market = book.competitors_mapped ? `
@@ -862,13 +1002,13 @@ function openBet(id, openAssumption) {
   const checked = book.last_checked ? ` Evidence last searched ${day(book.last_checked)}.` : "";
 
   $("#file").innerHTML = `
-    <div class="file-head">
-      <div class="rating ${gClass(bet.risk_rating)}" aria-label="${gLabel(bet.risk_rating)}">${esc(gLetter(bet.risk_rating))}</div>
+    <div class="file-head" ${gradesHidden() ? `style="grid-template-columns: 1fr"` : ""}>
+      ${gradesHidden() ? "" : `<div class="rating ${gClass(bet.risk_rating)}" aria-label="${gLabel(bet.risk_rating)}">${esc(gLetter(bet.risk_rating))}</div>`}
       <div>
-        <h2>${esc(bet.title)}${bet.edited ? `<span class="tag">Edited by you</span>` : ""}</h2>
-        ${(bet.tickets || []).length ? `<p class="note">From ${bet.tickets.length === 1 ? "ticket" : `${bet.tickets.length} tickets`}: ${bet.tickets.map((k) => { const url = ticketUrl(k); return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(k)}</a>` : esc(k); }).join(", ")}</p>` : ""}
-        <p class="edit-links"><button class="link" id="edit-bet">Edit</button> <button class="link" id="remove-bet">Remove bet</button></p>
-        <p class="share-links"><button class="link" data-card="${esc(bet.id)}">Card</button> <button class="link" data-share="bet" data-bet-id="${esc(bet.id)}">Share</button>${!STATIC && !EXPORTED && (book.imports || []).some((r) => r.kind === "jira") ? ` <button class="link" data-jira-post="${esc(bet.id)}">Post to Jira</button>` : ""}</p>
+        <h2>${esc(bet.title)}</h2>
+        <p class="bet-meta"><span class="tag">${esc(Object.fromEntries(HORIZONS)[bet.horizon] || bet.horizon)}</span>${bet.edited ? `<span class="tag">Edited by you</span>` : ""}${bet.inferred ? `<span class="tag">Inferred</span>` : ""}
+          ${(bet.tickets || []).length ? `<span>${bet.tickets.length === 1 ? "Ticket" : "Tickets"} ${bet.tickets.map((k) => { const url = ticketUrl(k); return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(k)}</a>` : esc(k); }).join(", ")}</span>` : ""}</p>
+        <p class="bet-actions"><button class="link" id="edit-bet">Edit</button><button class="link" id="remove-bet">Remove</button><button class="link" data-card="${esc(bet.id)}">Card</button><button class="link" data-share="bet" data-bet-id="${esc(bet.id)}">Share</button>${!STATIC && !EXPORTED && (book.imports || []).some((r) => r.kind === "jira") ? `<button class="link" data-jira-post="${esc(bet.id)}">Post to Jira</button>` : ""}</p>
         ${(book.jira_posts || []).filter((x) => x.bet_id === bet.id).slice(-1).map((x) => `<p class="note">Posted to <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.key)}</a> on ${day(x.posted_at)}.</p>`).join("")}
         <form class="edit-form" id="bet-form" hidden>
           <label>Name <input type="text" name="title" value="${esc(bet.title)}" maxlength="200" required></label>
@@ -878,21 +1018,15 @@ function openBet(id, openAssumption) {
           <p class="error" role="alert"></p>
           <button class="btn" type="submit">Save</button> <button class="btn quiet" type="button" data-cancel>Cancel</button>
         </form>
-        ${bet.inferred ? `<p>Inferred from your product description. It isn't on your roadmap; the model proposed it. Edit it to keep it, or remove it.</p>` : ""}
-        <p>${bet.risk_rating === "NR" || gradesHidden()
-          ? `${gradesHidden() ? "Too early to rate: this product is exploring. " : ""}${stateCounts(bet)}.`
-          : `Confidence ${pct(bet.confidence)}. ${stateCounts(bet)}.`}${checked}</p>
+        ${bet.inferred ? `<p class="note">The model proposed this from your product description; it isn't on your roadmap. Edit it to keep it, or remove it.</p>` : ""}
+        <p class="bet-score">${bet.risk_rating === "NR" || gradesHidden() ? "" : `<strong>Confidence ${pct(bet.confidence)}</strong>`}${stateChips(bet)}</p>
         <p class="weakest">${esc(bet.confidence_note)}</p>
       </div>
     </div>
     ${openQuestions(bet.id).filter((q) => !bet.assumptions.some((a) => a.id === q.assumption_id)).map((q) => questionBox(q, true)).join("")}
     ${flag ? `<div class="flag ${esc(flag.direction)}" role="status"><strong>${flag.direction === "weakened" ? "Case weakened" : "Case strengthened"} when evidence was searched on ${day(flag.raised_at)}</strong><p>${esc(flag.explanation)}</p></div>` : ""}
-    <h3>The case</h3>
-    <p class="case">${renderCase(bet.case) || "No case given."}</p>
-    ${valueBlock(bet)}
-    ${market}
-    <h3>What it depends on</h3>
-    <div>${bet.assumptions.map((a) => renderAssumption(a) + openQuestions(bet.id).filter((q) => q.assumption_id === a.id).map((q) => questionBox(q)).join("")).join("")}</div>
+    <h3>What it depends on <span class="h-note">Click one to see its evidence</span></h3>
+    <div class="assumptions">${bet.assumptions.map((a) => renderAssumption(a) + openQuestions(bet.id).filter((q) => q.assumption_id === a.id).map((q) => questionBox(q)).join("")).join("")}</div>
     <details class="add-note add-assumption">
       <summary>Add an assumption the model missed</summary>
       <form class="note-form" id="assumption-add">
@@ -901,8 +1035,13 @@ function openBet(id, openAssumption) {
         <p class="error" role="alert"></p>
         <button class="btn" type="submit">Add assumption</button>
       </form>
-    </details>`;
+    </details>
+    <h3>The case</h3>
+    <p class="case">${renderCase(bet.case) || "No case given."}</p>
+    ${valueBlock(bet)}
+    ${market}${book.last_checked ? `<p class="note">Evidence last searched ${day(book.last_checked)}.</p>` : ""}`;
 
+  $("#file").querySelectorAll(".ev blockquote.clamp").forEach((q) => q.addEventListener("click", () => q.closest(".ev").classList.toggle("full")));
   $("#file").querySelectorAll(".a-head").forEach((el) => el.addEventListener("click", () => {
     const row = el.parentElement;
     row.classList.toggle("open");
@@ -1695,11 +1834,11 @@ function nextUp(list) {
   const qOnTop = top && openQuestions().find((q) => q.assumption_id === top.assumption_id);
   if (!book.assessed_at) return { step: "assess", title: "Assess the roadmap", why: "Nothing else works until the model has read it." };
   if ((book.pending_evidence || []).length) return { step: "customer", title: get("customer").title, why: "It doesn't count as evidence until you accept it." };
-  if (qOnTop) return { step: "questions", title: "Answer a question about your riskiest assumption", why: `"${qOnTop.question}" could settle "${top.statement}".` };
-  if (book.needs_reassessment) return { step: "reassess", title: "Re-assess", why: `${pendingText()}.` };
+  if (qOnTop) return { step: "questions", question: qOnTop, title: "Answer a question about your riskiest assumption", why: `It could settle "${clip(top.statement, 90)}".` };
+  if (openQuestions().length) return { step: "questions", question: openQuestions()[0], title: openQuestions().length > 1 ? `Answer ${openQuestions().length} questions` : "Answer a question", why: book.needs_reassessment ? "Answer these first, so one re-assessment applies everything." : "Only you can answer these, and each could change an assumption." };
+  if (book.needs_reassessment) return { step: "reassess", title: "Re-assess to apply your changes", why: `${pendingText().replace(/\. Re-assess to apply (them|it)$/, "")}. Takes about a minute; nothing you've added is lost.` };
   if (top && !top.experiment && !(book.experiments || []).some((e) => e.assumption_id === top.assumption_id && e.status !== "dropped"))
     return { plan: top.assumption_id, title: "Check your riskiest assumption", why: `"${top.statement}" is ${top.status === "untested" ? "untested" : top.status === "contradicted" ? "contradicted by the evidence" : "only weakly supported"}${top.importance === "high" ? ", and the bet fails without it" : ""}.`, action: "Plan how to check it" };
-  if (openQuestions().length) return { step: "questions", title: get("questions").title, why: "Only you can answer them, and each could change a rating." };
   if ((book.experiments || []).some((e) => e.status === "running")) return { step: "results", title: "Record your test results", why: "A result counts as evidence once it's recorded." };
   for (const k of ["evidence", "competitors", "value", "summary"]) {
     const x = get(k);
@@ -1730,6 +1869,7 @@ function stepLabel(x) {
 // redraws only if this page is still the one showing (another view may have opened meanwhile).
 function openSteps(result) {
   drawSteps(result);
+  window.scrollTo(0, 0);
   if (STATIC) return;
   api("/api/status").then((fresh) => {
     const changed = fresh.live !== svc.live || fresh.web !== svc.web;
@@ -1749,7 +1889,14 @@ function drawSteps(result) {
   const next = nextUp(list);
   const auto = forYou(list);
   const nextStep = next?.step && list.find((x) => x.key === next.step);
-  const showAuto = svc.live && auto.length && !(auto.length === 1 && next?.step === auto[0].key);
+  // The second button says exactly what it runs, so it can't be confused with the first.
+  const others = auto.filter((x) => x.key !== next?.step);
+  const showAuto = svc.live && !next?.question && others.length > 0;
+  const lc = (t) => t.replace(/^./, (c) => c.toLowerCase());
+  const autoLabel = nextStep?.run
+    ? (others.length === 1 ? `${nextStep.action}, then ${lc(others[0].action)}` : `Run all ${auto.length} steps`)
+    : `Meanwhile, run ${others.length} ${others.length === 1 ? "step" : "steps"} for you`;
+  const autoNote = `${nextStep?.run && others.length > 1 ? "In order: " : "No input needed from you: "}${(nextStep?.run ? auto : others).map((x) => lc(x.title)).join(", ")}. Each is a model call; searches use your Tavily credits.`;
   if (!openPhase || !PHASES.some((p) => p.key === openPhase)) openPhase = PHASES.find((p) => p.steps.includes(next?.step || (next?.plan ? "tests" : "")))?.key || "evidence";
   const phaseState = (ph) => {
     const xs = ph.steps.map((k) => list.find((x) => x.key === k)).filter(Boolean);
@@ -1768,16 +1915,17 @@ function drawSteps(result) {
     <p class="home-goal">${goal ? `Finding out: ${esc(goal.length > 140 ? goal.slice(0, 137).replace(/\s+\S*$/, "") + "…" : goal)} ` : "No goal set. "}<button class="link" data-stage-change>${goal ? "Edit" : "Add one"}</button></p>
     ${result ? `<div class="source-result" role="status">${result}</div>` : ""}
     ${!svc.live ? `<p class="note">Most steps need an Anthropic key. Add it in Settings.</p>` : ""}
-    <section class="next-up" aria-labelledby="next-up-title">
-      ${next ? `<p class="next-label">Next up${nextStep?.state === "yours" || next.plan ? ": your call" : ""}</p>
+    <section class="next-up" id="next-up" aria-labelledby="next-up-title">
+      ${next ? `<p class="next-label">Next up${nextStep?.state === "yours" || next.plan ? " · for you" : ""}</p>
         <h3 id="next-up-title">${esc(next.title)}</h3>
         <p class="next-why">${esc(next.why)}</p>
-        <p class="next-actions">
+        ${next.question ? questionBox(next.question, true) + `<p class="next-auto">${openQuestions().length > 1 ? `${openQuestions().length - 1} more after this. ` : ""}Answers are applied when you re-assess. <button class="link" data-step="questions">See all questions</button></p>`
+        : `<p class="next-actions">
           ${next.plan ? `<button class="btn" id="next-plan">${esc(next.action)}</button>`
             : `<button class="btn" data-step="${next.step}" ${nextStep?.run ? "data-job" : ""}>${esc(nextStep?.action || "Open")}</button>`}
-          ${showAuto ? `<button class="btn quiet" id="update-all" data-job>Run ${auto.length} ${auto.length === 1 ? "step" : "steps"} for you</button>` : ""}
+          ${showAuto ? `<button class="btn quiet" id="update-all" data-job>${esc(autoLabel)}</button>` : ""}
         </p>
-        ${showAuto ? `<p class="next-auto">No input needed from you: ${esc(auto.map((x) => x.title.replace(/^./, (c) => c.toLowerCase())).join(", "))}. Each is a model call; searches use your Tavily credits.</p>` : ""}`
+        ${showAuto ? `<p class="next-auto">${esc(autoNote)}</p>` : ""}`}`
       : `<p class="next-label">Next up</p><h3 id="next-up-title">Nothing urgent</h3><p class="next-why">Everything that matters is up to date. Add sources or customer evidence, or plan a test, and this will update.</p>`}
     </section>
     <div class="phases" role="tablist" aria-label="Phases">
@@ -1790,16 +1938,15 @@ function drawSteps(result) {
       <span>${x.action && (x.run || x.open) && !(x.state === "off" && x.run) && !(x.key === "reassess" && x.state === "done") && !(x.key === "questions" && x.state === "done")
         ? `<button class="btn quiet" data-step="${x.key}" ${x.run ? "data-job" : ""}>${esc(x.action)}</button>` : ""}</span>
     </li>`; }).join("")}</ol>
-    ${flags.length || (book.changes || []).length ? `<section class="recent"><h3>What changed recently</h3><ul>
-      ${flags.map((f) => `<li><button class="link" data-goto="${esc(f.bet_id)}">${esc(book.bets.find((b) => b.id === f.bet_id)?.title || f.bet_id)}</button>: ${f.direction === "weakened" ? "weakened" : "strengthened"} in the search on ${day(f.raised_at)}.</li>`).join("")}
-      ${(book.changes || []).length ? `<li>The last re-assessment changed ${book.changes.length} ${book.changes.length === 1 ? "assumption" : "assumptions"}. <button class="link" data-step-open="context">See what changed</button></li>` : ""}
-    </ul></section>` : ""}`;
+    ${changesPanel(flags)}`;
   wire($("#file"));
   $("#file").dataset.view = "steps";
   $("#file").querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => runStepButton(b)));
-  $("#file").querySelector("[data-step-open=context]")?.addEventListener("click", () => openContext());
+  $("#file").querySelectorAll("[data-goto-a]").forEach((b) => b.addEventListener("click", () => { const [bet, aid] = b.dataset.gotoA.split("|"); openBet(bet, aid); }));
+  $("#changes-more")?.addEventListener("click", () => { changesAll = true; drawSteps(result); document.getElementById("changes-title")?.scrollIntoView({ block: "start" }); });
   $("#update-all")?.addEventListener("click", (e) => bringUpToDate(e.target));
   $("#next-plan")?.addEventListener("click", () => openLearn(next.plan));
+  if (next?.question) wireQuestions($("#next-up"), () => openSteps());
   $("#file").querySelectorAll("[data-phase]").forEach((b) => b.addEventListener("click", () => { openPhase = b.dataset.phase; drawSteps(result); }));
 }
 
@@ -1813,6 +1960,7 @@ function runStepButton(btn) {
     if (STATIC) return notice(x.title, `This online demo is read-only. <a href="${REPO}">Run it on your computer</a> to use your own roadmap.`);
     try {
       const res = await api(`/api/books/${encodeURIComponent($("#books").value)}/${x.run}`, { method: "POST" });
+      if (x.run === "reassess") { await loadBooks(res.id, "steps"); changesAll = false; return openSteps(reassessResult(res.questions)); }
       await loadBooks(res.id, STEP_VIEW[x.run] || "steps");
     } catch (err) {
       notice(`${x.title} didn't finish`, esc(err.message));
@@ -2138,18 +2286,17 @@ function renderEvidence(l) {
         </p>
       </div>`;
   }
+  const name = !s ? l.signal_id : external(s) ? (s.source === "hackernews" ? "Hacker News" : (() => { try { return new URL(s.url).hostname.replace(/^www\./, ""); } catch { return "Web page"; } })())
+    : s.source === "code" ? (s.title.split("/").pop() || s.title) : s.source === "clarification" ? "Your answer" : s.source === "customer" ? "Customer evidence"
+    : clip((s.title || "").split(" — ").pop() || l.signal_id, 48);
   const where = !l.verified
-    ? `<span class="unverified">Not found in ${esc(l.signal_id)}, so it doesn't count as evidence</span>`
-    : external(s)
-      ? `<span class="verified">Found on ${s.source === "hackernews" ? "Hacker News" : "the web page"}</span>${show(`Show ${esc(s.title)}`)}`
-      : s?.source === "code"
-      ? `<span class="verified">Found in the code</span>${show(`Show ${esc(s.title.split("/").slice(2).join("/") || s.title)}`)}`
-      : `<span class="verified">Found in source</span>${show(`Show in ${esc(s?.title || l.signal_id)}`)}`;
+    ? `<span class="unverified" title="The quote couldn't be found in ${esc(l.signal_id)}">Quote not found, doesn't count</span>`
+    : show(esc(name));
   return `
     <div class="ev ${esc(l.stance)}">
-      <blockquote>${esc(l.quote)}</blockquote>
+      <p class="meta"><span class="stance ${esc(l.stance)}">${l.stance === "contradicts" ? "Against" : "For"}</span>${where}${l.strength === "indirect" ? `<span class="tag" title="General advice, opinion, another market or a vendor's own claim. Counts for less: it can't make an assumption hold on its own.">Indirect</span>` : ""}${s?.source === "customer" ? `<span class="tag" title="From customer evidence you uploaded and accepted">${esc(l.trust || "high")} trust</span>` : ""}</p>
+      <blockquote class="clamp" title="Click to show all">${esc(l.quote)}</blockquote>
       <p class="why">${esc(l.rationale)}</p>
-      <p class="meta"><span>${STANCE[l.stance]}</span>${l.strength === "indirect" ? `<span class="tag" title="General advice, opinion, another market or a vendor's own claim. Counts for less: it can't make an assumption hold on its own.">Indirect evidence</span>` : ""}${s?.source === "clarification" ? `<span class="tag" title="Your own answer or context. Counts as medium trust.">Your answer</span>` : ""}${s?.source === "customer" ? `<span class="tag" title="From customer evidence you uploaded and accepted">Customer evidence, ${esc(l.trust || "high")} trust</span>` : ""}${where}</p>
     </div>`;
 }
 
@@ -2264,15 +2411,22 @@ async function openContext(focusQuestion) {
     <div class="file-head" style="grid-template-columns: 1fr">
       <div>
         <h2>Questions and answers</h2>
-        <p>Correct anything the model misunderstood. Answers and context become sources it can cite, and they take priority over the original documents.${book.assessed_at ? ` Last assessed ${day(book.assessed_at)}.` : ""}</p>
+        <p>Answer what the model had to guess, and correct anything it got wrong.${book.assessed_at ? ` Last assessed ${day(book.assessed_at)}.` : ""}</p>
       </div>
     </div>
-    <div class="${book.needs_reassessment ? "stale" : "reassess-row"}">
-      <span>${book.needs_reassessment ? `${pendingText()}.` : "Re-assessing revises the current assessment. Your notes, web evidence and edits are kept."}</span>
-      <button class="btn ${book.needs_reassessment ? "" : "quiet"}" id="reassess">Re-assess roadmap</button>
-    </div>
+    <h3>Open questions</h3>
+    ${openQuestions().length ? openQuestions().map((q) => `
+      <div class="question-card" id="q-${esc(q.id)}">
+        <p class="q-about">${about(q)}</p>
+        ${questionBox(q, true)}
+      </div>`).join("") : `<p class="note">No open questions.${book.assessed_at ? " The model only asks when an answer could change something." : ""}</p>`}
 
-    ${changesPanel()}
+    <div class="${book.needs_reassessment ? "stale" : "reassess-row"}" id="reassess-bar">
+      <span>${book.needs_reassessment
+        ? `<strong>Your changes are saved, not yet applied.</strong> ${openQuestions().length ? "Answer the rest first if you can, so one re-assessment applies everything." : "Re-assess to apply them. It takes about a minute, and nothing you've added is lost."}`
+        : "Nothing new to apply. Re-assessing revises the current assessment and keeps your notes, evidence and edits."}</span>
+      <button class="btn ${book.needs_reassessment ? "" : "quiet"}" id="reassess">${book.needs_reassessment ? "Re-assess now" : "Re-assess anyway"}</button>
+    </div>
 
     <h3 id="stage-heading">Product stage</h3>
     <form class="stage-form" id="stage-form">
@@ -2286,14 +2440,6 @@ async function openContext(focusQuestion) {
       <p class="error" role="alert"></p>
       <p><button class="btn quiet" type="submit">Save stage</button></p>
     </form>
-
-    <h3>Open questions</h3>
-    <p class="note">Each one is also shown on its bet's page, beside the assumption it's about. Pick an answer, write your own, or say you don't know yet.</p>
-    ${openQuestions().length ? openQuestions().map((q) => `
-      <div class="question-card" id="q-${esc(q.id)}">
-        <p class="q-about">${about(q)}</p>
-        ${questionBox(q, true)}
-      </div>`).join("") : `<p class="note">No open questions.${book.assessed_at ? " The model asks at most two new ones each time you re-assess, and only when an answer could change something." : ""}</p>`}
 
     ${book.questions.some((q) => q.answer_id) ? `<h3>Your answers</h3>
     ${book.questions.filter((q) => q.answer_id).map((q) => {
@@ -2389,38 +2535,47 @@ async function openContext(focusQuestion) {
     const card = document.getElementById(`q-${focusQuestion}`);
     card?.scrollIntoView({ block: "center" });
     card?.querySelector("button, textarea:not([hidden])")?.focus();
+  } else {
+    window.scrollTo(0, 0);  // open questions are at the top
   }
 }
 
 const STATUS_MARK = { holding: ["✓", "holding", "Holding"], weak: ["~", "weak", "Weakly supported"], contradicted: ["✗", "failing", "Not holding"], untested: ["?", "untested", "Untested"] };
 const markOf = (st) => { const [m, cls, label] = STATUS_MARK[st] || STATUS_MARK.untested; return `<span class="${cls}" title="${label}" aria-label="${label}">${m}</span>`; };
 
-function changesPanel() {
+let changesAll = false;
+const MOVE_WORD = (c) => c.before == null ? "New" : c.after == null ? "Removed" : c.before === c.after ? "Your answer"
+  : (["holding", "weak", "untested", "contradicted"].indexOf(c.after) < ["holding", "weak", "untested", "contradicted"].indexOf(c.before) ? "Stronger" : "Weaker");
+// What the last re-assessment and search changed: one short line each, newest work first.
+function changesPanel(flags = []) {
   const ch = book.changes || [];
-  if (!book.changes_at) return "";
+  if (!book.changes_at && !flags.length) return "";
   const titles = Object.fromEntries(book.bets.map((b) => [b.id, b.title]));
-  const groups = [
-    ["Status changed", ch.filter((c) => c.before != null && c.after != null && c.before !== c.after)],
-    ["Now cites your answer, status unchanged", ch.filter((c) => c.before != null && c.after != null && c.before === c.after)],
-    ["New", ch.filter((c) => c.before == null)],
-    ["Removed", ch.filter((c) => c.after == null)],
-  ].filter(([, list]) => list.length);
-  const fromAnswers = ch.filter((c) => c.answers?.length).length;
+  const order = { Weaker: 0, Stronger: 1, New: 2, "Your answer": 3, Removed: 4 };
+  const rows = [...ch].sort((a, b) => order[MOVE_WORD(a)] - order[MOVE_WORD(b)]);
+  const shown = changesAll ? rows : rows.slice(0, 6);
+  const count = (w) => ch.filter((c) => MOVE_WORD(c) === w).length;
+  const summary = ["Weaker", "Stronger", "New", "Removed"].filter(count).map((w) => `${count(w)} ${w.toLowerCase()}`).join(" · ");
   const row = (c) => {
-    const move = c.before == null ? markOf(c.after) : c.after == null ? markOf(c.before)
-      : c.before === c.after ? markOf(c.after) : `${markOf(c.before)}<span class="arrow">→</span>${markOf(c.after)}`;
-    const bet = titles[c.bet_id] ? `<span class="c-bet">${esc(titles[c.bet_id])}${c.answers?.length && c.before !== c.after && c.before != null ? ". Cites your answer" : ""}</span>` : "";
-    const inner = `<span class="c-move">${move}</span><span><span class="c-statement">${esc(c.statement)}</span>${bet}</span>`;
+    const w = MOVE_WORD(c);
+    const move = c.before == null || c.after == null || c.before === c.after ? markOf(c.after ?? c.before) : `${markOf(c.before)}<span class="arrow">→</span>${markOf(c.after)}`;
+    const inner = `<span class="c-word ${w.split(" ")[0].toLowerCase()}">${w}</span><span class="c-move">${move}</span>
+      <span class="c-statement" title="${esc(c.statement)}">${esc(c.statement)}</span><span class="c-bet">${esc(titles[c.bet_id] || "")}</span>`;
     return c.after == null ? `<li><div class="change-row">${inner}</div></li>`
       : `<li><button class="change-row" data-goto-a="${esc(c.bet_id)}|${esc(c.assumption_id)}">${inner}</button></li>`;
   };
   return `<section class="changes" aria-labelledby="changes-title">
-    <h3 id="changes-title">What the last re-assessment changed</h3>
-    <p class="note">${day(book.changes_at)}. ${ch.length
-      ? `${ch.length} ${ch.length === 1 ? "assumption" : "assumptions"} changed${fromAnswers ? `; ${fromAnswers} now ${fromAnswers === 1 ? "cites" : "cite"} your answers` : ""}.`
-      : "Nothing changed status."}</p>
-    ${groups.map(([label, list]) => `<h4>${label} (${list.length})</h4><ul>${list.map(row).join("")}</ul>`).join("")}
+    <div class="changes-head"><h3 id="changes-title">What changed</h3>
+      <span class="note">${book.changes_at ? `Last re-assessment, ${day(book.changes_at)}${summary ? `: ${summary}` : ": nothing moved"}` : ""}</span></div>
+    ${flags.length ? `<ul class="change-list">${flags.map((f) => `<li><button class="change-row" data-goto-a="${esc(f.bet_id)}|"><span class="c-word ${f.direction === "weakened" ? "weaker" : "stronger"}">${f.direction === "weakened" ? "Weakened" : "Strengthened"}</span><span class="c-move"></span><span class="c-statement">${esc(titles[f.bet_id] || f.bet_id)}</span><span class="c-bet">Evidence search, ${day(f.raised_at)}</span></button></li>`).join("")}</ul>` : ""}
+    ${shown.length ? `<ul class="change-list">${shown.map(row).join("")}</ul>` : ""}
+    ${rows.length > shown.length ? `<p><button class="link" id="changes-more">Show all ${rows.length}</button></p>` : ""}
   </section>`;
+}
+
+function reassessResult(questions) {
+  const moved = (book.changes || []).length;
+  return `<strong>Re-assessed.</strong> ${moved ? `${moved} ${moved === 1 ? "assumption" : "assumptions"} changed (<a href="#changes-title">see below</a>)` : "Nothing changed status"}${questions ? `, and there ${questions === 1 ? "is 1 new question" : `are ${questions} new questions`}` : ""}. Your notes, evidence and edits were kept.`;
 }
 
 function reassessBook() {
@@ -2431,14 +2586,23 @@ function reassessBook() {
     if (!live) return notice("Re-assess", "Re-assessing needs an Anthropic key. Add it in Settings.");
     try {
       const { id, questions } = await api(`/api/books/${encodeURIComponent(bookId)}/reassess`, { method: "POST" });
-      await loadBooks(id);
-      openContext();
-      const moved = (book.changes || []).length;
-      notice("Re-assessment finished", `${moved ? `${moved} ${moved === 1 ? "assumption" : "assumptions"} changed; they're listed at the top of this page.` : "No assumption changed status."} Your notes, web evidence and edits were kept.${questions ? ` The model has ${questions} new ${questions === 1 ? "question" : "questions"}.` : " No new questions."}`);
+      await loadBooks(id, "steps");
+      changesAll = false;
+      openSteps(reassessResult(questions));
     } catch (err) {
       notice("The re-assessment didn't finish", esc(err.message));
     }
   });
+}
+
+// The bet's weakest assumption, for a dot when ratings are hidden.
+const worst = (bet) => bet.assumptions.some((a) => a.status === "contradicted") ? "failing" : bet.assumptions.some((a) => a.status === "weak") ? "weak"
+  : bet.assumptions.length && bet.assumptions.every((a) => a.status === "holding") ? "holding" : "untested";
+
+function stateChips(bet) {
+  const n = (st) => bet.assumptions.filter((a) => (a.status || "untested") === st).length;
+  return [["holding", "holding", "holding"], ["weak", "weak", "weakly supported"], ["contradicted", "failing", "not holding"], ["untested", "untested", "untested"]]
+    .filter(([st]) => n(st)).map(([st, cls, label]) => `<span class="state-chip ${cls}">${STATUS_MARK[st][0]} ${n(st)} ${label}</span>`).join("");
 }
 
 function stateCounts(bet) {
@@ -2446,6 +2610,12 @@ function stateCounts(bet) {
   return [[n("holding"), "holding"], [n("weak"), "weakly supported"], [n("contradicted"), "not holding"], [n("untested"), "untested"]]
     .filter(([c]) => c).map(([c, label]) => `${c} ${label}`).join(", ");
 }
+
+const evCount = (a) => {
+  const live = a.links.filter((l) => l.verified);
+  const f = live.filter((l) => l.stance !== "contradicts").length, g = live.length - f;
+  return [f && `${f} for`, g && `${g} against`].filter(Boolean).join(" · ") || "No evidence";
+};
 
 function renderAssumption(a) {
   // Four states: holding, weakly supported, not holding (contradicted), untested.
@@ -2460,13 +2630,14 @@ function renderAssumption(a) {
     <div class="assumption">
       <button class="a-head" aria-expanded="false" data-aid="${esc(a.id)}">
         <span class="mark ${cls}" aria-label="${{ untested: "Untested", holding: "Holding", weak: "Weakly supported", failing: "Not holding: the evidence goes against it" }[state]}" title="${{ untested: "Untested: no evidence for or against", holding: "Holding", weak: "Weakly supported: some real support, not enough to hold", failing: "Not holding: the evidence goes against it" }[state]}">${{ untested: "?", holding: "✓", weak: "~", failing: "✗" }[state]}</span>
-        <span class="type">${TYPE[a.type]}</span>
-        <span class="statement">${esc(a.statement)}${a.unstated ? `<span class="tag" title="The documents rely on this but never say it">Unstated</span>` : ""}${a.edited ? `<span class="tag">Edited by you</span>` : ""}${changeFor(a.id) ? `<span class="moved" title="In the last re-assessment">Last re-assessment: ${esc(movedText(changeFor(a.id)))}</span>` : ""}${testTag(a.id)}</span>
+        <span class="statement">${esc(a.statement)}
+          <span class="a-tags"><span class="type">${TYPE[a.type]}</span>${a.unstated ? `<span class="tag" title="The documents rely on this but never say it">Unstated</span>` : ""}${a.edited ? `<span class="tag">Edited by you</span>` : ""}${changeFor(a.id) ? `<span class="tag moved ${MOVE_WORD(changeFor(a.id)).split(" ")[0].toLowerCase()}" title="Last re-assessment: ${esc(movedText(changeFor(a.id)))}">${MOVE_WORD(changeFor(a.id)) === "Your answer" ? "Now cites your answer" : `${esc(MOVE_WORD(changeFor(a.id)))} last time`}</span>` : ""}${testTag(a.id)}<span class="ev-count">${evCount(a)}</span></span></span>
         <span class="meter ${cls}">${state === "untested"
           ? `<span class="track"></span>Untested`
           : `<span class="track"><span class="fill" style="width:${pct(a.confidence)}"></span></span>${pct(a.confidence)}`}</span>
       </button>
       <div class="evidence">
+        ${ev}
         <p class="edit-links"><button class="link" data-edit-assumption>Edit assumption</button> <button class="link" data-remove-assumption>Remove</button></p>
         <form class="edit-form" data-assumption-form hidden>
           <label>What has to be true <textarea name="statement" rows="2" maxlength="500" required>${esc(a.statement)}</textarea></label>
@@ -2474,7 +2645,6 @@ function renderAssumption(a) {
           <p class="error" role="alert"></p>
           <button class="btn" type="submit">Save</button> <button class="btn quiet" type="button" data-cancel>Cancel</button>
         </form>
-        ${ev}
       </div>
     </div>`;
 }

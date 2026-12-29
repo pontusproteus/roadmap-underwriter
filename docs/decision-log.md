@@ -4,6 +4,13 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 033 — Warmer, quieter, easier to scan
+
+**Date:** 2026-12-29
+**Decision:** One typeface (Figtree) throughout, with the serif kept only for rating letters and the wordmark; a five-step type scale; warm neutrals with one slate-teal accent for actions and selection; soft cards with one radius; a wider main column. On Home you answer questions in place, open questions come before re-assessing, the second button names what it adds, and a re-assessment returns to Home with a one-line result and a compact **What changed** list (moved off Questions and answers). On a bet, assumptions come first; each shows its type, tags and an evidence count ("3 for · 1 against") before you open it; evidence leads with For/Against and a short source name, quotes are clamped to three lines and explanations to two, and "found in source" is no longer spelled out (only a missing quote is flagged). With ratings hidden, the sidebar shows a coloured dot for each bet's weakest assumption instead of a dash.
+**Why:** The detail was right but the pages read as walls of text, and the flow made you guess: Answer sent you mid-page, it wasn't clear when to re-assess or how it differed from "Run 2 steps", and the results of a re-assessment landed on the Q&A page.
+**Trade-off:** Clamped quotes hide text until clicked, and "found in source" is implicit; the full quote, explanation and source are one click away.
+
 ## 032 — A Home page with one next action; epics, not tickets, are bets
 
 **Date:** 2026-12-29
