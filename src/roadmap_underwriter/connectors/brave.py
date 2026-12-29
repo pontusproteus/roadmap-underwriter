@@ -42,6 +42,23 @@ def signals_from_results(results: list[dict], now: datetime | None = None) -> li
     return out
 
 
+def _explain(response: httpx.Response) -> str:
+    """Brave says what went wrong in an error code, and uses 422 for a bad key as well as a bad
+    request, so the code decides the message, not the status."""
+    try:
+        error = response.json().get("error") or {}
+    except ValueError:
+        error = {}
+    code, detail = str(error.get("code") or ""), str(error.get("detail") or "").strip()
+    if code == "SUBSCRIPTION_TOKEN_INVALID" or response.status_code in (401, 403):
+        return ("Brave Search rejected the key. Check you copied the whole key, and that it belongs to a "
+                "Search plan (Brave gives each plan its own key) at api-dashboard.search.brave.com.")
+    if code in ("RATE_LIMITED", "QUOTA_LIMITED") or response.status_code == 429:
+        return "Brave Search's rate or monthly usage limit was reached. Try again shortly, or check your plan."
+    where = f" ({code}: {detail})" if code or detail else ""
+    return f"Brave Search refused the request (HTTP {response.status_code}){where}."
+
+
 class BraveConnector:
     name = "web"
 
@@ -59,14 +76,8 @@ class BraveConnector:
                                                 "Cache-Control": "no-cache"})
         except httpx.HTTPError as exc:
             raise RuntimeError("Couldn't reach Brave Search. Check your internet connection and try again.") from exc
-        if response.status_code in (401, 403):
-            raise RuntimeError("Brave Search rejected the key. Check it in Settings.")
-        if response.status_code == 422:
-            raise RuntimeError("Brave Search refused the request (HTTP 422). Update the app; if it still happens, please report it.")
-        if response.status_code == 429:
-            raise RuntimeError("Brave Search's rate or usage limit was reached. Try again shortly, or check your plan.")
         if response.status_code >= 400:
-            raise RuntimeError(f"Brave Search failed (HTTP {response.status_code}).")
+            raise RuntimeError(_explain(response))
         return response
 
     def search(self, query: str, max_results: int = 4) -> list[Signal]:

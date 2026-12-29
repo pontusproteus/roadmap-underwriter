@@ -41,6 +41,19 @@ def test_exa_prefers_highlights_and_reads_the_date():
     assert b.excerpt == "Page text only."
 
 
+def test_brave_reads_its_error_codes():
+    def bad_key(request):
+        return httpx.Response(422, json={"type": "ErrorResponse", "error": {"code": "SUBSCRIPTION_TOKEN_INVALID",
+                                         "detail": "The provided subscription token is invalid.", "status": 422}})
+    with pytest.raises(RuntimeError, match="rejected the key"):
+        BraveConnector("k", _client(bad_key)).search("q", 2)
+
+    def other(request):
+        return httpx.Response(422, json={"error": {"code": "VALIDATION", "detail": "count must be at most 20"}})
+    with pytest.raises(RuntimeError, match="VALIDATION: count must be at most 20"):
+        BraveConnector("k", _client(other)).search("q", 2)
+
+
 @pytest.mark.parametrize("connector, status, words", [
     (BraveConnector, 401, "rejected the key"), (BraveConnector, 429, "limit"),
     (ExaConnector, 401, "rejected the key"), (ExaConnector, 402, "out of credits"), (ExaConnector, 429, "rate limit"),
