@@ -210,6 +210,12 @@ Every roadmap opens on **Home**, at the top of the sidebar. It shows the product
 
 The sidebar: **Home**; **Bets**, which you can fold away, grouped by horizon; **Evidence** (riskiest assumptions, questions and answers, sources, competitors); and **Outputs** (executive summary, value vs cost, ideas to consider).
 
+### What would change this decision
+
+Every bet opens with **What would change this decision**: the call as it stands (from the value-and-cost rules when the bet has numbers, otherwise from its assumptions: doesn't stand up yet, not ready to back, mostly or well supported), then the bet's riskiest assumptions that aren't holding, at most three, riskiest first. Each says why it matters and how you'd find out: the check planned or suggested for it, and what result would count either way, or its result once recorded. **Suggest how to check these** asks the model for the cheapest check for just those assumptions. Everything else on the bet page is the detail behind it.
+
+Evidence about the outside world (web, Hacker News, customer evidence and your notes) is flagged **Stale** once it's a year old. It still counts; the flag says it's worth checking it's still true.
+
 ### Riskiest assumptions
 
 **Riskiest assumptions**, under Evidence in the sidebar, is where exploring work happens, though it works at any stage.

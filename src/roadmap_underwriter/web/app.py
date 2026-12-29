@@ -410,10 +410,11 @@ def review_customer_evidence(book_id: str, accept: list[str] = Body([]), reject:
 
 
 @app.post("/api/books/{book_id}/tests")
-def suggest_tests_job(book_id: str) -> dict:
+def suggest_tests_job(book_id: str, assumption_ids: list[str] | None = Body(None, embed=True)) -> dict:
     from roadmap_underwriter.learning import suggest_tests
 
-    new_id, _, n = _run_web_job(book_id, suggest_tests, needs_web=False)
+    only = [str(x) for x in assumption_ids][:10] if assumption_ids else None
+    new_id, _, n = _run_web_job(book_id, lambda book, llm: suggest_tests(book, llm, only=only), needs_web=False)
     return {"id": new_id, "suggested": n}
 
 

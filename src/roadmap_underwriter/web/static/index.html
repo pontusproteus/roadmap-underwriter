@@ -574,6 +574,22 @@
   .evidence .edit-links .link, .add-note summary { color: var(--ink-soft); }
   .add-note summary { font-size: var(--t-sm); }
 
+  .decision { background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: var(--r); padding: 1rem 1.25rem; margin: 1rem 0 0.5rem; }
+  .decision h3 { margin: 0 0 0.35rem; }
+  .dc-call { margin: 0 0 0.35rem; font-size: var(--t-md); }
+  .dc-list { list-style: none; padding: 0; margin: 0.5rem 0 0.75rem; }
+  .dc-list li { display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.6rem; padding: 0.6rem 0; border-top: 1px solid var(--rule); }
+  .dc-mark { text-align: center; font-weight: 600; line-height: 1.5; }
+  .dc-statement { font-weight: 500; text-decoration: none; text-align: left; line-height: 1.45; }
+  .dc-statement:hover { text-decoration: underline; }
+  .dc-why, .dc-test { display: block; font-size: var(--t-sm); color: var(--ink-soft); margin-top: 0.15rem; }
+  .dc-test { color: var(--ink); }
+  .dc-none { color: var(--watch); }
+  .dc-counts { color: var(--ink-soft); }
+  .rating { font-size: 3rem; width: 3.75rem; height: 3.75rem; }
+
+  .stale-tag { background: var(--watch-soft); color: var(--watch); border-color: transparent; }
+
   /* Cards: one look for every boxed panel */
   .next-up, .phase, .update-all, .changes, .value-block, .test-card, .guide, .add-source, .source-result, .level, .privacy,
   .note-form, .edit-form, .flag, .stale, .qbox, .import-list, .assumptions, .home-card {
@@ -1023,6 +1039,7 @@ function openBet(id, openAssumption) {
         <p class="weakest">${esc(bet.confidence_note)}</p>
       </div>
     </div>
+    ${decisionBlock(bet)}
     ${openQuestions(bet.id).filter((q) => !bet.assumptions.some((a) => a.id === q.assumption_id)).map((q) => questionBox(q, true)).join("")}
     ${flag ? `<div class="flag ${esc(flag.direction)}" role="status"><strong>${flag.direction === "weakened" ? "Case weakened" : "Case strengthened"} when evidence was searched on ${day(flag.raised_at)}</strong><p>${esc(flag.explanation)}</p></div>` : ""}
     <h3>What it depends on <span class="h-note">Click one to see its evidence</span></h3>
@@ -1052,6 +1069,27 @@ function openBet(id, openAssumption) {
   wireEdits(bet);
   wireValue(bet);
   wireQuestions($("#file"), () => openBet(bet.id));
+  $("#file").querySelectorAll(".decision [data-goto-a]").forEach((b) => b.addEventListener("click", () => {
+    const aid = b.dataset.gotoA.split("|")[1];
+    const head = $(`.a-head[data-aid="${CSS.escape(aid)}"]`);
+    if (head && !head.parentElement.classList.contains("open")) head.click();
+    head?.scrollIntoView({ block: "center" });
+  }));
+  $("#file").querySelectorAll(".decision [data-goto-exp]").forEach((b) => b.addEventListener("click", () => {
+    openLearn(); document.getElementById(`exp-${b.dataset.gotoExp}`)?.scrollIntoView({ block: "center" });
+  }));
+  $("#dc-suggest")?.addEventListener("click", (e) => runJob(e.target, "Suggesting…", async () => {
+    if (STATIC) return notice("Suggest checks", `This online demo is read-only. <a href="${REPO}">Run it on your computer</a> to use it on your own roadmap.`);
+    try {
+      const res = await api(`/api/books/${encodeURIComponent($("#books").value)}/tests`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ assumption_ids: e.target.dataset.ids.split(",") }) });
+      await loadBooks(res.id);
+      openBet(bet.id);
+      document.getElementById("dc-title")?.scrollIntoView({ block: "start" });
+    } catch (err) {
+      notice("That didn't finish", esc(err.message));
+    }
+  }));
   if (openAssumption) {
     const head = $(`.a-head[data-aid="${CSS.escape(openAssumption)}"]`);
     if (head) { head.parentElement.classList.add("open"); head.setAttribute("aria-expanded", "true"); head.scrollIntoView({ block: "start" }); }
@@ -2281,6 +2319,17 @@ const TRUST_HELP = {
   high: "High: consistent across many conversations, or backed by data. Counts like a document or web page.",
 };
 
+// Evidence about the outside world goes stale; your own documents and answers don't.
+// Flagged, never discounted: the rules that score a bet stay the same.
+const STALE_MONTHS = { web: 12, hackernews: 12, customer: 12, note: 12 };
+function staleAge(s) {
+  if (!s || !STALE_MONTHS[s.source] || !s.observed_at) return 0;
+  const months = Math.floor((Date.now() - new Date(s.observed_at)) / (864e5 * 30.44));
+  return months >= STALE_MONTHS[s.source] ? months : 0;
+}
+const ageText = (m) => m >= 24 ? `${Math.floor(m / 12)} years old` : `${m} months old`;
+const staleTag = (s) => { const m = staleAge(s); return m ? `<span class="tag stale-tag" title="Published or recorded ${day(s.observed_at)}. Still counted, but worth checking it's still true.">Stale: ${ageText(m)}</span>` : ""; };
+
 function renderEvidence(l) {
   const s = signals[l.signal_id];
   const show = (label) => `<button class="link" data-source="${esc(l.signal_id)}" data-quote="${esc(l.quote)}">${label}</button>`;
@@ -2290,7 +2339,7 @@ function renderEvidence(l) {
         <blockquote>${esc(l.quote)}</blockquote>
         <p class="meta">
           <span>${l.stance === "contradicts" ? "Goes against it" : "Supports"}</span>
-          <span>Your note: ${esc(s.title)}, ${day(s.observed_at)}</span>
+          <span>Your note: ${esc(s.title)}, ${day(s.observed_at)}</span>${staleTag(s)}
           <label class="trust-pick">Trust
             <select data-note-trust="${esc(s.id)}" title="${esc(TRUST_HELP[l.trust] || "")}">
               ${["low", "medium", "high"].map((t) => `<option value="${t}" ${t === l.trust ? "selected" : ""}>${t[0].toUpperCase() + t.slice(1)}</option>`).join("")}
@@ -2308,7 +2357,7 @@ function renderEvidence(l) {
     : show(esc(name));
   return `
     <div class="ev ${esc(l.stance)}">
-      <p class="meta"><span class="stance ${esc(l.stance)}">${l.stance === "contradicts" ? "Against" : "For"}</span>${where}${l.strength === "indirect" ? `<span class="tag" title="General advice, opinion, another market or a vendor's own claim. Counts for less: it can't make an assumption hold on its own.">Indirect</span>` : ""}${s?.source === "customer" ? `<span class="tag" title="From customer evidence you uploaded and accepted">${esc(l.trust || "high")} trust</span>` : ""}</p>
+      <p class="meta"><span class="stance ${esc(l.stance)}">${l.stance === "contradicts" ? "Against" : "For"}</span>${where}${staleTag(s)}${l.strength === "indirect" ? `<span class="tag" title="General advice, opinion, another market or a vendor's own claim. Counts for less: it can't make an assumption hold on its own.">Indirect</span>` : ""}${s?.source === "customer" ? `<span class="tag" title="From customer evidence you uploaded and accepted">${esc(l.trust || "high")} trust</span>` : ""}</p>
       <blockquote class="clamp" title="Click to show all">${esc(l.quote)}</blockquote>
       <p class="why">${esc(l.rationale)}</p>
     </div>`;
@@ -2613,6 +2662,50 @@ function reassessBook() {
 const worst = (bet) => bet.assumptions.some((a) => a.status === "contradicted") ? "failing" : bet.assumptions.some((a) => a.status === "weak") ? "weak"
   : bet.assumptions.length && bet.assumptions.every((a) => a.status === "holding") ? "holding" : "untested";
 
+// --- What would change this decision -------------------------------------------------------
+// Built from what's already there, by fixed rules: the bet's riskiest assumptions that aren't
+// holding (from learning.riskiest), and for each, how you'd find out (its test and what result
+// would count). The model's only part is suggesting a check where there isn't one yet.
+
+function callNow(bet) {
+  const r = rowFor(bet.id);
+  if (r && !["numbers"].includes(r.suggestion)) return `<span class="suggest ${esc(r.suggestion)}">${esc(r.label)}.</span> ${esc(r.reason)}`;
+  const vital = bet.assumptions.filter((a) => importanceOf(a) === "high");
+  const n = (st) => vital.filter((a) => a.status === st).length;
+  if (n("contradicted")) return `<span class="suggest stop">Doesn't stand up yet.</span> The evidence goes against ${n("contradicted") === 1 ? "an assumption" : `${n("contradicted")} assumptions`} it can't do without.`;
+  const unproven = vital.filter((a) => a.status !== "holding").length;
+  if (unproven) return `<span class="suggest test">Not ready to back.</span> ${unproven} ${unproven === 1 ? "assumption it can't do without is" : "assumptions it can't do without are"} unproven.`;
+  if (bet.assumptions.every((a) => a.status === "holding")) return `<span class="suggest back">Well supported.</span> Nothing it depends on is in doubt.`;
+  return `<span class="suggest cheap">Mostly supported.</span> The doubts left are about things that matter less.`;
+}
+const importanceOf = (a) => a.importance || (a.type === "demand" ? "high" : "medium");
+
+function decisionBlock(bet) {
+  const rows = (book.risks || []).filter((r) => r.bet_id === bet.id && r.status !== "holding").slice(0, 3);
+  const testFor = (aid) => (book.experiments || []).filter((e) => e.assumption_id === aid && e.status !== "dropped").pop();
+  const unchecked = rows.filter((r) => !testFor(r.assumption_id)).map((r) => r.assumption_id);
+  const line = (r) => {
+    const e = testFor(r.assumption_id);
+    const how = !e ? `<span class="dc-none">No way to check it yet.</span>`
+      : e.status === "done" ? `<span class="outcome ${esc(e.outcome)}">${esc(OUTCOME_WORD[e.outcome] || "Tested")}:</span> ${esc(clip(e.result || "", 140))}`
+      : `<span class="dc-how">${e.status === "suggested" ? "Suggested check" : e.status === "running" ? "Running" : "Planned"}: ${esc(e.title)}${e.method ? ` (${esc(e.method)})` : ""}.</span>${e.success ? ` <span class="dc-counts">Counts if: ${esc(e.success)}</span>` : ""}`;
+    return `<li>
+      <span class="dc-mark">${markOf(r.status)}</span>
+      <span><button class="link dc-statement" data-goto-a="${esc(bet.id)}|${esc(r.assumption_id)}">${esc(r.statement)}</button>
+        <span class="dc-why">${esc(r.reason)}</span>
+        <span class="dc-test">${how}${e ? ` <button class="link" data-goto-exp="${esc(e.id)}">Open</button>` : ""}</span></span>
+    </li>`;
+  };
+  return `<section class="decision" aria-labelledby="dc-title">
+    <h3 id="dc-title">What would change this decision</h3>
+    <p class="dc-call">${callNow(bet)}</p>
+    ${rows.length ? `<p class="note">${rows.length === 1 ? "This is the assumption" : `These ${rows.length} assumptions are the ones`} most likely to change the call, riskiest first. Settle ${rows.length === 1 ? "it" : "them"} and the decision follows.</p>
+      <ol class="dc-list">${rows.map(line).join("")}</ol>
+      ${unchecked.length ? `<p><button class="btn quiet small" id="dc-suggest" data-job data-ids="${esc(unchecked.join(","))}">Suggest how to check ${unchecked.length === rows.length ? (rows.length === 1 ? "it" : "these") : unchecked.length === 1 ? "the one without a check" : `the ${unchecked.length} without a check`}</button> <span class="note">One model call. You decide which to run.</span></p>` : ""}`
+    : `<p class="note">Nothing it depends on is in doubt. New evidence that goes against an assumption will show up here.</p>`}
+  </section>`;
+}
+
 function stateChips(bet) {
   const n = (st) => bet.assumptions.filter((a) => (a.status || "untested") === st).length;
   return [["holding", "holding", "holding"], ["weak", "weak", "weakly supported"], ["contradicted", "failing", "not holding"], ["untested", "untested", "untested"]]
@@ -2628,7 +2721,8 @@ function stateCounts(bet) {
 const evCount = (a) => {
   const live = a.links.filter((l) => l.verified);
   const f = live.filter((l) => l.stance !== "contradicts").length, g = live.length - f;
-  return [f && `${f} for`, g && `${g} against`].filter(Boolean).join(" · ") || "No evidence";
+  const stale = live.filter((l) => staleAge(signals[l.signal_id])).length;
+  return [f && `${f} for`, g && `${g} against`, stale && `${stale} stale`].filter(Boolean).join(" · ") || "No evidence";
 };
 
 function renderAssumption(a) {

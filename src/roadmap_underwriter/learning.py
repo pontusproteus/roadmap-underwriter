@@ -240,11 +240,18 @@ TEST_SCHEMA = {
 }
 
 
-def suggest_tests(book: Book, llm: LLM, limit: int = 8) -> int:
-    """Suggest a test for the riskiest assumptions that don't already have one. Returns how many."""
+def suggest_tests(book: Book, llm: LLM, limit: int = 8, only: list[str] | None = None) -> int:
+    """Suggest a test for the riskiest assumptions that don't already have one. Returns how many.
+
+    With `only`, just those assumptions (from one bet's "what would change this decision"):
+    any of them that isn't holding and has no test yet, whatever its risk."""
     from roadmap_underwriter.stage import summary_rule
 
-    targets = [r for r in riskiest(book) if r.needs_test][:limit]
+    if only is not None:
+        covered = {e["assumption_id"] for e in book.experiments}
+        targets = [r for r in riskiest(book) if r.assumption_id in set(only) and r.status != "holding" and r.assumption_id not in covered][:limit]
+    else:
+        targets = [r for r in riskiest(book) if r.needs_test][:limit]
     if not targets:
         return 0
     listing = "\n".join(f"- {r.assumption_id} | bet: {r.bet} | {r.statement} ({r.status}, importance {r.importance})" for r in targets)

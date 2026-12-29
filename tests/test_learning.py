@@ -182,3 +182,17 @@ def test_one_rule_for_what_needs_a_test():
     llm = Fake(lambda p: {"tests": []})
     learning.suggest_tests(book, llm)
     assert f"- {need[0]} |" not in llm.prompts[0]
+
+
+def test_suggest_checks_for_one_bets_assumptions_only():
+    book = _book()
+    bet = book.bets[-1]
+    a = bet.assumptions[0]
+    a.status, a.importance = "untested", "low"  # below the bar, but asked for by name
+    learning.refresh(book)
+    llm = Fake(lambda p: {"tests": [{"assumption_id": a.id, "title": "Ask three customers", "method": "Calls",
+                                       "plan": "", "success": "Two of three say yes", "effort": "a day"}]})
+    assert learning.suggest_tests(book, llm, only=[a.id]) == 1
+    assert f"- {a.id} |" in llm.prompts[0] and llm.prompts[0].count(" | bet: ") == 1
+    assert book.experiments[-1]["success"] == "Two of three say yes"
+    assert learning.suggest_tests(book, llm, only=[a.id]) == 0, "not suggested twice"

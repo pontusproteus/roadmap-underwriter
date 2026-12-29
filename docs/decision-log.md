@@ -4,6 +4,13 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 036 — What would change this decision; stale evidence flagged, not discounted
+
+**Date:** 2026-12-29
+**Decision:** Each bet opens with the call as it stands and the (at most three) riskiest assumptions that aren't holding, each with how you'd find out and what result would count. It's assembled by rules from what the app already has (the risk ranking, value-and-cost suggestions and tests); the model's only part is suggesting a check for those assumptions on request. Web, Hacker News, customer and note evidence older than a year is flagged **Stale**, but still counted.
+**Why:** The aim is AI legwork that moves the thinking on, readable at a glance. A full bet page answers "what does this rest on?"; this answers "what would make me decide differently?", which is the question a review actually turns on. Outcome check-ins were considered and left out: they add work for the PM rather than taking it away. Discounting old evidence automatically would make ratings harder to explain, so age is shown rather than weighed.
+**Trade-off:** The rating letter is now secondary on the page; the call and the assumptions that could change it lead.
+
 ## 035 — One rule for which assumptions need a test
 
 **Date:** 2026-12-29
