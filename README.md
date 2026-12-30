@@ -36,7 +36,7 @@ pip install -e ".[web,llm,pdf]"
 roadmap-underwriter serve
 ```
 
-Open **http://127.0.0.1:8000**, go to **Settings** and paste your key. Add a [Tavily](https://tavily.com), [Brave](https://brave.com/search/api/) or [Exa](https://exa.ai) key too if you want it to search the web. Then select **New roadmap**.
+Open **http://127.0.0.1:8000** and select **New roadmap**. It asks for your Anthropic key the first time, and for Jira or GitHub access if you import from them; everything is saved on your computer. Search keys ([Tavily](https://tavily.com), [Brave](https://brave.com/search/api/) or [Exa](https://exa.ai)) are optional and live in **Settings**.
 
 To update: `git pull`, then run the `pip install` line again.
 

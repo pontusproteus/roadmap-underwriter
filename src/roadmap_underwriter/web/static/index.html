@@ -605,6 +605,10 @@
   details.fold > :not(summary) { margin-bottom: 1rem; }
   @media (prefers-reduced-motion: reduce) { details.fold > summary h3::before { transition: none; } }
   .btn.small { padding: 0.15rem 0.7rem; font-size: var(--t-sm); }
+  .inline-setup { border: 1px solid var(--rule); border-radius: 10px; padding: 0.75rem 1rem; margin: 0.5rem 0 1rem; background: var(--paper, #fff); }
+  .inline-setup:empty { display: none; }
+  .inline-setup .connector { border: 0; padding: 0; margin: 0; }
+  .inline-setup .connector h3 { font-size: var(--t-base, 1rem); margin: 0 0 0.25rem; }
   .export-row { display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; }
   .stale-tag { background: var(--watch-soft); color: var(--watch); border-color: transparent; }
 
@@ -722,6 +726,7 @@
   <form class="sheet" id="upload-form">
     <h2>Add a roadmap</h2>
     <p class="note" id="live-note"></p>
+    <div class="inline-setup" id="setup-anthropic" hidden></div>
     <p class="note">Your roadmap is sent to Anthropic to be assessed, and saved on this computer. <button type="button" class="link" id="privacy-link">What leaves your computer</button></p>
     <div class="fields">
       <label>Product name <input type="text" id="project" required placeholder="e.g. Ledgerly"></label>
@@ -792,13 +797,14 @@
             <option value="github-repo">GitHub: a repository's open issues</option>
           </select>
         </label>
+        <div class="inline-setup" id="setup-import"></div>
         <div class="import-row">
           <label><span id="import-label">Project key or JQL</span>
             <input type="text" id="import-query" autocomplete="off" spellcheck="false" placeholder="PAY">
           </label>
           <button type="button" class="btn quiet" id="import-load">Load items</button>
         </div>
-        <p class="hint" id="import-hint">Reads open issues. Nothing is changed in Jira or GitHub. Set up access in Settings.</p>
+        <p class="hint" id="import-hint">Reads open issues. Nothing is changed in Jira or GitHub.</p>
         <div id="import-items"></div>
       </div>
       <div id="mode-upload" hidden>
@@ -3051,24 +3057,35 @@ async function openSettings() {
   $("#settings").showModal();
 }
 
+// One renderer for keys and connections, used by Settings and, for just the connections a step
+// needs, inline in the New roadmap dialog. Each panel redraws only itself.
 async function renderSettings(messages = {}) {
+  const data = await renderSetup($("#settings-body"), null, messages, renderSettings);
+  $("#settings-file").textContent = `Saved in ${data.env_file}`;
+  $("#settings-body").insertAdjacentHTML("beforeend", `<p class="note">Keys are only sent to the service they belong to. The page shows a shortened version; the full key stays on this computer.</p>`);
+}
+
+const REQUIRED = { anthropic: ["ANTHROPIC_API_KEY"], jira: ["JIRA_SITE", "JIRA_EMAIL", "JIRA_API_TOKEN"], github: [] };
+async function renderSetup(root, ids, messages = {}, redraw, { essentialOnly = false } = {}) {
   const data = await api("/api/settings");
   const byKey = Object.fromEntries(data.settings.map((x) => [x.key, x]));
-  $("#settings-file").textContent = `Saved in ${data.env_file}`;
-  $("#settings-body").innerHTML = data.connectors.map((c) => c.planned ? `
+  const show = data.connectors.filter((c) => !ids || ids.includes(c.id));
+  root.innerHTML = show.map((c) => c.planned ? `
     <div class="connector planned"><h3>${esc(c.name)}</h3><p>${esc(c.purpose)} Planned, not built yet.</p></div>` : `
     <div class="connector">
       <h3>${esc(c.name)}</h3>
       <p>${esc(c.purpose)}${c.get_key ? ` <a href="${esc(c.get_key)}" target="_blank" rel="noopener noreferrer">${c.id === "jira" || c.id === "github" ? "Create a token" : "Get a key"}</a>` : ""}</p>
-      ${c.settings.map((key) => settingRow(byKey[key], c.id, messages[key])).join("")}
-    </div>`).join("") + `<p class="note">Keys are only sent to the service they belong to. The page shows a shortened version; the full key stays on this computer.</p>`;
-
-  $("#settings-body").querySelectorAll("[data-save]").forEach((el) => el.addEventListener("click", () => saveSetting(el.dataset.save)));
-  $("#settings-body").querySelectorAll("[data-remove]").forEach((el) => el.addEventListener("click", () => removeSetting(el.dataset.remove)));
-  $("#settings-body").querySelectorAll("[data-test]").forEach((el) => el.addEventListener("click", () => testSetting(el.dataset.test, el.dataset.key)));
-  $("#settings-body").querySelectorAll("input[data-key]").forEach((el) =>
-    el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveSetting(el.dataset.key); } }));
+      ${c.settings.filter((key) => !essentialOnly || !byKey[key].default).map((key) => settingRow(byKey[key], c.id, messages[key])).join("")}
+    </div>`).join("");
+  const again = (m) => redraw(m);
+  root.querySelectorAll("[data-save]").forEach((el) => el.addEventListener("click", () => saveSetting(el.dataset.save, root, again)));
+  root.querySelectorAll("[data-remove]").forEach((el) => el.addEventListener("click", () => removeSetting(el.dataset.remove, again)));
+  root.querySelectorAll("[data-test]").forEach((el) => el.addEventListener("click", () => testSetting(el.dataset.test, el.dataset.key, root)));
+  root.querySelectorAll("input[data-key]").forEach((el) =>
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveSetting(el.dataset.key, root, again); } }));
+  return data;
 }
+const isSetUp = (data, id) => (REQUIRED[id] || []).every((k) => data.settings.find((x) => x.key === k)?.set);
 
 function settingRow(x, connector, msg) {
   const state = x.choices
@@ -3092,31 +3109,31 @@ function settingRow(x, connector, msg) {
     </div>`;
 }
 
-async function saveSetting(key) {
-  const input = $(`[data-key="${key}"]`);
+async function saveSetting(key, root = $("#settings-body"), redraw = renderSettings) {
+  const input = root.querySelector(`[data-key="${key}"]`);
   try {
     await api(`/api/settings/${key}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: input.value }) });
-    await renderSettings({ [key]: { ok: true, text: "Saved. It's in use now; no restart needed." } });
+    await redraw({ [key]: { ok: true, text: "Saved. It's in use now; no restart needed." } });
   } catch (err) {
-    await renderSettings({ [key]: { ok: false, text: err.message } });
+    await redraw({ [key]: { ok: false, text: err.message } });
   }
 }
 
-async function removeSetting(key) {
+async function removeSetting(key, redraw = renderSettings) {
   const label = key.endsWith("_API_KEY")
     ? "Remove this key from the app? Anything that needs it will stop working until you add one again."
     : "Reset this setting to the default?";
   if (!confirm(label)) return;
   try {
     await api(`/api/settings/${key}`, { method: "DELETE" });
-    await renderSettings({ [key]: { ok: true, text: key.endsWith("_API_KEY") ? "Removed." : "Reset to the default." } });
+    await redraw({ [key]: { ok: true, text: key.endsWith("_API_KEY") ? "Removed." : "Reset to the default." } });
   } catch (err) {
-    await renderSettings({ [key]: { ok: false, text: err.message } });
+    await redraw({ [key]: { ok: false, text: err.message } });
   }
 }
 
-async function testSetting(which, key) {
-  const msg = $(`[data-key="${key}"]`).closest(".setting").querySelector(".setting-msg");
+async function testSetting(which, key, root = $("#settings-body")) {
+  const msg = root.querySelector(`[data-key="${key}"]`).closest(".setting").querySelector(".setting-msg");
   msg.className = "setting-msg"; msg.textContent = "Testing…";
   try {
     const { message } = await api(`/api/settings/test/${which}`, { method: "POST" });
@@ -3168,15 +3185,48 @@ $("#books").addEventListener("change", (e) => {
   openBook(e.target.value);
 });
 
-$("#new").addEventListener("click", async () => {
+// Setting up inside the dialog: the Anthropic key if it's missing, and the chosen import source's
+// access when you pick Import. Optional connections (search) stay in Settings.
+async function drawAnthropicSetup(messages = {}) {
+  const box = $("#setup-anthropic");
   const { live } = await api("/api/status");
-  $("#live-note").innerHTML = STATIC
-    ? `This online demo is read-only. To assess your own roadmap, <a href="${REPO}">run it on your computer</a>. Your documents stay with you.`
-    : live
-      ? "Start from an idea, write your roadmap in, or upload the documents behind it. The model finds each bet and what it depends on, then checks the evidence. Usually under a minute."
-      : "Assessing a roadmap needs an Anthropic key. Add it in Settings. The demo works without one.";
   $("#upload-go").disabled = !live;
+  $("#live-note").innerHTML = live
+    ? "Start from an idea, write your roadmap in, or upload the documents behind it. The model finds each bet and what it depends on, then checks the evidence. Usually under a minute."
+    : "Assessing a roadmap needs an Anthropic key. Paste it here; it's saved on this computer. The demo works without one.";
+  if (live && !Object.keys(messages).length) { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  await renderSetup(box, ["anthropic"], messages, drawAnthropicSetup, { essentialOnly: true });
+}
+const IMPORT_CONNECTOR = { jira: "jira", "github-project": "github", "github-repo": "github" };
+async function drawImportSetup(messages = {}) {
+  const box = $("#setup-import");
+  if (STATIC || $("#mode-import").hidden) { box.innerHTML = ""; return; }
+  const id = IMPORT_CONNECTOR[$("#import-source").value];
+  const data = await api("/api/settings");
+  const ready = isSetUp(data, id) && !(id === "github" && $("#import-source").value === "github-project" && !data.settings.find((x) => x.key === "GITHUB_TOKEN")?.set);
+  if (ready && !Object.keys(messages).length) {
+    box.innerHTML = `<p class="hint">${id === "jira" ? "Jira" : "GitHub"} is set up. <button type="button" class="link" data-show-setup>Change access</button></p>`;
+    box.querySelector("[data-show-setup]").addEventListener("click", () => drawImportSetup({ _: {} }));
+    return;
+  }
+  const lead = id === "jira" ? "Connect Jira first. Each value is saved on this computer as you go."
+    : $("#import-source").value === "github-project" ? "Project boards need a GitHub token that can read projects."
+    : "Public repositories work without a token. Add one for private repositories.";
+  const wrap = document.createElement("div");
+  box.innerHTML = `<p class="note">${lead}</p>`; box.append(wrap);
+  await renderSetup(wrap, [id], messages, drawImportSetup);
+}
+
+$("#new").addEventListener("click", async () => {
   $("#upload-error").textContent = "";
+  if (STATIC) {
+    $("#live-note").innerHTML = `This online demo is read-only. To assess your own roadmap, <a href="${REPO}">run it on your computer</a>. Your documents stay with you.`;
+    $("#upload-go").disabled = true;
+  } else {
+    await drawAnthropicSetup();
+    await drawImportSetup();
+  }
   $("#upload").showModal();
 });
 $("#upload-cancel").addEventListener("click", () => $("#upload").close());
@@ -3226,14 +3276,15 @@ document.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListene
   if (mode === "idea") $("#stage").value = "exploring";
   $("#upload-go").textContent = mode === "sample" ? "Assess sample" : "Assess roadmap";
   if (mode === "sample") showSamples().catch((err) => ($("#upload-error").textContent = err.message));
+  if (mode === "import") drawImportSetup().catch((err) => ($("#upload-error").textContent = err.message));
 }));
 
 // --- Import from Jira or GitHub ---------------------------------------------------------
 
 let imported = null;
 const IMPORT_FIELDS = {
-  jira: ["Project key or JQL", "PAY", "Reads open issues in board order, or whatever your JQL finds. Nothing is changed in Jira. Needs your Jira site, email and token in Settings."],
-  "github-project": ["Project address", "https://github.com/orgs/acme/projects/3", "Reads the board's items and their Status column. Nothing is changed. Needs a GitHub token that can read projects, in Settings."],
+  jira: ["Project key or JQL", "PAY", "Reads open issues in board order, or whatever your JQL finds. Nothing is changed in Jira."],
+  "github-project": ["Project address", "https://github.com/orgs/acme/projects/3", "Reads the board's items and their Status column. Nothing is changed."],
   "github-repo": ["Repository", "acme/invoicing", "Reads open issues, using milestones or now/next/later labels for horizons. Public repositories work without a token, but comments are only read with one."],
 };
 const HORIZON_CHOICES = [["now", "Now"], ["next", "Next"], ["later", "Later"], ["skip", "Leave out"]];
@@ -3304,6 +3355,7 @@ $("#import-source").addEventListener("change", () => {
   const [label, ph, hint] = IMPORT_FIELDS[$("#import-source").value];
   $("#import-label").textContent = label; $("#import-query").placeholder = ph; $("#import-hint").textContent = hint;
   imported = null; $("#import-items").innerHTML = "";
+  drawImportSetup();
 });
 $("#import-query").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#import-load").click(); } });
 
