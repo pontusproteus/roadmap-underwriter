@@ -282,6 +282,7 @@ roadmap-underwriter show book.json                             # print a saved r
 | What you see | What to do |
 |---|---|
 | `command not found: roadmap-underwriter`, or on Windows `'roadmap-underwriter' is not recognized` | The virtual environment isn't active. It only lasts for one terminal window, so run `source .venv/bin/activate` (Windows: `.venv\Scripts\Activate.ps1`) in each new window. You'll see `(.venv)` in the prompt. |
+| The command still isn't found with `(.venv)` showing | Run `python -m roadmap_underwriter serve` instead (Windows: same command). It does the same thing without needing the command on your PATH. If that says `No module named roadmap_underwriter`, the install went somewhere else: run `pip install -e ".[web,llm,pdf]"` again with `(.venv)` showing. |
 | Windows: `running scripts is disabled on this system` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then activate again. |
 | **Assess roadmap** is greyed out | The app has no Anthropic key. Add one in **Settings**. If you edited `.env` by hand, check it's named `.env` (Windows can hide a `.txt` ending) and in the folder you ran `serve` from, then restart. |
 | Settings says a key is "from your system environment" | It's set outside the app, which takes priority over `.env`. Change or remove it in your system settings. |
