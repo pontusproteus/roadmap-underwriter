@@ -414,6 +414,7 @@
   .setting-row input { flex: 1 1 16rem; padding: 0.45rem 0.5rem; border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; }
   .setting-msg { margin: 0.35rem 0 0; font-size: var(--t-sm); min-height: 1.2em; }
   .inline-setup .setting-msg:empty { min-height: 0; margin: 0; }
+  form.sheet .setting-row select, form.sheet .setting-row input { display: block; flex: 1 1 12rem; width: auto; min-width: 0; margin: 0; }
   .setting-msg.ok { color: var(--good); }
   .setting-msg.bad { color: var(--bad); }
   .state-on { color: var(--good); font-weight: 600; }
@@ -2069,7 +2070,7 @@ function drawSteps(result) {
     </div>
     <p class="home-goal">${goal ? `Finding out: ${esc(goal.length > 140 ? goal.slice(0, 137).replace(/\s+\S*$/, "") + "…" : goal)} ` : "No goal set. "}<button class="link" data-stage-change>${goal ? "Edit" : "Add one"}</button></p>
     ${result ? `<div class="source-result" role="status">${result}</div>` : ""}
-    ${!svc.live ? `<p class="note">Most steps need an Anthropic key. <button class="link" data-open-settings>Add it in Settings</button></p>` : ""}
+    ${!svc.live ? `<p class="note">Most steps need Claude to do the reading: an Anthropic API key, or Claude Code on this computer. <button class="link" data-open-settings>Set it up in Settings</button></p>` : ""}
     <section class="next-up" id="next-up" aria-labelledby="next-up-title">
       ${next ? `<p class="next-label">Next up${nextStep?.state === "yours" || next.plan ? " · for you" : ""}</p>
         <h3 id="next-up-title">${esc(next.title)}</h3>
@@ -2279,7 +2280,7 @@ function estimateValue() {
   return runJob($("#estimate"), "Estimating…", async () => {
     if (STATIC) return notice("Estimate value and cost", `This online demo is read-only. <a href="${REPO}">Run it on your computer</a> to estimate your own roadmap.`);
     const { live } = await api("/api/status");
-    if (!live) return notice("Estimate value and cost", "This needs an Anthropic key. Add it in Settings.");
+    if (!live) return notice("Estimate value and cost", "This needs Claude set up to do the reading: an API key or Claude Code. Set it up in Settings.");
     try {
       const { id, estimated } = await api(`/api/books/${encodeURIComponent(bookId)}/economics`, { method: "POST" });
       await loadBooks(id);
@@ -2344,7 +2345,7 @@ function writeDirections() {
   return runJob($("#write-directions"), "Thinking…", async () => {
     if (STATIC) return notice("Suggest directions", `This online demo is read-only. To get directions for your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
     const { live } = await api("/api/status");
-    if (!live) return notice("Suggest directions", "This needs an Anthropic key. Add it in Settings.");
+    if (!live) return notice("Suggest directions", "This needs Claude set up to do the reading: an API key or Claude Code. Set it up in Settings.");
     try {
       const { id } = await api(`/api/books/${encodeURIComponent(bookId)}/directions`, { method: "POST" });
       await loadBooks(id);
@@ -2447,7 +2448,7 @@ function writeSummary() {
   return runJob($("#write-summary"), "Writing summary…", async () => {
     if (STATIC) return notice("Write summary", `This online demo is read-only. To summarise your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
     const { live } = await api("/api/status");
-    if (!live) return notice("Write summary", "Writing a summary needs an Anthropic key. Add it in Settings.");
+    if (!live) return notice("Write summary", "Writing a summary needs Claude set up to do the reading: an API key or Claude Code. Set it up in Settings.");
     try {
       const { id } = await api(`/api/books/${encodeURIComponent(bookId)}/summary`, { method: "POST" });
       await loadBooks(id);
@@ -2896,7 +2897,7 @@ function reassessBook() {
   return runJob($("#reassess"), "Re-assessing…", async () => {
     if (STATIC) return notice("Re-assess", `This online demo is read-only. To re-assess your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
     const { live } = await api("/api/status");
-    if (!live) return notice("Re-assess", "Re-assessing needs an Anthropic key. Add it in Settings.");
+    if (!live) return notice("Re-assess", "Re-assessing needs Claude set up to do the reading: an API key or Claude Code. Set it up in Settings.");
     try {
       const { id, questions } = await api(`/api/books/${encodeURIComponent(bookId)}/reassess`, { method: "POST" });
       await loadBooks(id, "steps");
@@ -3062,7 +3063,7 @@ $("#privacy-link").addEventListener("click", async () => {
 });
 $("#settings-close").addEventListener("click", () => $("#settings").close());
 
-const TEST_FOR = { ANTHROPIC_API_KEY: "anthropic", JIRA_API_TOKEN: "jira", GITHUB_TOKEN: "github", TAVILY_API_KEY: "tavily", BRAVE_API_KEY: "brave", EXA_API_KEY: "exa" };
+const TEST_FOR = { ROADMAP_UNDERWRITER_BACKEND: "claude-code", ANTHROPIC_API_KEY: "anthropic", JIRA_API_TOKEN: "jira", GITHUB_TOKEN: "github", TAVILY_API_KEY: "tavily", BRAVE_API_KEY: "brave", EXA_API_KEY: "exa" };
 
 async function openSettings() {
   if (STATIC) {
@@ -3091,8 +3092,8 @@ async function renderSetup(root, ids, messages = {}, redraw, { essentialOnly = f
     <div class="connector planned"><h3>${esc(c.name)}</h3><p>${esc(c.purpose)} Planned, not built yet.</p></div>` : `
     <div class="connector">
       <h3>${esc(c.name)}</h3>
-      <p>${esc(c.purpose)}${c.get_key ? ` <a href="${esc(c.get_key)}" target="_blank" rel="noopener noreferrer">${c.id === "jira" || c.id === "github" ? "Create a token" : "Get a key"}</a>` : ""}</p>
-      ${c.settings.filter((key) => !essentialOnly || !byKey[key].default).map((key) => settingRow(byKey[key], c.id, messages[key])).join("")}
+      <p>${esc(c.purpose)}${c.get_key ? ` <a href="${esc(c.get_key)}" target="_blank" rel="noopener noreferrer">${c.id === "jira" || c.id === "github" ? "Create a token" : c.get_claude_code ? "Get an API key" : "Get a key"}</a>` : ""}${c.get_claude_code ? ` · <a href="${esc(c.get_claude_code)}" target="_blank" rel="noopener noreferrer">Install Claude Code</a>` : ""}</p>
+      ${c.settings.filter((key) => !essentialOnly || !byKey[key].default || byKey[key].essential).map((key) => settingRow(byKey[key], c.id, messages[key])).join("")}
     </div>`).join("");
   const again = (m) => redraw(m);
   root.querySelectorAll("[data-save]").forEach((el) => el.addEventListener("click", () => saveSetting(el.dataset.save, root, again)));
@@ -3105,8 +3106,9 @@ async function renderSetup(root, ids, messages = {}, redraw, { essentialOnly = f
 const isSetUp = (data, id) => (REQUIRED[id] || []).every((k) => data.settings.find((x) => x.key === k)?.set);
 
 function settingRow(x, connector, msg) {
+  const label = (c) => x.choice_labels?.[c] || (c === "on" ? "On" : c === "off" ? "Off" : c);
   const state = x.choices
-    ? `<span class="${(x.display || x.default) === "off" ? "state-off" : "state-on"}">${(x.display || x.default) === "off" ? "Off" : "On"}</span>`
+    ? `<span class="${(x.display || x.default) === "off" ? "state-off" : "state-on"}">${esc(label(x.display || x.default).split(":")[0])}</span>`
     : x.set
     ? `<span class="state-on">${x.secret ? "Set" : "Using"}</span> <code>${esc(x.display)}</code>${x.source === "environment" ? " (from your system environment)" : ""}${x.looks_right === false ? ` <span class="vendor-note">This doesn't look like ${x.key.startsWith("TAVILY") ? "a Tavily key" : x.key.startsWith("JIRA") ? "an Atlassian API token, which starts with ATATT" : "an Anthropic key"}.</span>` : ""}`
     : x.default ? `<span class="state-off">Default</span> <code>${esc(x.default)}</code>` : `<span class="state-off">Not set</span>`;
@@ -3115,11 +3117,11 @@ function settingRow(x, connector, msg) {
       <p class="setting-state">${esc(x.label)}: ${state}</p>
       <div class="setting-row">
         ${x.choices
-          ? `<select data-key="${x.key}" aria-label="${esc(x.label)}">${x.choices.map((c) => `<option value="${c}" ${(x.display || x.default) === c ? "selected" : ""}>${c === "on" ? "On" : c === "off" ? "Off" : esc(c)}</option>`).join("")}</select>`
+          ? `<select data-key="${x.key}" aria-label="${esc(x.label)}">${x.choices.map((c) => `<option value="${c}" ${(x.display || x.default) === c ? "selected" : ""}>${esc(label(c))}</option>`).join("")}</select>`
           : `<input data-key="${x.key}" type="${x.secret ? "password" : "text"}" autocomplete="off" spellcheck="false"
           aria-label="${esc(x.label)}" placeholder="${x.secret ? (x.set ? "Paste a new key to replace it" : "Paste your key") : esc(x.default || x.placeholder || "")}">`}
         <button type="button" class="btn" data-save="${x.key}">Save</button>
-        ${x.set && TEST_FOR[x.key] ? `<button type="button" class="btn quiet" data-test="${TEST_FOR[x.key]}" data-key="${x.key}">Test</button>` : ""}
+        ${(x.set || x.essential) && TEST_FOR[x.key] ? `<button type="button" class="btn quiet" data-test="${TEST_FOR[x.key]}" data-key="${x.key}">${x.key === "ROADMAP_UNDERWRITER_BACKEND" ? "Check Claude Code" : "Test"}</button>` : ""}
         ${x.source === ".env" ? `<button type="button" class="btn quiet" data-remove="${x.key}">${x.secret ? "Remove" : "Reset"}</button>` : ""}
       </div>
       <p class="setting-msg ${msg?.ok ? "ok" : "bad"}" role="status">${esc(msg?.text || "")}</p>
@@ -3165,7 +3167,7 @@ function mapCompetitors(btn) {
   return runJob(btn, "Mapping competitors…", async () => {
     if (STATIC) return notice("Map competitors", `This online demo is read-only. Its competitor map is already shown under Competitors. To map your own, <a href="${REPO}">run it on your computer</a>.`);
     const { web } = await api("/api/status");
-    if (!web) return notice("Map competitors", "Mapping competitors needs an Anthropic key and a search source (Tavily, Brave, Exa or Hacker News). Set them up in Settings.");
+    if (!web) return notice("Map competitors", "Mapping competitors needs Claude set up to do the reading and a search source (Tavily, Brave, Exa or Hacker News). Set them up in Settings.");
     try {
       const { id, competitors } = await api(`/api/books/${encodeURIComponent(bookId)}/competitors`, { method: "POST" });
       await loadBooks(id, "competitors");
@@ -3183,7 +3185,7 @@ function findEvidence(btn) {
   return runJob(btn, "Searching…", async () => {
     if (STATIC) return notice("Find evidence online", `This online demo is read-only. Its last search is already shown: open the Now bet to see the flag. To search for your own roadmap, <a href="${REPO}">run it on your computer</a>.`);
     const { web } = await api("/api/status");
-    if (!web) return notice("Find evidence online", "This needs an Anthropic key and a search source (Tavily, Brave, Exa or Hacker News). Set them up in Settings.");
+    if (!web) return notice("Find evidence online", "This needs Claude set up to do the reading and a search source (Tavily, Brave, Exa or Hacker News). Set them up in Settings.");
     try {
       const { id, flags } = await api(`/api/books/${encodeURIComponent(bookId)}/check`, { method: "POST" });
       await loadBooks(id);
@@ -3210,7 +3212,7 @@ async function drawAnthropicSetup(messages = {}) {
   $("#upload-go").disabled = !live;
   $("#live-note").innerHTML = live
     ? "Start from an idea, write your roadmap in, or upload the documents behind it. The model finds each bet and what it depends on, then checks the evidence. Usually under a minute."
-    : "Assessing a roadmap needs an Anthropic key. Paste it here; it's saved on this computer. The demo works without one.";
+    : "Claude needs to do the reading. Paste an Anthropic API key, or choose Claude Code on this computer to use your own Claude plan. The demo works without either.";
   if (live && !Object.keys(messages).length) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
   await renderSetup(box, ["anthropic"], messages, drawAnthropicSetup, { essentialOnly: true });

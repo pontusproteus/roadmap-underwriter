@@ -33,7 +33,7 @@ def test_unknown_and_unsafe_book_ids_404():
 
 def test_underwrite_refuses_without_key(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    assert client.get("/api/status").json() == {"live": False, "web": False}
+    assert client.get("/api/status").json() == {"live": False, "web": False, "backend": None}
     res = client.post("/api/underwrite", data={"project": "x"}, files={"files": ("a.md", b"# A\ntext")})
     assert res.status_code == 400
 
@@ -48,6 +48,10 @@ def _live(monkeypatch, tmp_path, captured):
             return {"bets": [{"title": "Pay by bank", "horizon": "now", "case": "", "assumptions": []}]}
 
     monkeypatch.setattr(web_app, "live_enabled", lambda: True)
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
     monkeypatch.setattr(web_app, "DATA", tmp_path)
     monkeypatch.setattr(llm_module, "AnthropicLLM", Fake)
 

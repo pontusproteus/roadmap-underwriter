@@ -183,6 +183,10 @@ def test_import_api_and_assessing_imported_items(monkeypatch, tmp_path):
             return {"bets": [{"title": "Pay by bank", "horizon": "now", "case": "", "assumptions": []}], "questions": []}
 
     monkeypatch.setattr(web_app, "live_enabled", lambda: True)
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
     monkeypatch.setattr(web_app, "DATA", tmp_path)
     monkeypatch.setattr(llm_module, "AnthropicLLM", Fake)
     res = client.post("/api/underwrite", data={"project": "Acme", "imported": json.dumps(loaded["items"]), "import_source": loaded["source"],

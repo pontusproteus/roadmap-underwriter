@@ -97,6 +97,8 @@ def test_customer_api(monkeypatch, tmp_path):
     a, raw = suggest(book)
     monkeypatch.setattr(web_app, "DATA", tmp_path)
     monkeypatch.setattr(web_app, "live_enabled", lambda: True)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
     monkeypatch.setattr(llm_module, "AnthropicLLM", lambda: RecordedLLM(raw))
     client = TestClient(web_app.app, base_url="http://127.0.0.1:8000", headers={"X-Roadmap-Underwriter": "1"})
     res = client.post("/api/books/demo/customer-evidence", data={"kind": "interview", "trust": "medium"},

@@ -128,12 +128,12 @@ def main() -> None:
 
     elif args.command == "check":
         from roadmap_underwriter.connectors import combined_search, enabled_sources
-        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+        from roadmap_underwriter.llm import describe_error, make_llm
         from roadmap_underwriter.monitor import check_web
 
         book = Book.model_validate_json(read_text(args.file))
         try:
-            flags = check_web(book, AnthropicLLM(), combined_search(enabled_sources()))
+            flags = check_web(book, make_llm(), combined_search(enabled_sources()))
         except RuntimeError as exc:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
@@ -150,11 +150,11 @@ def main() -> None:
     elif args.command == "competitors":
         from roadmap_underwriter.connectors import combined_search, enabled_sources
         from roadmap_underwriter.landscape import map_competitors
-        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+        from roadmap_underwriter.llm import describe_error, make_llm
 
         book = Book.model_validate_json(read_text(args.file))
         try:
-            competitors = map_competitors(book, AnthropicLLM(), combined_search(enabled_sources()))
+            competitors = map_competitors(book, make_llm(), combined_search(enabled_sources()))
         except RuntimeError as exc:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
@@ -172,11 +172,11 @@ def main() -> None:
 
     elif args.command == "economics":
         from roadmap_underwriter.economics import estimate_economics, portfolio
-        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+        from roadmap_underwriter.llm import describe_error, make_llm
 
         book = Book.model_validate_json(read_text(args.file))
         try:
-            estimate_economics(book, AnthropicLLM())
+            estimate_economics(book, make_llm())
         except RuntimeError as exc:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
@@ -191,11 +191,11 @@ def main() -> None:
 
     elif args.command == "directions":
         from roadmap_underwriter.directions import ANGLES, write_directions
-        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+        from roadmap_underwriter.llm import describe_error, make_llm
 
         book = Book.model_validate_json(read_text(args.file))
         try:
-            d = write_directions(book, AnthropicLLM())
+            d = write_directions(book, make_llm())
         except RuntimeError as exc:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
@@ -206,12 +206,12 @@ def main() -> None:
         print("Ideas to consider, not findings.")
 
     elif args.command == "summary":
-        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+        from roadmap_underwriter.llm import describe_error, make_llm
         from roadmap_underwriter.summary import write_summary
 
         book = Book.model_validate_json(read_text(args.file))
         try:
-            s = write_summary(book, AnthropicLLM())
+            s = write_summary(book, make_llm())
         except RuntimeError as exc:
             raise SystemExit(f"error: {exc}") from None
         except Exception as exc:
@@ -233,13 +233,13 @@ def main() -> None:
         import tempfile
 
         from roadmap_underwriter import evals
-        from roadmap_underwriter.llm import AnthropicLLM, describe_error
+        from roadmap_underwriter.llm import describe_error, make_llm
 
         cases = evals.load_cases(args.cases)
         if not cases:
             raise SystemExit(f"error: no cases found in {args.cases}")
         try:
-            llm = AnthropicLLM()
+            llm = make_llm()
         except RuntimeError as exc:
             raise SystemExit(f"error: {exc}") from None
         print(f"Running {len(cases)} cases with {llm.model}. Each is one model call.\n")
@@ -260,13 +260,13 @@ def main() -> None:
 
     elif args.command == "underwrite":
         from roadmap_underwriter.ingest import ingest
-        from roadmap_underwriter.llm import AnthropicLLM
+        from roadmap_underwriter.llm import make_llm
         from roadmap_underwriter.underwriter import citation_report, underwrite
 
         paths = args.paths or [DEMO_DOCS]
         project = args.project or ("Ledgerly (demo)" if not args.paths else Path(paths[0]).stem)
         try:
-            llm = AnthropicLLM()
+            llm = make_llm()
             signals = ingest(paths)
         except (RuntimeError, ValueError) as exc:
             raise SystemExit(f"error: {exc}") from None

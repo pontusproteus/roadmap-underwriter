@@ -16,7 +16,18 @@ Everything Roadmap Underwriter does, in the order you'd use it. For installing i
 
 ## Add your keys
 
-Open the app, select **Settings**, paste your Anthropic key and select **Save**. **Test** checks the key with Anthropic without using any credit. Add a web search key the same way if you want to find evidence online and map competitors: [Tavily](https://tavily.com), [Brave Search](https://brave.com/search/api/) or [Exa](https://exa.ai), or several. Each one you add is searched alongside the others, and a page two of them find counts once. Brave searches its own index, so it fills gaps the others miss; Exa searches by meaning, which is good at finding products like yours for the competitor map. The free tiers are enough for one person (Brave asks for a card, and its monthly credit covers about 1,000 searches; set any top-up to zero). **Test** beside each key runs one search.
+### Who does the reading
+
+Claude reads your documents, finds the bets and picks the quotes; fixed rules do the scoring. There are two ways to give the app Claude:
+
+- **Claude Code on this computer, with your own Claude plan.** Install [Claude Code](https://claude.com/claude-code), run `claude` once in a terminal and sign in with your Claude account. The app runs your Claude Code with no tools and in an empty folder, only to read and answer, and never sees your sign-in. Usage counts toward your plan's limits, and nothing extra is billed. On Windows, use the native installer rather than npm.
+- **An Anthropic API key.** Paste it in **Settings** and select **Save**. **Test** checks the key with Anthropic without using any credit. You pay per use: a typical roadmap costs a few pence.
+
+**How Claude does the reading** in **Settings** chooses between them. *Automatic* uses an API key if you've added one, otherwise Claude Code. **Check Claude Code** tells you whether it's installed and signed in, without using anything. Assessments are the same either way. Claude Code is usually slower, because it starts up for each step.
+
+### Search keys
+
+ Add a web search key if you want to find evidence online and map competitors: [Tavily](https://tavily.com), [Brave Search](https://brave.com/search/api/) or [Exa](https://exa.ai), or several. Each one you add is searched alongside the others, and a page two of them find counts once. Brave searches its own index, so it fills gaps the others miss; Exa searches by meaning, which is good at finding products like yours for the competitor map. The free tiers are enough for one person (Brave asks for a card, and its monthly credit covers about 1,000 searches; set any top-up to zero). **Test** beside each key runs one search.
 
 Keys take effect straight away, with no restart. They're saved in the `.env` file in the folder you started the app from, so you can also edit that file directly (`.env.example` shows the format). Settings shows a shortened version of each key; the full key never goes back to the browser. **Remove** deletes a key from `.env`.
 

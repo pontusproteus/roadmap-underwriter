@@ -4,6 +4,13 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 042 — Claude Code on your computer can do the reading
+
+**Date:** 2026-12-30
+**Decision:** Besides an Anthropic API key, the app can use the user's own Claude Code, installed and signed in by them, to do every model step. It runs the unmodified `claude -p` with structured output, no tools, no MCP servers and an empty working folder, and without the app's API key in its environment. The app never handles the Claude sign-in. "Automatic" prefers an API key, then Claude Code.
+**Why:** Most people who'd use this already pay for a Claude plan. Asking them for a separate, pay-per-use API key was the biggest cost and setup hurdle. It stays in the app, so the record and the GUI are unchanged.
+**Trade-off:** Slower (Claude Code starts up for each step), and usage counts toward the user's plan limits. Web search still needs a search key, or Hacker News, which needs none.
+
 ## 041 — Use it from Claude, with the app as the record
 
 **Date:** 2026-12-30

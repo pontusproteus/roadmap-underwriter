@@ -70,13 +70,20 @@ def demo_book() -> Book:
 
 
 def live_enabled() -> bool:
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        return False
-    try:
-        import anthropic  # noqa: F401
-    except ImportError:
-        return False
-    return True
+    """Whether something can do the reading: an API key (with the client installed) or Claude Code."""
+    from roadmap_underwriter.llm import backend
+
+    which = backend()
+    if which == "api":
+        try:
+            import anthropic  # noqa: F401
+        except ImportError:
+            return False
+    return which is not None
+
+
+NOT_LIVE = ("Nothing is set up to do the reading yet. Add an Anthropic API key, or choose Claude Code on this "
+            "computer, in Settings.")
 
 
 def _slug(text: str) -> str:
@@ -97,7 +104,9 @@ def web_enabled() -> bool:
 
 @app.get("/api/status")
 def status() -> dict:
-    return {"live": live_enabled(), "web": web_enabled()}
+    from roadmap_underwriter.llm import backend
+
+    return {"live": live_enabled(), "web": web_enabled(), "backend": backend()}
 
 
 @app.get("/api/books")
@@ -166,8 +175,8 @@ def underwrite_documents(
     files: list[UploadFile] | None = File(None),
 ) -> dict:
     if not live_enabled():
-        raise HTTPException(400, "Assessing a roadmap needs an Anthropic key. Add it in Settings.")
-    from roadmap_underwriter.llm import AnthropicLLM, describe_error
+        raise HTTPException(400, NOT_LIVE)
+    from roadmap_underwriter.llm import describe_error, make_llm
 
     with tempfile.TemporaryDirectory() as tmp:
         saved = []
@@ -220,7 +229,7 @@ def underwrite_documents(
             raise HTTPException(400, "Those files contain no readable text.")
         try:
             book = underwrite(
-                signals, AnthropicLLM(), project=project.strip() or "Untitled project",
+                signals, make_llm(), project=project.strip() or "Untitled project",
                 stage=_stage(stage), goal=goal[:500], idea=bool(idea.strip()),
                 stakes=stakes if stakes in ("side", "team", "company") else "",
                 build=build if build in ("solo-ai", "small", "large") else "",
@@ -284,19 +293,19 @@ def _run_web_job(book_id: str, job, needs_web: bool = True) -> tuple[str, Book, 
 def _run_web_job_unlocked(book_id: str, job, needs_web: bool) -> tuple[str, Book, object]:
     """Run a model job (web check, competitor map, summary) on a book and save it."""
     if not live_enabled():
-        raise HTTPException(400, "This needs an Anthropic key. Add it in Settings.")
+        raise HTTPException(400, NOT_LIVE)
     if needs_web and not web_enabled():
         raise HTTPException(400, "This needs a search source. Add a Tavily key or turn on Hacker News in Settings.")
-    from roadmap_underwriter.llm import AnthropicLLM, describe_error
+    from roadmap_underwriter.llm import describe_error, make_llm
 
     book = get_book(book_id).model_copy(deep=True)
     try:
         if needs_web:
             from roadmap_underwriter.connectors import combined_search, enabled_sources
 
-            result = job(book, AnthropicLLM(), combined_search(enabled_sources()))
+            result = job(book, make_llm(), combined_search(enabled_sources()))
         else:
-            result = job(book, AnthropicLLM())
+            result = job(book, make_llm())
     except RuntimeError as exc:  # connector and model errors are already user-readable
         raise HTTPException(502, str(exc)) from exc
     except Exception as exc:
@@ -832,6 +841,18 @@ def test_board_service(service: str) -> dict:
 
     if service == "anthropic":  # this route is matched first, so hand over
         return test_anthropic()
+    if service == "claude-code":
+        from roadmap_underwriter.llm import claude_code_status
+
+        st = claude_code_status()
+        if not st["found"]:
+            raise HTTPException(502, "Claude Code isn't installed on this computer, or isn't on your PATH. "
+                                     "Install it from claude.com/claude-code, then run `claude` once and sign in.")
+        if not st["signed_in"]:
+            raise HTTPException(502, "Claude Code is installed but not signed in. Open a terminal, run `claude`, "
+                                     "and sign in with your Claude account.")
+        how = {"claude.ai": "your Claude account", "oauth_token": "your Claude account"}.get(st["how"] or "", st["how"] or "")
+        return {"ok": True, "message": f"Claude Code is ready, signed in with {how}. Nothing was used to check."}
     if service in ("tavily", "brave", "exa"):
         try:
             if service == "tavily":

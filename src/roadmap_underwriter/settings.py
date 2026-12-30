@@ -14,6 +14,13 @@ from pathlib import Path
 from roadmap_underwriter.llm import DEFAULT_MODEL
 
 SETTINGS: dict[str, dict] = {
+    "ROADMAP_UNDERWRITER_BACKEND": {
+        "label": "How Claude does the reading", "secret": False, "default": "auto", "essential": True,
+        "choices": ["auto", "api", "claude-code"],
+        "choice_labels": {"auto": "Automatic: an API key if you've added one, otherwise Claude Code",
+                          "api": "Anthropic API key (pay per use)",
+                          "claude-code": "Claude Code on this computer (your Claude plan)"},
+    },
     "ANTHROPIC_API_KEY": {"label": "Anthropic API key", "secret": True, "prefix": "sk-ant-"},
     "TAVILY_API_KEY": {"label": "Tavily API key", "secret": True, "prefix": "tvly-"},
     "BRAVE_API_KEY": {"label": "Brave Search API key", "secret": True},
@@ -29,10 +36,13 @@ SETTINGS: dict[str, dict] = {
 CONNECTORS = [
     {
         "id": "anthropic",
-        "name": "Anthropic",
-        "purpose": "Reads your roadmap, assesses each bet and writes summaries.",
-        "settings": ["ANTHROPIC_API_KEY", "ROADMAP_UNDERWRITER_MODEL"],
+        "name": "Claude",
+        "purpose": "Reads your roadmap, assesses each bet and writes summaries. Use an Anthropic API key, or Claude "
+        "Code on this computer signed in with your own Claude plan: then nothing extra is billed, and it counts "
+        "toward your plan's usage.",
+        "settings": ["ROADMAP_UNDERWRITER_BACKEND", "ANTHROPIC_API_KEY", "ROADMAP_UNDERWRITER_MODEL"],
         "get_key": "https://console.anthropic.com/settings/keys",
+        "get_claude_code": "https://claude.com/claude-code",
     },
     {
         "id": "tavily",
@@ -170,6 +180,9 @@ def status() -> dict:
             item["default"] = meta["default"]
         if "choices" in meta:
             item["choices"] = meta["choices"]
+            item["choice_labels"] = meta.get("choice_labels", {})
+        if meta.get("essential"):
+            item["essential"] = True
         if "placeholder" in meta:
             item["placeholder"] = meta["placeholder"]
         settings.append(item)

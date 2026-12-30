@@ -25,7 +25,10 @@ It doesn't decide for you, replace talking to customers, or sync back to Jira. I
 
 ## Run it yourself
 
-You need Python 3.11 or later, and an [Anthropic API key](https://console.anthropic.com/) to assess your own roadmap (a typical roadmap costs a few pence; the demo needs no key).
+You need Python 3.11 or later, and one of these for Claude to do the reading (the demo needs neither):
+
+- **Your Claude plan:** if you have [Claude Code](https://claude.com/claude-code) installed and signed in, the app uses it, so assessments count toward your plan's usage and nothing extra is billed.
+- **An [Anthropic API key](https://console.anthropic.com/):** pay per use; a typical roadmap costs a few pence.
 
 ```bash
 git clone https://github.com/pontusproteus/roadmap-underwriter
@@ -36,11 +39,11 @@ pip install -e ".[web,llm,pdf]"
 roadmap-underwriter serve
 ```
 
-Open **http://127.0.0.1:8000** and select **New roadmap**. It asks for your Anthropic key the first time, and for Jira or GitHub access if you import from them; everything is saved on your computer. Search keys ([Tavily](https://tavily.com), [Brave](https://brave.com/search/api/) or [Exa](https://exa.ai)) are optional and live in **Settings**.
+Open **http://127.0.0.1:8000** and select **New roadmap**. If it doesn't find Claude Code, it asks for an API key or how you'd like Claude to do the reading, and for Jira or GitHub access if you import from them; everything is saved on your computer. Search keys ([Tavily](https://tavily.com), [Brave](https://brave.com/search/api/) or [Exa](https://exa.ai)) are optional and live in **Settings**.
 
 To update: `git pull`, then run the `pip install` line again.
 
-**What leaves your computer:** your roadmap text goes to Anthropic when you assess it, and search queries (never your documents) go to the search services you turn on. Jira and GitHub are only read when you import, and only written to when you post a comment you've seen. If you use it from Claude, what a chat reads from your roadmap becomes part of that chat. Roadmaps are saved in a local `books/` folder and keys in `.env`. No accounts, no analytics. [The full list](docs/guide.md#what-leaves-your-computer).
+**What leaves your computer:** your roadmap text goes to Anthropic when you assess it (through your API key or your own Claude Code), and search queries (never your documents) go to the search services you turn on. Jira and GitHub are only read when you import, and only written to when you post a comment you've seen. If you use it from Claude, what a chat reads from your roadmap becomes part of that chat. Roadmaps are saved in a local `books/` folder and keys in `.env`. No accounts, no analytics. [The full list](docs/guide.md#what-leaves-your-computer).
 
 ## Use it from Claude
 

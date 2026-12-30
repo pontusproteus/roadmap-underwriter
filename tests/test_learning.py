@@ -137,6 +137,10 @@ def test_api_experiments_and_idea(monkeypatch, tmp_path):
                                                "confidence": 0.4, "unstated": False, "evidence": []}]}]}
 
     monkeypatch.setattr(web_app, "live_enabled", lambda: True)
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
     monkeypatch.setattr(web_app, "DATA", tmp_path)
     monkeypatch.setattr(llm_module, "AnthropicLLM", Fake)
 

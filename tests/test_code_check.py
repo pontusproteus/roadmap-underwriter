@@ -136,6 +136,8 @@ def test_code_api(monkeypatch, tmp_path):
 
     monkeypatch.setattr(web_app, "DATA", tmp_path)
     monkeypatch.setattr(web_app, "live_enabled", lambda: True)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
     client = TestClient(web_app.app, base_url="http://127.0.0.1:8000", headers={"X-Roadmap-Underwriter": "1"})
     assert client.post("/api/books/demo/code").status_code == 400, "off until turned on"
     res = client.patch("/api/books/demo/code-repo", json={"repo": "https://github.com/acme/ledgerly"})
