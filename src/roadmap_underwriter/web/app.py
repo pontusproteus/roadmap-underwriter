@@ -104,9 +104,11 @@ def web_enabled() -> bool:
 
 @app.get("/api/status")
 def status() -> dict:
-    from roadmap_underwriter.llm import backend
+    from roadmap_underwriter.llm import backend, claude_code_path
 
-    return {"live": live_enabled(), "web": web_enabled(), "backend": backend()}
+    return {"live": live_enabled(), "web": web_enabled(), "backend": backend(),
+            "claude_code": bool(claude_code_path()),
+            "choice": os.environ.get("ROADMAP_UNDERWRITER_BACKEND", "auto")}
 
 
 @app.get("/api/books")

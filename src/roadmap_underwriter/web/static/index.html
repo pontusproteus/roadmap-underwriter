@@ -3208,11 +3208,15 @@ $("#books").addEventListener("change", (e) => {
 // access when you pick Import. Optional connections (search) stay in Settings.
 async function drawAnthropicSetup(messages = {}) {
   const box = $("#setup-anthropic");
-  const { live } = await api("/api/status");
+  const { live, choice, claude_code } = await api("/api/status");
   $("#upload-go").disabled = !live;
   $("#live-note").innerHTML = live
     ? "Start from an idea, write your roadmap in, or upload the documents behind it. The model finds each bet and what it depends on, then checks the evidence. Usually under a minute."
-    : "Claude needs to do the reading. Paste an Anthropic API key, or choose Claude Code on this computer to use your own Claude plan. The demo works without either.";
+    : choice === "claude-code" && !claude_code
+      ? "Claude Code is chosen but wasn't found on this computer. Install it from claude.com/claude-code and run <code>claude</code> once to sign in, then close and reopen the terminal you start this app from, and start the app again. Or paste an API key below."
+      : choice === "api"
+        ? "This is set to use an Anthropic API key. Paste one below, or switch to Claude Code to use your own Claude plan."
+        : "Claude needs to do the reading. Claude Code wasn't found on this computer, so paste an Anthropic API key, or install Claude Code (claude.com/claude-code) to use your own Claude plan. The demo works without either.";
   if (live && !Object.keys(messages).length) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
   await renderSetup(box, ["anthropic"], messages, drawAnthropicSetup, { essentialOnly: true });

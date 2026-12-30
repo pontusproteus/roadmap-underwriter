@@ -106,8 +106,17 @@ def claude_code_path() -> str | None:
     import shutil
 
     # On Windows, prefer the native claude.exe over an npm claude.cmd wrapper, which mangles quoted arguments.
-    return os.environ.get("ROADMAP_UNDERWRITER_CLAUDE_PATH") or (os.name == "nt" and shutil.which("claude.exe")) \
+    found = os.environ.get("ROADMAP_UNDERWRITER_CLAUDE_PATH") or (os.name == "nt" and shutil.which("claude.exe")) \
         or shutil.which("claude")
+    if found:
+        return found
+    # The installer puts it here, but a terminal opened before installing won't have it on its PATH yet.
+    home = os.path.expanduser("~")
+    for p in (os.path.join(home, ".local", "bin", "claude.exe" if os.name == "nt" else "claude"),
+              os.path.join(home, ".claude", "local", "claude.exe" if os.name == "nt" else "claude")):
+        if os.path.isfile(p):
+            return p
+    return None
 
 
 def _claude_env() -> dict[str, str]:

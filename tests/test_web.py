@@ -33,7 +33,8 @@ def test_unknown_and_unsafe_book_ids_404():
 
 def test_underwrite_refuses_without_key(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    assert client.get("/api/status").json() == {"live": False, "web": False, "backend": None}
+    st = client.get("/api/status").json()
+    assert (st["live"], st["web"], st["backend"]) == (False, False, None)
     res = client.post("/api/underwrite", data={"project": "x"}, files={"files": ("a.md", b"# A\ntext")})
     assert res.status_code == 400
 

@@ -105,3 +105,19 @@ def test_app_assesses_with_claude_code_and_no_key(monkeypatch, tmp_path):
     assert st["live"] and st["backend"] == "claude-code"
     client.post("/api/books/demo/summary")
     assert used
+
+
+def test_finds_claude_where_the_installer_puts_it(monkeypatch, tmp_path):
+    import os
+    import shutil
+
+    from conftest import REAL_CLAUDE_CODE_PATH as find
+
+    monkeypatch.delenv("ROADMAP_UNDERWRITER_CLAUDE_PATH", raising=False)
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setattr(os.path, "expanduser", lambda p: str(tmp_path))
+    assert find() is None
+    exe = tmp_path / ".local" / "bin" / ("claude.exe" if os.name == "nt" else "claude")
+    exe.parent.mkdir(parents=True)
+    exe.write_text("")
+    assert find() == str(exe)
