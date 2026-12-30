@@ -11,6 +11,7 @@ Everything Roadmap Underwriter does, in the order you'd use it. For installing i
 - [Correct what the model got wrong](#correct-what-the-model-got-wrong)
 - [Jira and GitHub](#jira-and-github), [Customer evidence](#customer-evidence), [Your own notes](#add-evidence-from-your-own-conversations)
 - [Map competitors](#map-competitors), [Executive summary](#executive-summary), [Ideas to consider](#ideas-to-consider), [Value vs cost](#value-vs-cost)
+- [Use it from Claude](#use-it-from-claude)
 - [How it works](#how-it-works), [What leaves your computer](#what-leaves-your-computer), [Command line](#command-line), [If something goes wrong](#if-something-goes-wrong)
 
 ## Add your keys
@@ -209,6 +210,54 @@ The chart puts each bet's value against its confidence, and the table suggests w
 
 Within each group, the bets losing the most value per team-week of delay come first. The suggestions are relative to the rest of the roadmap, so changing one bet's numbers can move another. None of this changes a rating: a valuable bet can still rest on weak evidence, and the point is to see both.
 
+
+## Use it from Claude
+
+From a chat in the Claude desktop app, you can ask about your roadmaps and add what you've learned without opening the app. The app stays the record: the chat gives short answers with a link to the bet, and anything you add shows up in the app.
+
+What a chat can do:
+
+- **Read:** list your roadmaps, see each bet's rating and call, open one bet with what would change the call and the quoted evidence, see the riskiest assumptions and your tests.
+- **Add, in your words:** context or a correction (for the roadmap or one bet), a note from a conversation on an assumption, with how much you trust it, and a test result.
+- **Not:** change a rating or a status, edit or delete bets, run an assessment, or search the web. Ratings still come from the same fixed rules, so a chat can't argue a bet up; evidence is the only way to move one. Assessing, searching and mapping competitors happen in the app, with your keys.
+
+It runs on your computer and reads the same `books` folder as the app, with no keys and no model calls of its own. What a chat reads from your roadmap is sent to Anthropic as part of that chat, like anything else you share in it. If the app is open when Claude adds something, the app shows **Show the latest**. If a job is running on that roadmap in the app, Claude is asked to wait until it finishes.
+
+### Set it up
+
+You need the **Claude desktop app** (a chat on claude.ai in a browser can't reach your computer), and the app installed as in the [README](../README.md#run-it-yourself).
+
+1. With `(.venv)` showing, add the connector's package:
+   ```bash
+   pip install -e ".[web,llm,pdf,mcp]"
+   ```
+2. From the folder you start the app in, print the setting with this computer's paths:
+   ```bash
+   roadmap-underwriter mcp --print-config
+   ```
+   It prints a short block starting `"mcpServers"`, with the full path to your Python and your `books` folder.
+3. In the Claude desktop app, open **Settings**, select **Desktop app**, then **Manage** next to **Extensions**, and scroll to **Local MCP servers**. Select **Edit config** and open `claude_desktop_config.json` in a text editor.
+4. Paste the `"roadmap-underwriter"` entry inside the existing `"mcpServers"` block, or the whole `"mcpServers"` block inside the file's outer braces if there isn't one. Add a comma between entries.
+5. Quit the Claude desktop app completely and reopen it. Closing the window isn't enough.
+6. In a new chat, check that **roadmap-underwriter** is switched on in the **+** menu, then ask *"What roadmaps do I have?"*
+
+To add the skill, which tells Claude how to answer and what to file where: download [roadmap-underwriter.skill](https://pontusproteus.github.io/roadmap-underwriter/roadmap-underwriter.skill), go to [claude.ai/plugins](https://claude.ai/plugins), select **Add**, then **Upload plugin**. On an individual plan, "Code execution and file creation" needs to be on in **Settings › Capabilities**. The connector works without the skill; the skill makes the answers shorter and the filing more careful.
+
+### Things to try
+
+- *"How's my roadmap looking?"*
+- *"What would change the call on the open-banking bet?"*
+- *"I spoke to two payers today. Both said they'd trust a bank-branded flow. Add that."*
+- *"We ran the pricing test: 4 of 10 clicked through. Record it."*
+
+### If it doesn't work
+
+| What you see | What to do |
+|---|---|
+| **roadmap-underwriter** isn't in the **+** menu | Quit and reopen the desktop app. If it's still missing, the config file has a mistake: a notice usually names the line. Check the commas and that each backslash in a Windows path is doubled (`--print-config` does this for you). |
+| It shows as **Failed** | Select it to see the error. `No module named mcp` means step 1 was missed. |
+| *"No roadmaps of yours in …"* | The `--data` path isn't the app's `books` folder. Run `--print-config` again from the folder you start the app in, or pass `--data` with the full path. |
+| Links from the chat don't open | The app needs to be running (`roadmap-underwriter serve`). If you run it on another port, add `--app-url http://127.0.0.1:PORT` to the config's `args`. |
 
 ## How it works
 

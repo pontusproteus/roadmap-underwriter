@@ -4,6 +4,13 @@ Lightweight records of significant product and technical decisions. Newest first
 
 ---
 
+## 041 — Use it from Claude, with the app as the record
+
+**Date:** 2026-12-30
+**Decision:** A local MCP server (`roadmap-underwriter mcp`) and a skill let a chat in the Claude desktop app read your roadmaps and add context, notes and test results. It can't change ratings or statuses, edit bets, run an assessment or search; it makes no model calls. Answers are short and link to the bet in the app, and the app shows when a roadmap was changed from outside. A lock file shared with the app stops the two from saving over each other.
+**Why:** The tool exists because chat is a poor place to keep product decisions: answers scroll away and nothing stays structured. But chat is a quick place to ask a question or note what a customer just said. So the chat writes into the record rather than becoming it, and the same rules score whatever it adds.
+**Trade-off:** Desktop app only, since the server runs on your computer. Adding the connector's package and pasting a config entry is one more setup step, so it's optional.
+
 ## 040 — What's at stake, how it's built, and less up front
 
 **Date:** 2026-12-29

@@ -78,11 +78,39 @@ def main() -> None:
     ev.add_argument("--cases", type=Path, default=Path("evals/cases"))
     ev.add_argument("--out", type=Path, default=Path("evals/results"))
 
+    mcp = sub.add_parser("mcp", help="Run the Claude connector (the Claude desktop app starts this for you)")
+    mcp.add_argument("--data", type=Path, help="Your roadmaps folder, as a full path (the app's books folder)")
+    mcp.add_argument("--app-url", default=None, help="Where the app runs, for links back to it (default http://127.0.0.1:8000)")
+    mcp.add_argument("--print-config", action="store_true",
+                     help="Print the entry to paste into the Claude desktop app's config, with this computer's paths")
+
     serve = sub.add_parser("serve", help="Open the web app")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
 
     args = parser.parse_args()
+
+    if args.command == "mcp" and args.print_config:
+        import json
+        import sys
+
+        data = (args.data or Path(os.environ.get("ROADMAP_UNDERWRITER_DATA", "books"))).resolve()
+        entry = {"command": sys.executable, "args": ["-m", "roadmap_underwriter", "mcp", "--data", str(data)]}
+        if args.app_url:
+            entry["args"] += ["--app-url", args.app_url]
+        print(json.dumps({"mcpServers": {"roadmap-underwriter": entry}}, indent=2))
+        if not data.exists():
+            print(f"\nNote: {data} doesn't exist yet. Run this from the folder you start the app in, or pass --data.",
+                  file=sys.stderr)
+        return
+
+    if args.command == "mcp":
+        try:
+            from roadmap_underwriter.mcp_server import run
+        except ImportError:
+            raise SystemExit('The Claude connector needs one more package. Run: pip install -e ".[web,llm,pdf,mcp]"')
+        run(args.data, args.app_url)
+        return
 
     if args.command == "serve":
         try:

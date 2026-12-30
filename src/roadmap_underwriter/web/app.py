@@ -136,15 +136,17 @@ def get_book(book_id: str) -> Book:
     path = DATA / f"{book_id}.json"
     if not _ID.match(book_id) or not path.exists():
         raise HTTPException(404, "No book with that id")
-    book = Book.model_validate_json(read_text(path))
-    for bet in book.bets:  # scoring and labelling are deterministic, so older books pick up rule changes
-        score_bet(bet)
-    attribute_sources(book)
-    from roadmap_underwriter import economics, learning
+    from roadmap_underwriter import store
 
-    economics.refresh(book)
-    learning.refresh(book)
-    return book
+    return store.refresh(Book.model_validate_json(read_text(path)))
+
+
+@app.get("/api/books/{book_id}/changed")
+def book_changed(book_id: str) -> dict:
+    """When the roadmap's file last changed, so the page can notice edits made from Claude."""
+    from roadmap_underwriter import store
+
+    return {"at": store.changed_at(DATA, book_id) if book_id != "demo" else None}
 
 
 @app.post("/api/underwrite")
@@ -258,7 +260,17 @@ def _one_job_per_book(book_id: str):
             raise HTTPException(409, "Something is already running on this book. Wait for it to finish.")
         _running.add(book_id)
     try:
-        yield
+        from roadmap_underwriter import store
+
+        try:  # the Claude connector may be writing to the same folder
+            held = store.book_lock(DATA, book_id)
+            held.__enter__()
+        except store.Busy as exc:
+            raise HTTPException(409, "Claude is changing this roadmap right now. Try again in a moment.") from exc
+        try:
+            yield
+        finally:
+            held.__exit__(None, None, None)
     finally:
         with _running_lock:
             _running.discard(book_id)

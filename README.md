@@ -40,11 +40,19 @@ Open **http://127.0.0.1:8000** and select **New roadmap**. It asks for your Anth
 
 To update: `git pull`, then run the `pip install` line again.
 
-**What leaves your computer:** your roadmap text goes to Anthropic when you assess it, and search queries (never your documents) go to the search services you turn on. Jira and GitHub are only read when you import, and only written to when you post a comment you've seen. Roadmaps are saved in a local `books/` folder and keys in `.env`. No accounts, no analytics. [The full list](docs/guide.md#what-leaves-your-computer).
+**What leaves your computer:** your roadmap text goes to Anthropic when you assess it, and search queries (never your documents) go to the search services you turn on. Jira and GitHub are only read when you import, and only written to when you post a comment you've seen. If you use it from Claude, what a chat reads from your roadmap becomes part of that chat. Roadmaps are saved in a local `books/` folder and keys in `.env`. No accounts, no analytics. [The full list](docs/guide.md#what-leaves-your-computer).
+
+## Use it from Claude
+
+Ask about your roadmap, or tell it what you've learned, from a chat in the Claude desktop app. *"What's riskiest on the roadmap?"* gets the call and the one or two assumptions that would change it, with a link that opens the bet in the app. *"The finance lead at Acme said they'd switch if it does pay-by-bank"* gets filed as evidence on the right assumption, in your words, and re-scored by the same rules.
+
+The chat is a quick way in; the record stays in the app. It reads and adds, but it can't rewrite a rating, and it doesn't paste long reports back into the conversation.
+
+Setting up takes a few minutes: add `mcp` to the install, then run `roadmap-underwriter mcp --print-config` and paste what it prints into the desktop app. Optionally, add [the skill](https://pontusproteus.github.io/roadmap-underwriter/roadmap-underwriter.skill) so Claude knows how to use it. [Step by step](docs/guide.md#use-it-from-claude).
 
 ## Learn more
 
-- **[Guide](docs/guide.md):** every feature in the order you'd use it, the command line, and fixes for common problems.
+- **[Guide](docs/guide.md):** every feature in the order you'd use it, using it from Claude, the command line, and fixes for common problems.
 - **[Decision log](docs/decision-log.md):** why it works the way it does.
 - **[Evaluation suite](evals/README.md):** how the assessments are tested.
 

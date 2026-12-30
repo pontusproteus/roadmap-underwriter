@@ -617,6 +617,8 @@
   .btn.small { padding: 0.3rem 0.85rem; font-size: var(--t-sm); }
   .currency-label { margin-left: 1.25rem; display: inline-flex; gap: 0.4rem; align-items: center; }
   .currency-label input { padding: 0.25rem 0.4rem; border: 1px solid var(--rule); border-radius: var(--r-sm); width: 3.5rem; }
+  .outside-change { position: fixed; top: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; gap: 1rem; align-items: center;
+    background: var(--sheet); border: 1px solid var(--rule-strong, var(--rule)); border-radius: var(--r-sm); padding: 0.6rem 1rem; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
   .inline-setup { border: 1px solid var(--rule); border-radius: 10px; padding: 0.75rem 1rem; margin: 0.5rem 0 1rem; background: var(--paper, #fff); }
   .inline-setup:empty { display: none; }
   .inline-setup .connector { border: 0; padding: 0; margin: 0; }
@@ -927,6 +929,7 @@ async function openBook(id, view) {
   if (openBookId !== id) { showGrades = false; src = null; }
   openBookId = id;
   book = await api(`/api/books/${encodeURIComponent(id)}`);
+  seenChange = null; $("#outside-change")?.remove();  // this copy is the latest; changes from here on are new
   signals = Object.fromEntries(book.signals.map((s) => [s.id, s]));
   renderLedger();
   const shared = window.OPEN_VIEW;
@@ -2357,6 +2360,7 @@ function writeDirections() {
 // double-click can't start a second search. The server refuses overlapping jobs too.
 const JOB_BUTTONS = ["#check-code", "#estimate", "#write-summary", "#write-directions", "#new", "#upload-go", "#reassess"];
 let jobRunning = false;
+let seenChange = null;  // when the open roadmap's file last changed, as this page last saw it
 
 // --- Jobs: one at a time, and you can keep working while it runs ------------------------------
 // While a job runs, every job button on any page you open is disabled (the one that started it
@@ -3476,7 +3480,43 @@ $("#upload-form").addEventListener("submit", async (e) => {
 openSteps = tracked(openSteps); openLearn = tracked(openLearn); openSummary = tracked(openSummary);
 openPortfolio = tracked(openPortfolio); openDirections = tracked(openDirections); openContext = tracked(openContext);
 openSources = tracked(openSources); openCompetitors = tracked(openCompetitors); openBet = tracked(openBet);
-loadBooks().catch((err) => { $("#file").innerHTML = `<p class="error">${esc(err.message)}</p>`; });
+// Links from Claude look like #book=<id>&bet=<id> or #book=<id>&view=learn, and open that page.
+function fromLink() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.get("book")) return null;
+  const want = { book: h.get("book"), bet: h.get("bet"), view: h.get("view") };
+  history.replaceState(null, "", location.pathname + location.search);
+  return want;
+}
+async function start() {
+  const want = fromLink();
+  await loadBooks(want?.book, want?.view);
+  if (want?.bet && book.bets.some((b) => b.id === want.bet)) openBet(want.bet);
+}
+window.addEventListener("hashchange", () => { const want = fromLink(); if (want) loadBooks(want.book, want.view).then(() => { if (want.bet) openBet(want.bet); }); });
+
+// Claude can add context, notes and test results while the page is open. When the file changes
+// outside this page, say so rather than showing an old copy.
+async function checkOutsideChange() {
+  if (STATIC || !openBookId || openBookId === "demo" || jobRunning || document.hidden) return;
+  try {
+    const { at } = await api(`/api/books/${encodeURIComponent(openBookId)}/changed`);
+    if (seenChange === null || seenChange.id !== openBookId) { seenChange = { id: openBookId, at }; return; }
+    if (at && at !== seenChange.at && !$("#outside-change")) {
+      document.body.insertAdjacentHTML("afterbegin", `<div class="outside-change" id="outside-change" role="status">
+        This roadmap was changed outside this page, for example from Claude. <button class="btn small" id="outside-reload">Show the latest</button></div>`);
+      $("#outside-reload").addEventListener("click", async () => {
+        $("#outside-change").remove(); seenChange = null;
+        await openBook(openBookId); checkOutsideChange();
+      });
+    }
+  } catch {}
+}
+window.addEventListener("focus", checkOutsideChange);
+document.addEventListener("visibilitychange", checkOutsideChange);
+setInterval(checkOutsideChange, 15000);
+
+start().catch((err) => { $("#file").innerHTML = `<p class="error">${esc(err.message)}</p>`; });
 </script>
 </body>
 </html>

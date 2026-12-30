@@ -16,6 +16,18 @@ def build(out: Path) -> None:
     (out / "index.html").write_text(static_page({"STATIC_DEMO": True}), encoding="utf-8")
     (out / "demo-book.json").write_text(build_demo_book().model_dump_json(), encoding="utf-8")
     (out / ".nojekyll").write_text("")
+    build_skill(out / "roadmap-underwriter.skill")
+
+
+def build_skill(dest: Path) -> None:
+    """The skill as one file to upload to Claude: the skill folder, zipped."""
+    import zipfile
+
+    folder = Path(__file__).resolve().parent.parent / "skill" / "roadmap-underwriter"
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(folder.rglob("*")):
+            if f.is_file():
+                z.write(f, Path("roadmap-underwriter") / f.relative_to(folder))
 
 
 if __name__ == "__main__":
