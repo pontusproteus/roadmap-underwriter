@@ -137,6 +137,9 @@
   .answer-form textarea { display: block; width: 100%; padding: 0.4rem 0.5rem; border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; font: inherit; margin-bottom: 0.5rem; }
   .stage-line { margin: 0.25rem 0 0; color: var(--ink-soft); }
   .stage-form { max-width: var(--read); margin: 0.5rem 0 1rem; display: grid; gap: 0.6rem; }
+  .stage-form select, .stage-form input { max-width: 100%; min-width: 0; }
+  .stage-form label { min-width: 0; }
+  .table-scroll { overflow-x: auto; max-width: 100%; }
   .stage-form label { display: grid; gap: 0.25rem; }
   .stage-form .hint, form.sheet .hint { color: var(--ink-soft); font-size: var(--t-sm); }
   .r-early { color: var(--ink-soft); }
@@ -359,7 +362,9 @@
   .none { color: var(--ink-soft); font-style: italic; margin: 0 0 0.9rem; }
 
   /* Source sheet, with the cited passage marked */
-  dialog { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 0; background: var(--sheet); color: var(--ink); width: min(680px, 94vw); }
+  /* The dialog is the one thing that scrolls; nothing inside it gets its own page-height scroller. */
+  dialog { border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 0; background: var(--sheet); color: var(--ink); width: min(680px, 94vw);
+    max-height: min(90vh, calc(100% - 2rem)); overflow-y: auto; overscroll-behavior: contain; }
   dialog::backdrop { background: rgb(28 42 38 / 0.35); }
   .sheet { padding: 1.5rem 1.75rem; }
   .sheet h2 { font: 600 1.15rem var(--sans); margin: 0 0 1rem; }
@@ -368,15 +373,18 @@
   .sheet footer { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-top: 1.25rem; color: var(--ink-soft); font-size: var(--t-sm); }
 
   #upload { width: min(760px, 96vw); }
-  #upload .sheet { max-height: 88vh; overflow: auto; }
+  /* The buttons stay in reach while a long form scrolls. */
+  #upload .sheet > footer, #settings .sheet > footer { position: sticky; bottom: 0; margin: 1.25rem -1.75rem -1.5rem; padding: 0.9rem 1.75rem 1.1rem;
+    background: var(--sheet); border-top: 1px solid var(--rule); z-index: 1; }
   form.sheet label { display: block; margin: 0 0 1rem; }
   form.sheet input[type=text], form.sheet input[type=file], form.sheet textarea, form.sheet select {
-    display: block; width: 100%; margin-top: 0.35rem; padding: 0.45rem 0.5rem;
+    display: block; width: 100%; margin: 0.35rem 0 0; padding: 0.45rem 0.5rem;
     border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; font: inherit;
   }
   form.sheet textarea { resize: vertical; line-height: 1.45; }
   .hint { display: block; color: var(--ink-soft); font-size: var(--t-sm); }
-  .modes { display: flex; border: 1px solid var(--ink); border-radius: var(--r-sm); width: fit-content; margin: 0 0 1.25rem; }
+  .modes { display: flex; flex-wrap: wrap; border: 1px solid var(--ink); border-radius: var(--r-sm); width: fit-content; max-width: 100%; margin: 0 0 1.25rem; }
+  form.sheet .modes label { white-space: nowrap; }
   form.sheet .modes label { margin: 0; padding: 0.4rem 0.9rem; cursor: pointer; }
   .modes label:has(input:checked) { background: var(--ink); color: var(--sheet); }
   .modes label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -384,7 +392,7 @@
   fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
   legend { padding: 0; margin-bottom: 0.5rem; }
   .item { padding: 0.75rem 0 0.9rem; border-top: 1px solid var(--rule); }
-  .item-row { display: grid; grid-template-columns: 1fr 7.5rem auto; gap: 0.5rem; align-items: center; }
+  .item-row { display: grid; grid-template-columns: 1fr 7.5rem auto; gap: 0.75rem; align-items: center; }
   .item-row input, .item-row select { margin-top: 0 !important; }
   .item textarea { margin-top: 0.5rem !important; }
   .note { color: var(--ink-soft); font-size: var(--t-sm); }
@@ -393,7 +401,7 @@
 
   /* Settings */
   #settings { width: min(720px, 96vw); }
-  #settings .sheet { max-height: 88vh; overflow: auto; }
+
   .connector { padding: 1rem 0; border-top: 1px solid var(--rule); }
   .connector h3 { margin: 0; font-size: 1.1rem; }
   .connector > p { margin: 0.15rem 0 0.6rem; color: var(--ink-soft); }
@@ -405,6 +413,7 @@
   .setting-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
   .setting-row input { flex: 1 1 16rem; padding: 0.45rem 0.5rem; border: 1px solid var(--rule); border-radius: var(--r-sm); background: #fff; }
   .setting-msg { margin: 0.35rem 0 0; font-size: var(--t-sm); min-height: 1.2em; }
+  .inline-setup .setting-msg:empty { min-height: 0; margin: 0; }
   .setting-msg.ok { color: var(--good); }
   .setting-msg.bad { color: var(--bad); }
   .state-on { color: var(--good); font-weight: 600; }
@@ -471,6 +480,7 @@
   header { background: var(--sheet); border-bottom-color: var(--rule); padding: 0.75rem 1.5rem; }
   header h1 { font: 700 1.15rem/1 var(--serif); letter-spacing: 0; }
   main { grid-template-columns: minmax(240px, 300px) 1fr; }
+  @media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); } #file { min-width: 0; } }
   #book { background: var(--side); border-right-color: var(--rule); padding: 1rem 0.5rem; }
   #book h2 { font: 600 var(--t-xs)/1 var(--sans); color: var(--ink-soft); margin: 1.25rem 1rem 0.4rem; }
   .bet-row { padding: 0.5rem 0.75rem; border-radius: var(--r-sm); border-left: 0; gap: 0.5rem; grid-template-columns: 1.75rem 1fr auto; font-size: var(--t-sm); }
@@ -604,7 +614,9 @@
   .fold-sum { color: var(--ink-soft); font-size: var(--t-sm); }
   details.fold > :not(summary) { margin-bottom: 1rem; }
   @media (prefers-reduced-motion: reduce) { details.fold > summary h3::before { transition: none; } }
-  .btn.small { padding: 0.15rem 0.7rem; font-size: var(--t-sm); }
+  .btn.small { padding: 0.3rem 0.85rem; font-size: var(--t-sm); }
+  .currency-label { margin-left: 1.25rem; display: inline-flex; gap: 0.4rem; align-items: center; }
+  .currency-label input { padding: 0.25rem 0.4rem; border: 1px solid var(--rule); border-radius: var(--r-sm); width: 3.5rem; }
   .inline-setup { border: 1px solid var(--rule); border-radius: 10px; padding: 0.75rem 1rem; margin: 0.5rem 0 1rem; background: var(--paper, #fff); }
   .inline-setup:empty { display: none; }
   .inline-setup .connector { border: 0; padding: 0; margin: 0; }
@@ -759,10 +771,10 @@
         <input type="text" id="goal" maxlength="500" placeholder="e.g. Would PMs use this instead of a chat with an AI?">
       </label>
       <div class="modes" role="radiogroup" aria-label="How to add your roadmap">
-        <label><input type="radio" name="mode" value="idea"> Start from an idea</label>
-        <label><input type="radio" name="mode" value="write" checked> Write it here</label>
+        <label><input type="radio" name="mode" value="idea"> From an idea</label>
+        <label><input type="radio" name="mode" value="write" checked> Write it in</label>
         <label><input type="radio" name="mode" value="upload"> Upload documents</label>
-        <label><input type="radio" name="mode" value="import"> Import from Jira or GitHub</label>
+        <label><input type="radio" name="mode" value="import"> Jira or GitHub</label>
         <label><input type="radio" name="mode" value="sample"> Try a sample</label>
       </div>
       <div id="mode-idea" hidden>
@@ -1204,6 +1216,7 @@ function wire(root) {
   root.querySelectorAll("[data-card]").forEach((el) => el.addEventListener("click", () => openCard(el.dataset.card)));
   root.querySelectorAll("[data-jira-post]").forEach((el) => el.addEventListener("click", () => openJiraPost(el.dataset.jiraPost)));
   root.querySelectorAll("[data-share]").forEach((el) => el.addEventListener("click", () => openShare(el.dataset.share, el.dataset.betId)));
+  root.querySelectorAll("[data-open-settings]").forEach((el) => el.addEventListener("click", openSettings));
   root.querySelectorAll("[data-add-context]").forEach((el) => el.addEventListener("click", () => openAddContext(el.dataset.addContext)));
 }
 
@@ -1736,7 +1749,7 @@ function openLearn(planFor) {
     <p><button class="btn" id="suggest-tests" data-job>Suggest tests for the riskiest</button>
       <button class="btn quiet" id="write-guide" data-job>${g ? "Rewrite the interview guide" : "Write an interview guide"}</button></p>
 
-    <h3>Riskiest assumptions</h3>
+    <h3>Ranked by risk</h3>
     <p class="note">Ranked by fixed rules: how much the bet depends on it, times how untested it is, a little more for Now than Later.</p>
     ${risks.length ? `<ol class="risk-list">${risks.slice(0, 10).map((r) => `<li>
       <span><button class="link" data-goto-a="${esc(r.bet_id)}|${esc(r.assumption_id)}">${esc(r.statement)}</button><span class="imp ${r.importance}">${r.importance === "high" ? "Bet fails without it" : r.importance === "medium" ? "Matters" : "Minor"}</span>
@@ -2053,7 +2066,7 @@ function drawSteps(result) {
     </div>
     <p class="home-goal">${goal ? `Finding out: ${esc(goal.length > 140 ? goal.slice(0, 137).replace(/\s+\S*$/, "") + "…" : goal)} ` : "No goal set. "}<button class="link" data-stage-change>${goal ? "Edit" : "Add one"}</button></p>
     ${result ? `<div class="source-result" role="status">${result}</div>` : ""}
-    ${!svc.live ? `<p class="note">Most steps need an Anthropic key. Add it in Settings.</p>` : ""}
+    ${!svc.live ? `<p class="note">Most steps need an Anthropic key. <button class="link" data-open-settings>Add it in Settings</button></p>` : ""}
     <section class="next-up" id="next-up" aria-labelledby="next-up-title">
       ${next ? `<p class="next-label">Next up${nextStep?.state === "yours" || next.plan ? " · for you" : ""}</p>
         <h3 id="next-up-title">${esc(next.title)}</h3>
@@ -2240,9 +2253,9 @@ function openPortfolio() {
     </div></div>
     <p>${priced < rows.length ? `<button class="btn" id="estimate">${priced ? "Estimate the rest" : "Estimate value and cost"}</button> <span class="note">The model estimates from this roadmap's evidence and says how. Numbers you set yourself are never overwritten.</span>`
       : `<button class="btn quiet" id="estimate">Estimate again</button> <span class="note">Only bets whose numbers you haven't set are re-estimated.</span>`}
-      <label class="note" style="margin-left:1rem">Currency <input id="currency" value="${esc(book.currency || "£")}" size="4" maxlength="4" aria-label="Currency"></label></p>
+      <label class="note currency-label">Currency <input id="currency" value="${esc(book.currency || "£")}" size="4" maxlength="4" aria-label="Currency"></label></p>
     ${portfolioChart(rows)}
-    <table class="portfolio-table">
+    <div class="table-scroll"><table class="portfolio-table">
       <thead><tr><th scope="col">Bet</th><th scope="col">Suggestion</th><th scope="col">Confidence</th><th scope="col">Value a year</th><th scope="col">Cost</th><th scope="col">Lost per month of delay</th></tr></thead>
       <tbody>${rows.map((r) => `<tr>
         <td><button class="link" data-goto="${esc(r.bet_id)}">${esc(r.title)}</button>${r.set_by ? `<span class="reason">${r.set_by === "you" ? "Your numbers" : "Estimated"}</span>` : ""}</td>
@@ -2251,7 +2264,7 @@ function openPortfolio() {
         <td class="num">${money(r.value_per_year)}</td>
         <td class="num">${r.cost_weeks ? (book.build === "solo-ai" ? `${r.cost_weeks} wks (you)` : `${r.cost_weeks} wks`) : "–"}</td>
         <td class="num">${money(r.delay_per_month)}</td></tr>`).join("")}</tbody>
-    </table>
+    </table></div>
     <p class="note">How the suggestions work: a bet worth at least the middle value is <em>back it</em> if its confidence is 65% or more, otherwise <em>test first</em>. A bet worth less is <em>do it if it's cheap</em> if well supported with nothing contradicted, otherwise <em>consider stopping</em>. Within each group, bets losing the most per team-week of delay come first.</p>`;
   wire($("#file"));
   $("#estimate")?.addEventListener("click", estimateValue);
