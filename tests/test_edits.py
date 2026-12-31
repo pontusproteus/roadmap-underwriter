@@ -192,3 +192,25 @@ def test_reassess_keeps_bet_ids_even_when_the_model_loses_them():
     assert sum(len(c.overlaps) for c in book.competitors) == overlaps_before
     assert {p.bet_id for p in book.positioning} == {"bet-1", "bet-2", "bet-3"}
     assert any(f.bet_id == "bet-1" for f in book.flags)
+
+
+def test_add_a_bet_yourself():
+    book = build_demo_book(with_web_check=False)
+    bet = edits.add_bet(book, "Pay-by-bank refunds", "later", "Two customers asked for it.")
+    assert bet in book.bets and bet.added and bet.risk_rating == "NR" and bet.case == "Two customers asked for it."
+    assert book.needs_reassessment and "bets" in book.pending
+    assert any("Pay-by-bank refunds" in s.excerpt for s in book.signals)  # the reason reaches the next assessment
+    with pytest.raises(ValueError, match="already a bet"):
+        edits.add_bet(book, "pay-by-bank refunds", "now")
+    with pytest.raises(ValueError, match="now, next or later"):
+        edits.add_bet(book, "Something", "soon")
+
+
+def test_reassessing_keeps_a_bet_you_added():
+    book = build_demo_book(with_web_check=False)
+    bet = edits.add_bet(book, "Pay-by-bank refunds", "later")
+    raw = {"bets": [{"id": b.id, "title": b.title, "horizon": b.horizon.value, "case": "",
+                     "assumptions": []} for b in book.bets if b.id != bet.id], "questions": []}
+    reassess(book, RecordedLLM(raw))
+    kept = next(b for b in book.bets if b.id == bet.id)
+    assert kept.title == "Pay-by-bank refunds" and kept.added

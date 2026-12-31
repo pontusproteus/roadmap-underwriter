@@ -89,6 +89,7 @@ class Bet(BaseModel):
     risk_rating: str | None = None   # "A".."E", or "NR" when nothing tests it yet
     inferred: bool = False           # proposed from a vision or goal, not listed on the roadmap
     edited: bool = False             # title or horizon changed by you; re-assessment keeps them
+    added: bool = False              # added by you, not found by the model; re-assessment never drops it
     confidence: float = Field(ge=0.0, le=1.0, default=0.5)
     confidence_note: str = ""        # plain-English explanation of the score
     economics: Economics | None = None

@@ -107,6 +107,7 @@ The first assessment is only as good as the model's reading of your roadmap, so 
 - **Add context or corrections** in your own words, for example "by 'agents' we mean scheduled checks". **Add context** is on Home and on every bet.
 - **Edit the original text** you wrote or uploaded. Quotes are re-checked against the new text, and any that can no longer be found stop counting as evidence.
 - **Edit bets and assumptions directly:** rename a bet or change when it's planned, reword or retype an assumption, add one the model missed, or remove anything that's wrong. Your edits are labelled and kept.
+- **Add a bet yourself** with **+ Add a bet** at the bottom of the Bets list: a name, when it's planned, and optionally why it might be worth doing, in your words. It starts unrated; **Re-assess now** on its page finds what it depends on, using your reason as context. Re-assessing never drops a bet you added: only you can remove it.
 
 Answers and context become sources the model can cite, and they take priority over the original documents. Select **Re-assess** (on Home, or under Questions and answers) to apply them. It revises the current assessment rather than starting again, so bets and assumptions keep their identity: your notes, web evidence, competitor links and edits all carry across. Afterwards, **Questions and answers** lists what moved (each assumption that changed status, appeared or was removed, and whether it now cites your answer), each assumption is marked with its change, and every answer shows how many assumptions cite it.
 

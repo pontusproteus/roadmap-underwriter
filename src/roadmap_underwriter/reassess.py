@@ -56,7 +56,8 @@ ask again about an assumption that already has an answered or "don't know yet" q
 def _current(book: Book) -> str:
     lines = []
     for bet in book.bets:
-        mark = ", edited by the team" if bet.edited else (", inferred" if bet.inferred else "")
+        mark = (", added by the team: keep it, and find what it depends on" if bet.added and not bet.assumptions
+                else ", edited by the team" if bet.edited else (", inferred" if bet.inferred else ""))
         lines.append(f"- {bet.id} [{bet.horizon.value}{mark}] {bet.title}" + (f" (tickets: {', '.join(bet.tickets)})" if bet.tickets else ""))
         for a in bet.assumptions:
             lines.append(f"    - {a.id} [{a.type.value}{', edited by the team' if a.edited else ''}] {a.statement}")
@@ -195,6 +196,15 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
                 target.assumptions.append(a)
                 used_assumptions.add(a.id)
         score_bet(target)
+
+    # A bet a person added is theirs to remove, so it survives even if the model left it out.
+    for old in book.bets:
+        if old.added and not any(b.id == old.id for b in bets):
+            bets.append(old)
+    for b in bets:
+        prev = next((o for o in book.bets if o.id == b.id), None)
+        if prev and prev.added:
+            b.added = True
 
     kept = {b.id for b in bets}
     book.bets = bets

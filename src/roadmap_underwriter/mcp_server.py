@@ -75,6 +75,8 @@ def _rating(bet) -> str:
 
 def call_now(book: Book, bet) -> str:
     """The call as the bet page shows it: the value-and-cost suggestion if there are numbers, else from evidence."""
+    if not bet.assumptions:
+        return "Not assessed yet. Re-assess in the app to find what it depends on."
     row = next((r for r in book.portfolio if r.get("bet_id") == bet.id), None)
     if row and row.get("suggestion") != "numbers":
         return f"{row['label']}. {row['reason']}"

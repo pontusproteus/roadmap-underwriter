@@ -624,6 +624,7 @@
   .inline-setup:empty { display: none; }
   .inline-setup .connector { border: 0; padding: 0; margin: 0; }
   .inline-setup .connector h3 { font-size: var(--t-base, 1rem); margin: 0 0 0.25rem; }
+  .add-bet-link { margin: 0.4rem 0 0.25rem 0.75rem; font-size: var(--t-sm); color: var(--ink-soft); }
   .export-row { display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; }
   .stale-tag { background: var(--watch-soft); color: var(--watch); border-color: transparent; }
 
@@ -714,6 +715,22 @@
     <label class="check"><input type="checkbox" id="share-sources"> Include the full text of my documents, notes and answers</label>
     <p class="note">Left unticked, the page keeps only the passages quoted as evidence, so citations still work. Questions, answers and your original documents are never included. Web pages are public and are kept.</p>
     <footer><button type="button" class="btn quiet" id="share-cancel">Cancel</button><button type="submit" class="btn">Download page</button></footer>
+  </form>
+</dialog>
+
+<dialog id="add-bet" aria-labelledby="add-bet-title">
+  <form class="sheet note-form" id="add-bet-form">
+    <h2 id="add-bet-title">Add a bet</h2>
+    <p class="note">Something you're planning or considering that isn't on the roadmap yet. It starts unrated; re-assess to find what it depends on and check the evidence.</p>
+    <label>Name <input type="text" name="title" maxlength="200" required placeholder="e.g. Pay-by-bank links on invoices"></label>
+    <label>When
+      <select name="horizon"><option value="now">Now</option><option value="next" selected>Next</option><option value="later">Later</option></select>
+    </label>
+    <label>Why it might be worth doing <span class="hint">Optional, in your own words. The assessment reads it like the rest of your context.</span>
+      <textarea name="why" rows="3" maxlength="4000" placeholder="e.g. Three customers asked for it this quarter, and card fees are their top complaint."></textarea>
+    </label>
+    <p class="error" role="alert"></p>
+    <footer><button class="btn quiet" type="button" id="add-bet-cancel">Cancel</button><button class="btn" type="submit">Add bet</button></footer>
   </form>
 </dialog>
 
@@ -983,7 +1000,7 @@ function renderLedger() {
         <span>${esc(b.title)}${b.inferred ? `<span class="inferred-note">Inferred, not on your roadmap</span>` : ""}${latestFlag(b.id) ? `<span class="flag-note ${latestFlag(b.id).direction}">${latestFlag(b.id).direction === "weakened" ? "Weakened" : "Strengthened"} in the last evidence search</span>` : ""}</span>
         <span class="pct">${b.risk_rating === "NR" || gradesHidden() ? "" : pct(b.confidence)}</span>
       </button>`).join("");
-  }).join("") + `</div>
+  }).join("") + `${STATIC || EXPORTED ? "" : `<button class="link add-bet-link" id="add-bet-open">+ Add a bet</button>`}</div>
     <h2>Evidence</h2>
     ${row("learn", "◎", "Riskiest assumptions", "", (book.experiments || []).filter((e) => e.status === "planned" || e.status === "running").length)}
     ${row("context", "?", "Questions and answers", book.needs_reassessment ? "Re-assess to apply your changes" : "", openQuestions().length)}
@@ -999,6 +1016,10 @@ function renderLedger() {
     renderLedger();
   });
   nav.querySelectorAll(".bet-row[data-bet]").forEach((el) => el.addEventListener("click", () => openBet(el.dataset.bet)));
+  $("#add-bet-open")?.addEventListener("click", () => {
+    const form = $("#add-bet-form"); form.reset(); form.querySelector(".error").textContent = "";
+    $("#add-bet").showModal(); form.querySelector("input[name=title]").focus();
+  });
   nav.querySelector("[data-view=steps]")?.addEventListener("click", () => openSteps());
   nav.querySelector("[data-view=learn]")?.addEventListener("click", () => openLearn());
   nav.querySelector("[data-view=competitors]").addEventListener("click", openCompetitors);
@@ -1094,7 +1115,7 @@ function openBet(id, openAssumption) {
       ${gradesHidden() ? "" : `<div class="rating ${gClass(bet.risk_rating)}" aria-label="${gLabel(bet.risk_rating)}">${esc(gLetter(bet.risk_rating))}</div>`}
       <div>
         <h2>${esc(bet.title)}</h2>
-        <p class="bet-meta"><span class="tag">${esc(Object.fromEntries(HORIZONS)[bet.horizon] || bet.horizon)}</span>${bet.edited ? `<span class="tag">Edited by you</span>` : ""}${bet.inferred ? `<span class="tag">Inferred</span>` : ""}
+        <p class="bet-meta"><span class="tag">${esc(Object.fromEntries(HORIZONS)[bet.horizon] || bet.horizon)}</span>${bet.added ? `<span class="tag">Added by you</span>` : bet.edited ? `<span class="tag">Edited by you</span>` : ""}${bet.inferred ? `<span class="tag">Inferred</span>` : ""}
           ${(bet.tickets || []).length ? `<span>${bet.tickets.length === 1 ? "Ticket" : "Tickets"} ${bet.tickets.map((k) => { const url = ticketUrl(k); return url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(k)}</a>` : esc(k); }).join(", ")}</span>` : ""}</p>
         <p class="bet-actions"><button class="link" data-add-context="${esc(bet.id)}">Add context</button><button class="link" id="edit-bet">Edit</button><button class="link" id="remove-bet">Remove</button><button class="link" data-card="${esc(bet.id)}">Card</button><button class="link" data-share="bet" data-bet-id="${esc(bet.id)}">Share</button>${!STATIC && !EXPORTED && (book.imports || []).some((r) => r.kind === "jira") ? `<button class="link" data-jira-post="${esc(bet.id)}">Post to Jira</button>` : ""}</p>
         ${(book.jira_posts || []).filter((x) => x.bet_id === bet.id).slice(-1).map((x) => `<p class="note">Posted to <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.key)}</a> on ${day(x.posted_at)}.</p>`).join("")}
@@ -1127,7 +1148,7 @@ function openBet(id, openAssumption) {
       </form>
     </details>
     </details>
-    <details class="fold"><summary><h3>The case</h3><span class="fold-sum">Why it might be worth doing, in the model's words.</span></summary>
+    <details class="fold"><summary><h3>The case</h3><span class="fold-sum">Why it might be worth doing, in ${bet.added && !bet.assumptions.length ? "your" : "the model's"} words.</span></summary>
     <p class="case">${renderCase(bet.case) || "No case given."}</p></details>
     <details class="fold"><summary><h3>Value and cost</h3><span class="fold-sum">${valueSummary(bet)}</span></summary>${valueBlock(bet)}</details>
     ${market ? `<details class="fold"><summary><h3>Who else does this</h3><span class="fold-sum">${rivals.length ? `${rivals.length} ${rivals.length === 1 ? "competitor overlaps" : "competitors overlap"} with it.` : "None found in the last map."}</span></summary>${market}</details>` : ""}
@@ -1238,6 +1259,14 @@ function openAddContext(betId) {
   form.querySelector("textarea").focus();
 }
 $("#add-context-cancel").addEventListener("click", () => $("#add-context").close());
+$("#add-bet-cancel").addEventListener("click", () => $("#add-bet").close());
+$("#add-bet-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const d = new FormData(e.target);
+  editBook("/bets", "POST", { title: d.get("title"), horizon: d.get("horizon"), why: d.get("why") })
+    .then((res) => { if (res) { $("#add-bet").close(); openBet(res.bet_id); } })
+    .catch((err) => formError(e.target, err));
+});
 $("#add-context-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const bet = book.bets.find((b) => b.id === contextFor);
@@ -2002,7 +2031,7 @@ function nextUp(list) {
 
 const STEP_VIEW = { tests: "learn", "interview-guide": "learn", check: null, competitors: "competitors", code: "sources", economics: "portfolio", summary: "summary", directions: "directions", reassess: "context" };
 const STEP_MARK = { done: "✓", todo: "○", stale: "!", off: "–", running: "…", optional: "○", yours: "→" };
-const PENDING_WORD = { answers: "answered questions", context: "added or removed context", documents: "edited a document", sources: "added or updated sources", stage: "changed what the product is like" };
+const PENDING_WORD = { bets: "added a bet", answers: "answered questions", context: "added or removed context", documents: "edited a document", sources: "added or updated sources", stage: "changed what the product is like" };
 function pendingText() {
   const words = (book.pending || []).map((r) => PENDING_WORD[r]).filter(Boolean);
   if (!words.length) return "You've changed answers, sources or the stage since the last assessment";
@@ -2664,6 +2693,7 @@ function wireEdits(bet) {
   const f = $("#file");
   const toggle = (form, show) => { form.hidden = !show; if (show) form.querySelector("input, textarea")?.focus(); };
   const betForm = $("#bet-form");
+  $("#go-reassess")?.addEventListener("click", () => Promise.resolve(openContext()).then(() => $("#reassess")?.click()));
   $("#edit-bet").addEventListener("click", () => toggle(betForm, true));
   betForm.querySelector("[data-cancel]").addEventListener("click", () => toggle(betForm, false));
   betForm.addEventListener("submit", (e) => {
@@ -2919,6 +2949,7 @@ const worst = (bet) => bet.assumptions.some((a) => a.status === "contradicted") 
 // would count). The model's only part is suggesting a check where there isn't one yet.
 
 function callNow(bet) {
+  if (!bet.assumptions.length) return `<span class="suggest numbers">Not assessed yet.</span> Re-assess to find what it depends on.`;
   const r = rowFor(bet.id);
   if (r && !["numbers"].includes(r.suggestion)) return `<span class="suggest ${esc(r.suggestion)}">${esc(r.label)}.</span> ${esc(r.reason)}`;
   const vital = bet.assumptions.filter((a) => importanceOf(a) === "high");
@@ -2938,6 +2969,11 @@ function callNow(bet) {
 const importanceOf = (a) => a.importance || (a.type === "demand" ? "high" : "medium");
 
 function decisionBlock(bet) {
+  if (!bet.assumptions.length) return `<section class="decision" aria-labelledby="dc-title">
+    <h3 id="dc-title">What would change this decision</h3>
+    <p><span class="suggest numbers">Not assessed yet.</span> ${bet.added ? "You added this bet. " : ""}Re-assess to find what it depends on and check the evidence${book.signals?.some((s) => s.id.startsWith("web:")) ? "" : ", then find evidence online"}.</p>
+    ${STATIC || EXPORTED ? "" : `<p><button class="btn small" id="go-reassess">Re-assess now</button></p>`}
+  </section>`;
   const rows = (book.risks || []).filter((r) => r.bet_id === bet.id && r.status !== "holding").slice(0, 3);
   const testFor = (aid) => expFor(aid).pop();
   const unchecked = rows.filter((r) => !testFor(r.assumption_id)).map((r) => r.assumption_id);

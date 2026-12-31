@@ -18,7 +18,7 @@ import uuid
 from datetime import datetime, timezone
 
 from roadmap_underwriter.ingest import split_sections
-from roadmap_underwriter.models import Assumption, AssumptionType, Book, Horizon, Signal
+from roadmap_underwriter.models import Assumption, AssumptionType, Bet, Book, Horizon, Signal
 from roadmap_underwriter.underwriter import _clean_statement, score_bet, verify_quote
 
 MAX_TEXT = 4000
@@ -73,6 +73,30 @@ def edit_bet(book: Book, bet_id: str, title: str | None = None, horizon: str | N
         bet.horizon = Horizon(horizon)
     bet.edited = True
     bet.inferred = False  # once you've shaped it, it's on your roadmap
+
+
+def add_bet(book: Book, title: str, horizon: str, why: str = "") -> Bet:
+    """A bet you add yourself. It starts unrated; re-assessing finds what it depends on and checks the
+    evidence, using what you wrote about why it's worth doing."""
+    if horizon not in {h.value for h in Horizon}:
+        raise ValueError("Choose now, next or later.")
+    title = _text(title, "bet's name", 200)
+    if any(b.title.strip().lower() == title.lower() for b in book.bets):
+        raise ValueError("There's already a bet with that name.")
+    taken = {b.id for b in book.bets}
+    n = len(book.bets) + 1
+    while f"bet-{n}" in taken:
+        n += 1
+    why = (why or "").strip()
+    if len(why) > MAX_TEXT:
+        raise ValueError(f"Keep the reason under {MAX_TEXT} characters.")
+    bet = Bet(id=f"bet-{n}", title=title, horizon=Horizon(horizon), case=why, edited=True, added=True,
+              risk_rating="NR", confidence=0.5, confidence_note="Added by you. Re-assess to find what it depends on.")
+    book.bets.append(bet)
+    if why:  # so the model reads it as the team's own words when it re-assesses
+        add_context(book, f'New bet "{title}" ({horizon}), added by the team: {why}')
+    mark_stale(book, "bets")
+    return bet
 
 
 def remove_bet(book: Book, bet_id: str) -> None:

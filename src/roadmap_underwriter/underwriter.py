@@ -260,7 +260,8 @@ def score_bet(bet: Bet) -> None:
     """A bet is only as strong as its weakest assumption, tempered by the rest."""
     if not bet.assumptions:
         bet.confidence, bet.risk_rating = 0.0, "E"
-        bet.confidence_note = "No assumptions identified, so the bet can't be assessed."
+        bet.confidence_note = ("Added by you and not assessed yet." if bet.added
+                               else "No assumptions identified, so the bet can't be assessed.")
         return
     for a in bet.assumptions:
         score_assumption(a)

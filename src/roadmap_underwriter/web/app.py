@@ -626,6 +626,13 @@ def _change_book(book_id: str, change) -> dict:
         return {"id": _save_book(book_id, book), **extra}
 
 
+@app.post("/api/books/{book_id}/bets")
+def post_bet(book_id: str, title: str = Body(...), horizon: str = Body(...), why: str = Body("")) -> dict:
+    from roadmap_underwriter import edits
+
+    return _change_book(book_id, lambda b: {"bet_id": edits.add_bet(b, title, horizon, why).id})
+
+
 @app.patch("/api/books/{book_id}/bets/{bet_id}")
 def patch_bet(book_id: str, bet_id: str, title: str | None = Body(None), horizon: str | None = Body(None)) -> dict:
     from roadmap_underwriter import edits
