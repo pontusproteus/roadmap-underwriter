@@ -281,7 +281,22 @@
   .review-item blockquote { margin: 0; font-style: italic; }
   .review-item .meta { display: block; font-size: var(--t-sm); color: var(--ink-soft); margin-top: 0.15rem; }
   .risk-list { list-style: none; padding: 0; margin: 0.5rem 0 1.5rem; max-width: none; }
-  .risk-list li { display: grid; grid-template-columns: 1fr auto; gap: 0.75rem; padding: 0.65rem 0; border-top: 1px solid var(--rule); align-items: start; }
+  .risk-list li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) 11rem; gap: 0.25rem 1rem; padding: 0.9rem 0; border-top: 1px solid var(--rule); align-items: start; }
+  .risk-rank { color: var(--ink-soft); font-variant-numeric: tabular-nums; padding-top: 0.1rem; }
+  .risk-main { min-width: 0; }
+  .risk-statement { all: unset; cursor: pointer; display: block; text-align: left; font-weight: 500; line-height: 1.45; color: var(--ink); }
+  .risk-statement:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .risk-statement:focus-visible { outline: 2px solid var(--accent, #2f5e6e); outline-offset: 2px; border-radius: 2px; }
+  .risk-meta { display: flex; flex-wrap: wrap; gap: 0.35rem 0.6rem; align-items: center; margin: 0.4rem 0 0; font-size: var(--t-sm); color: var(--ink-soft); }
+  .risk-meta .imp { margin: 0; }
+  .risk-status { padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid var(--rule); }
+  .risk-status.contradicted { color: var(--bad, #a3362b); border-color: currentColor; }
+  .risk-status.weak, .risk-status.untested { color: var(--watch, #8a5a00); border-color: currentColor; }
+  .risk-bet .link { font-size: inherit; text-align: left; }
+  .risk-act { justify-self: stretch; }
+  .risk-act .btn.small { width: 100%; white-space: nowrap; text-align: center; }
+  .risk-list .risk-meta .imp { color: var(--ink-soft); border-color: var(--rule); border-radius: 999px; padding: 0.05rem 0.5rem; font-size: inherit; }
+  @media (max-width: 760px) { .risk-list li { grid-template-columns: 1.5rem minmax(0, 1fr); } .risk-act { grid-column: 2; justify-self: start; } }
   .risk-list li:first-child { border-top: 0; }
   .imp { font-size: var(--t-xs); padding: 0.05rem 0.4rem; border: 1px solid var(--rule); border-radius: var(--r-sm); margin-left: 0.4rem; white-space: nowrap; }
   .imp.high { border-color: var(--bad, #9b2c2c); color: var(--bad, #9b2c2c); }
@@ -629,6 +644,26 @@
   .edit-form label > select, .edit-form label > input, .edit-form label > textarea { display: block; width: 100%; box-sizing: border-box; margin: 0.3rem 0 0; }
   .kicker-inline { display: block; font-size: var(--t-sm); color: var(--ink-soft); margin-bottom: 0.2rem; }
   .add-bet-link { margin: 0.4rem 0 0.25rem 0.75rem; font-size: var(--t-sm); color: var(--ink-soft); }
+  .comp-facts { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0.1rem 0 0.6rem; font-size: var(--t-sm); color: var(--ink-soft); }
+  .cf-k { color: var(--ink-soft); opacity: 0.75; margin-right: 0.25rem; }
+  .cf-match.same { color: var(--bad, #a3362b); }
+  .cf-match.adjacent { color: var(--watch, #8a5a00); }
+  .comp-map { max-width: 52rem; margin-top: 1rem; }
+  .cm { margin: 0.25rem 0 0; }
+  .cm svg { width: 100%; height: auto; display: block; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-sm); }
+  .cm-axis { stroke: var(--rule-strong, #b9b4aa); stroke-width: 1; }
+  .cm-mid { stroke: var(--rule); stroke-dasharray: 3 4; }
+  .cm-hot { fill: var(--bad, #a3362b); opacity: 0.05; }
+  .cm-q { font-size: 12px; font-weight: 600; fill: var(--ink-soft); }
+  .cm-qs { font-size: 11px; fill: var(--ink-soft); opacity: 0.8; }
+  .cm-ax { font-size: 11px; fill: var(--ink-soft); }
+  .cm-dot { cursor: pointer; outline: none; }
+  .cm-dot circle { fill: var(--accent, #2f5e6e); opacity: 0.85; }
+  .cm-dot text { font-size: 12px; fill: var(--ink); }
+  .cm-dot:hover circle, .cm-dot:focus-visible circle { opacity: 1; stroke: var(--ink); stroke-width: 1.5; }
+  .comp.flash { animation: compflash 1.2s ease-out; }
+  @keyframes compflash { from { background: rgba(47, 94, 110, 0.12); } to { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) { .comp.flash { animation: none; } }
   .export-row { display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; }
   .stale-tag { background: var(--watch-soft); color: var(--watch); border-color: transparent; }
 
@@ -1796,12 +1831,20 @@ function openLearn(planFor) {
 
     <h3>Ranked by risk</h3>
     <p class="note">Ranked by fixed rules: how much the bet depends on it, times how untested it is, a little more for Now than Later.</p>
-    ${risks.length ? `<ol class="risk-list">${risks.slice(0, 10).map((r) => `<li>
-      <span><button class="link" data-goto-a="${esc(r.bet_id)}|${esc(r.assumption_id)}">${esc(r.statement)}</button><span class="imp ${r.importance}">${r.importance === "high" ? "Bet fails without it" : r.importance === "medium" ? "Matters" : "Minor"}</span>
-        <span class="step-what">${esc(r.reason)} ${esc(r.bet)}.</span></span>
-      <span>${(() => { const e = r.experiment || expFor(r.assumption_id).map((x) => x.id).pop();
-        const sug = (book.experiments || []).some((x) => x.id === e && x.status === "suggested");
-        return e ? `<button class="link" data-goto-exp="${esc(e)}">${sug ? "See the suggestion" : "See its test"}</button>` : `<button class="btn quiet" data-plan="${esc(r.assumption_id)}">Plan a test</button>`; })()}</span>
+    ${risks.length ? `<ol class="risk-list">${risks.slice(0, 10).map((r, i) => `<li>
+      <span class="risk-rank" aria-hidden="true">${i + 1}</span>
+      <div class="risk-main">
+        <button class="risk-statement" data-goto-a="${esc(r.bet_id)}|${esc(r.assumption_id)}">${esc(r.statement)}</button>
+        <p class="risk-meta">
+          <span class="risk-status ${esc(r.status)}">${RISK_STATUS[r.status] || esc(r.status)}</span>
+          <span class="imp ${r.importance}">${r.importance === "high" ? "Bet fails without it" : r.importance === "medium" ? "Matters" : "Minor"}</span>
+          <span class="risk-bet">in <button class="link" data-goto-a="${esc(r.bet_id)}|">${esc(r.bet)}</button></span>
+        </p>
+      </div>
+      <div class="risk-act">${(() => { const e = r.experiment || expFor(r.assumption_id).map((x) => x.id).pop();
+        const ex = (book.experiments || []).find((x) => x.id === e);
+        return ex ? `<button class="btn quiet small" data-goto-exp="${esc(e)}">${ex.status === "suggested" ? "See suggested test" : ex.status === "done" ? "See the result" : "See your test"}</button>`
+          : `<button class="btn quiet small" data-plan="${esc(r.assumption_id)}">Plan a test</button>`; })()}</div>
     </li>`).join("")}</ol>` : `<p class="note">Every assumption is holding. Nothing urgent to learn.</p>`}
     <form class="value-form" id="plan-form" hidden style="grid-template-columns: 1fr 1fr">
       <input type="hidden" name="assumption_id">
@@ -1935,6 +1978,7 @@ let svc = { live: true, web: true };     // refreshed from /api/status when Next
 const untestedRisky = () => (book.risks || []).filter((r) => r.needs_test).length;
 const suggestedTests = () => (book.experiments || []).filter((e) => e.status === "suggested").length;
 // Tests are opt-in: until you plan one or ask for suggestions, nothing pushes them.
+const RISK_STATUS = { contradicted: "Evidence goes against it", weak: "Only weakly supported", untested: "Untested", holding: "Holding" };
 const testsOn = () => (book.experiments || []).some((e) => e.status !== "dropped");
 const STALE_DAYS = 30;
 const after = (a, b) => a && b && new Date(a) > new Date(b);
@@ -2518,19 +2562,22 @@ function competitorRows() {
       name: c.name, site: c.url || "", what: c.summary, quote: c.quote, source: src?.url || "", sourceTitle: src?.title || "",
       foundOn: c.evidence_from === "own" ? "its own site" : c.evidence_from === "competitor" ? `another vendor's site${c.evidence_publisher ? ` (${c.evidence_publisher})` : ""}` : "an independent page",
       overlaps: (c.overlaps || []).filter((o) => o.verified !== false).map((o) => `${titles[o.bet_id] || o.bet_id} (${o.degree})`),
+      customer: c.customer || "", match: MATCH_LABEL[c.customer_match] || "", pricing: c.pricing || "", maturity: MATURITY_LABEL[c.maturity] || "",
     };
   });
 }
 function competitorsCsv() {
   const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const head = ["Competitor", "Website", "What it does", "Overlaps with", "Quote", "Source", "Found on"];
-  return [head, ...competitorRows().map((r) => [r.name, r.site, r.what, r.overlaps.join("; "), r.quote, r.source, r.foundOn])]
+  const head = ["Competitor", "Website", "What it does", "Who it's for", "Customers", "Pricing", "Maturity", "Overlaps with", "Quote", "Source", "Found on"];
+  return [head, ...competitorRows().map((r) => [r.name, r.site, r.what, r.customer, r.match, r.pricing, r.maturity, r.overlaps.join("; "), r.quote, r.source, r.foundOn])]
     .map((row) => row.map(cell).join(",")).join("\r\n");
 }
 function competitorsMarkdown() {
   const rows = competitorRows();
   return [`# Competitors: ${book.project}`, "", `Mapped ${book.competitors_mapped ? day(book.competitors_mapped) : ""} with Roadmap Underwriter. Each one is quoted from its source.`, "",
     ...rows.flatMap((r) => [`## ${r.site ? `[${r.name}](${r.site})` : r.name}`, "", r.what, "",
+      ...([r.customer && `For: ${r.customer}`, r.match, r.pricing && `Pricing: ${r.pricing}`, r.maturity].filter(Boolean).length
+        ? [[r.customer && `For: ${r.customer}`, r.match, r.pricing && `Pricing: ${r.pricing}`, r.maturity].filter(Boolean).join(". ") + ".", ""] : []),
       ...(r.overlaps.length ? [`Overlaps with: ${r.overlaps.join(", ")}`, ""] : []),
       `> ${r.quote}`, "", `Source: ${r.source ? `[${r.sourceTitle || r.source}](${r.source})` : "not linked"} (${r.foundOn})`, ""])].join("\n");
 }
@@ -2547,9 +2594,76 @@ h2{font-size:1.15rem;margin:0 0 .35rem}blockquote{margin:.6rem 0;padding:.4rem .
 <body><main><h1>Competitors: ${e(book.project)}</h1>
 <p class="meta">${rows.length} ${rows.length === 1 ? "competitor" : "competitors"}${book.competitors_mapped ? `, mapped ${e(day(book.competitors_mapped))}` : ""}. Each one is quoted from the page it was found on.</p>
 ${rows.map((r) => `<article><h2>${r.site ? link(r.site, r.name) : e(r.name)}</h2><p>${e(r.what)}</p>
+${[r.customer && `For ${r.customer}`, r.match, r.pricing && `Pricing: ${r.pricing}`, r.maturity].filter(Boolean).length ? `<p class="small">${e([r.customer && `For ${r.customer}`, r.match, r.pricing && `Pricing: ${r.pricing}`, r.maturity].filter(Boolean).join(". "))}</p>` : ""}
 ${r.overlaps.length ? `<p>${r.overlaps.map((o) => `<span class="tag">${e(o)}</span>`).join("")}</p>` : ""}
 <blockquote>${e(r.quote)}</blockquote><p class="small">Source: ${r.source ? link(r.source, r.sourceTitle || r.source) : "not linked"}, ${e(r.foundOn)}</p></article>`).join("")}
 <p class="small">Made with <a href="https://github.com/pontusproteus/roadmap-underwriter">Roadmap Underwriter</a>.</p></main></body></html>`;
+}
+
+// --- How comparable each competitor is ----------------------------------------------------------
+// Who it's for, price and maturity come from the same mapping call, read from the search results.
+// The map's across axis is counted by rule from the verified overlaps; the up axis is who it's for.
+
+const MATCH_LABEL = { same: "Your customers", adjacent: "Neighbouring customers", different: "Different customers" };
+const MATURITY_LABEL = { established: "Established", growing: "Growing", early: "Early", unknown: "" };
+function compFacts(c) {
+  const bits = [
+    c.customer && `<span><span class="cf-k">For</span> ${esc(c.customer)}</span>`,
+    c.customer_match && `<span class="cf-match ${esc(c.customer_match)}">${MATCH_LABEL[c.customer_match]}</span>`,
+    c.pricing && `<span><span class="cf-k">Pricing</span> ${esc(c.pricing)}</span>`,
+    MATURITY_LABEL[c.maturity] && `<span>${MATURITY_LABEL[c.maturity]}</span>`,
+  ].filter(Boolean);
+  return bits.length ? `<p class="comp-facts">${bits.join("")}</p>` : "";
+}
+const overlapScore = (c) => (c.overlaps || []).filter((o) => o.verified !== false).reduce((n, o) => n + (o.degree === "direct" ? 2 : 1), 0);
+const QUADRANTS = {
+  head: ["Head-to-head", "Your customers, and much of your roadmap"],
+  focus: ["Same customers, different focus", "Could move onto your roadmap"],
+  jobs: ["Same jobs, other customers", "Could move into your market"],
+  edge: ["On the edges", "Worth knowing about"],
+};
+const quadrantOf = (c) => (c.customer_match === "same" ? (overlapScore(c) >= 2 ? "head" : "focus") : (overlapScore(c) >= 2 ? "jobs" : "edge"));
+
+function compMap() {
+  const placed = book.competitors.filter((c) => c.customer_match);
+  if (!placed.length) return `<details class="fold comp-map"><summary><h3>Where they sit</h3><span class="fold-sum">Map again to place them by who they're for and how much of your roadmap they overlap.</span></summary></details>`;
+  const W = 640, H = 360, pad = 36;
+  const counts = Object.fromEntries(Object.keys(QUADRANTS).map((k) => [k, placed.filter((c) => quadrantOf(c) === k).length]));
+  const sum = Object.entries(counts).filter(([, n]) => n).map(([k, n]) => `${n} ${QUADRANTS[k][0].toLowerCase()}`).join(", ");
+  const taken = [];
+  const dots = placed.map((c) => {
+    const x = pad + [0.1, 0.3, 0.6, 0.74, 0.86][Math.min(overlapScore(c), 4)] * (W - 2 * pad);  // never on the dividing line
+    const yBase = { same: 0.78, adjacent: 0.38, different: 0.14 }[c.customer_match];
+    const r = 5 + Math.min((c.overlaps || []).length, 4) * 1.5;
+    const right = x > W * 0.72;
+    const w = c.name.length * 7 + r + 10;  // rough label width, to keep names from overlapping
+    const box = (yy) => ({ x0: right ? x - w : x - r, x1: right ? x + r : x + w, y: yy });
+    let y = H - pad - yBase * (H - 2 * pad);
+    while (taken.some((b) => Math.abs(b.y - y) < 20 && b.x0 < box(y).x1 && box(y).x0 < b.x1)) y += 22;
+    taken.push(box(y));
+    return `<g class="cm-dot" data-comp="${esc(c.id)}" tabindex="0" role="button" aria-label="${esc(c.name)}: ${esc(QUADRANTS[quadrantOf(c)][0])}">
+      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"></circle>
+      <text x="${(right ? x - r - 6 : x + r + 6).toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="${right ? "end" : "start"}">${esc(c.name)}</text></g>`;
+  }).join("");
+  const midX = pad + 0.48 * (W - 2 * pad), midY = H - pad - 0.58 * (H - 2 * pad);
+  const corner = (k, x, y, anchor) => `<text class="cm-q" x="${x}" y="${y}" text-anchor="${anchor}">${QUADRANTS[k][0]}</text><text class="cm-qs" x="${x}" y="${y + 15}" text-anchor="${anchor}">${QUADRANTS[k][1]}</text>`;
+  const unplaced = book.competitors.length - placed.length;
+  return `<details class="fold comp-map" open><summary><h3>Where they sit</h3><span class="fold-sum">${esc(sum)}.</span></summary>
+    <figure class="cm">
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Competitors placed by who they're for and how much of your roadmap they overlap">
+        <rect class="cm-hot" x="${midX}" y="${pad}" width="${W - pad - midX}" height="${midY - pad}"></rect>
+        <line class="cm-axis" x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}"></line>
+        <line class="cm-axis" x1="${pad}" y1="${pad}" x2="${pad}" y2="${H - pad}"></line>
+        <line class="cm-mid" x1="${midX}" y1="${pad}" x2="${midX}" y2="${H - pad}"></line>
+        <line class="cm-mid" x1="${pad}" y1="${midY}" x2="${W - pad}" y2="${midY}"></line>
+        ${corner("head", W - pad - 8, pad + 16, "end")}${corner("focus", pad + 10, pad + 16, "start")}
+        ${corner("jobs", W - pad - 8, H - pad - 26, "end")}${corner("edge", pad + 10, H - pad - 26, "start")}
+        <text class="cm-ax" x="${W - pad}" y="${H - 10}" text-anchor="end">Overlaps more of your roadmap →</text>
+        <text class="cm-ax" x="12" y="${pad}" transform="rotate(-90 12 ${pad})" text-anchor="end">Closer to your customers →</text>
+        ${dots}
+      </svg>
+      <figcaption class="note">Across: how much of your roadmap it overlaps, counted by rule from the quoted overlaps (direct counts double). Up: who it's for, as the model read the search results. Bigger dots overlap more bets. Select one to jump to it.${unplaced ? ` ${unplaced} ${unplaced === 1 ? "isn't" : "aren't"} placed: map again to place ${unplaced === 1 ? "it" : "them"}.` : ""}</figcaption>
+    </figure></details>`;
 }
 
 function openCompetitors() {
@@ -2561,9 +2675,10 @@ function openCompetitors() {
     : !book.competitors.length
       ? `<p class="note">The last map, on ${day(book.competitors_mapped)}, found no competitors it could quote from a page.</p>`
       : book.competitors.map((c) => `
-        <div class="comp">
+        <div class="comp" id="comp-${esc(c.id)}">
           <h3>${c.url && /^https?:\/\//.test(c.url) ? `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.name)}</a>` : esc(c.name)}</h3>
           <p class="summary">${esc(c.summary)}</p>
+          ${compFacts(c)}
           <div class="ev ${c.evidence_from === "competitor" ? "vendor" : ""}"><blockquote>${esc(c.quote)}</blockquote>
             <p class="meta">
               <span class="${c.evidence_from === "competitor" ? "vendor-note" : "verified"}">${{
@@ -2586,8 +2701,15 @@ function openCompetitors() {
           <button class="link" id="comp-page">Download as a page</button><button class="link" id="comp-csv">Download CSV</button><button class="link" id="comp-md">Copy as Markdown</button></p>` : ""}
       </div>
     </div>
+    ${book.competitors?.length ? compMap() : ""}
     <div style="margin-top:1rem">${body}</div>`;
   wire($("#file"));
+  $("#file").querySelectorAll("[data-comp]").forEach((el) => el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.dispatchEvent(new Event("click")); } }));
+  $("#file").querySelectorAll("[data-comp]").forEach((el) => el.addEventListener("click", () => {
+    const card = document.getElementById(`comp-${el.dataset.comp}`);
+    card?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    card?.classList.add("flash"); setTimeout(() => card?.classList.remove("flash"), 1200);
+  }));
   $("#map-competitors").addEventListener("click", (e) => mapCompetitors(e.target));
   $("#comp-page")?.addEventListener("click", () => download(`${fileName()}-competitors.html`, "text/html", competitorsPage()));
   $("#comp-csv")?.addEventListener("click", () => download(`${fileName()}-competitors.csv`, "text/csv", competitorsCsv()));

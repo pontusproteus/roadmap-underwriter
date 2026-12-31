@@ -70,6 +70,7 @@ or in result text, otherwise ""; a one-sentence summary of what it does; and \
 evidence: signal_id plus a quote of at most 30 words copied character-for-character \
 from that result showing what it does. Prefer evidence from the product's own page \
 when the results include one.
+   comparability, judged only from what the results say: customer: who it's for, in a few words (e.g. "enterprise product marketing teams"); customer_match: "same" if it serves the same customers as our product (as our context and bets describe them), "adjacent" if a neighbouring group, "different" otherwise; pricing: its price or pricing model only if a result states it (e.g. "from $29/month", "free and open source"), otherwise ""; maturity: "established" (widely used or long-running), "growing", "early" (new, beta or small) or "unknown" if the results don't show it.
    overlaps: for each of our bets it competes with, the bet_id, degree ("direct" if \
 it does the same thing, "partial" if it covers part of it or a close substitute), \
 a verbatim quote from a result, its signal_id, and a one-sentence rationale.
@@ -92,6 +93,10 @@ ANALYSE_SCHEMA = {
                     "website": {"type": "string"},
                     "summary": {"type": "string"},
                     **_QUOTE,
+                    "customer": {"type": "string"},
+                    "customer_match": {"type": "string", "enum": ["same", "adjacent", "different"]},
+                    "pricing": {"type": "string"},
+                    "maturity": {"type": "string", "enum": ["established", "growing", "early", "unknown"]},
                     "overlaps": {
                         "type": "array",
                         "items": {
@@ -106,7 +111,8 @@ ANALYSE_SCHEMA = {
                         },
                     },
                 },
-                "required": ["name", "website", "summary", "signal_id", "quote", "overlaps"],
+                "required": ["name", "website", "summary", "signal_id", "quote", "customer", "customer_match",
+                             "pricing", "maturity", "overlaps"],
             },
         },
         "positioning": {
@@ -275,6 +281,10 @@ def map_competitors(
                 signal_id=signal.id,
                 quote=raw["quote"],
                 overlaps=overlaps,
+                customer=str(raw.get("customer") or "")[:120],
+                customer_match=raw.get("customer_match") if raw.get("customer_match") in ("same", "adjacent", "different") else "",
+                pricing=str(raw.get("pricing") or "")[:120],
+                maturity=raw.get("maturity") if raw.get("maturity") in ("established", "growing", "early", "unknown") else "",
             )
         )
 

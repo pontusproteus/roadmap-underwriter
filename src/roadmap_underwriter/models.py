@@ -129,6 +129,11 @@ class Competitor(BaseModel):
     # (another vendor in this map, see evidence_publisher) or "independent".
     evidence_from: str = "independent"
     evidence_publisher: str | None = None
+    # How comparable it is, as the model reads the search results; empty on maps made before these.
+    customer: str = ""           # who it's for, in a few words
+    customer_match: str = ""     # "same", "adjacent" or "different" from who our product is for
+    pricing: str = ""            # only as stated in the results, else empty
+    maturity: str = ""           # "established", "growing", "early" or "unknown"
 
 
 class Positioning(BaseModel):

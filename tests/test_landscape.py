@@ -102,6 +102,9 @@ def test_websites_must_appear_in_results_and_vendor_pages_are_labelled():
         comp("Crayon", "https://crayon.co", listicle["url"], "Crayon tracks competitors across the web."),
         comp("Rock-n-Roll", "", own["url"], "analyses your competitive landscape"),
     ], "positioning": []}
+    analysis["competitors"][0].update(customer="product marketing teams", customer_match="adjacent", pricing="from $49/month",
+                                      maturity="growing")
+    analysis["competitors"][1].update(customer_match="nearby", maturity="huge")  # not allowed values are dropped
     book = build_demo_book(with_web_check=False)
     got = {c.name: c for c in map_competitors(book, RecordedLLM({"queries": ["q"]}, analysis), search_pages, now=NOW)}
 
@@ -109,6 +112,9 @@ def test_websites_must_appear_in_results_and_vendor_pages_are_labelled():
     assert got["Crayon"].url is None  # crayon.co never appeared in the results
     assert (got["Crayon"].evidence_from, got["Crayon"].evidence_publisher) == ("competitor", "Compttr")
     assert got["Rock-n-Roll"].evidence_from == "own"
+    c = got["Compttr"]
+    assert (c.customer, c.customer_match, c.pricing, c.maturity) == ("product marketing teams", "adjacent", "from $49/month", "growing")
+    assert (got["Crayon"].customer_match, got["Crayon"].maturity) == ("", "")
 
 
 def test_older_maps_are_relabelled_and_article_links_cleared():

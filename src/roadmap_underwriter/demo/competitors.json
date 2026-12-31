@@ -54,7 +54,11 @@
             "rationale": "The same feature, already live, for the same customers."
           }
         ],
-        "website": "https://example.com/invoicr-pay-by-bank"
+        "website": "https://example.com/invoicr-pay-by-bank",
+        "customer": "UK sole traders and small firms",
+        "customer_match": "same",
+        "pricing": "",
+        "maturity": "growing"
       },
       {
         "name": "Nudgely",
@@ -70,7 +74,11 @@
             "rationale": "Automates chasing, but with templates rather than drafted, escalating emails."
           }
         ],
-        "website": "https://example.org/nudgely"
+        "website": "https://example.org/nudgely",
+        "customer": "small businesses chasing late payments",
+        "customer_match": "adjacent",
+        "pricing": "",
+        "maturity": "early"
       },
       {
         "name": "Tallyflow",
@@ -86,7 +94,11 @@
             "rationale": "A specialist already offers what this bet plans."
           }
         ],
-        "website": "https://example.net/tallyflow"
+        "website": "https://example.net/tallyflow",
+        "customer": "small businesses that bill abroad",
+        "customer_match": "adjacent",
+        "pricing": "",
+        "maturity": "unknown"
       }
     ],
     "positioning": [
