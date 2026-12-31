@@ -197,9 +197,10 @@ def test_reassess_keeps_bet_ids_even_when_the_model_loses_them():
 def test_add_a_bet_yourself():
     book = build_demo_book(with_web_check=False)
     bet = edits.add_bet(book, "Pay-by-bank refunds", "later", "Two customers asked for it.")
-    assert bet in book.bets and bet.added and bet.risk_rating == "NR" and bet.case == "Two customers asked for it."
+    assert bet in book.bets and bet.added and bet.risk_rating == "NR" and bet.why == "Two customers asked for it."
     assert book.needs_reassessment and "bets" in book.pending
-    assert any("Pay-by-bank refunds" in s.excerpt for s in book.signals)  # the reason reaches the next assessment
+    from roadmap_underwriter.reassess import _current
+    assert "Two customers asked for it." in _current(book)  # the reason reaches the next assessment
     with pytest.raises(ValueError, match="already a bet"):
         edits.add_bet(book, "pay-by-bank refunds", "now")
     with pytest.raises(ValueError, match="now, next or later"):
@@ -214,3 +215,17 @@ def test_reassessing_keeps_a_bet_you_added():
     reassess(book, RecordedLLM(raw))
     kept = next(b for b in book.bets if b.id == bet.id)
     assert kept.title == "Pay-by-bank refunds" and kept.added
+
+
+def test_edit_a_bets_reason_and_tickets():
+    book = build_demo_book(with_web_check=False)
+    edits.edit_bet(book, "bet-1", why="Card fees are the top complaint.", tickets="kan-12, #34")
+    bet = book.bets[0]
+    assert bet.why == "Card fees are the top complaint." and bet.tickets == ["KAN-12", "#34"]
+    assert book.needs_reassessment
+    with pytest.raises(ValueError, match="KAN-12"):
+        edits.edit_bet(book, "bet-1", tickets="not a ticket")
+    raw = {"bets": [{"id": b.id, "title": b.title, "horizon": b.horizon.value, "case": "", "assumptions": []}
+                    for b in book.bets], "questions": []}
+    reassess(book, RecordedLLM(raw))
+    assert book.bets[0].why == "Card fees are the top complaint."  # kept as written

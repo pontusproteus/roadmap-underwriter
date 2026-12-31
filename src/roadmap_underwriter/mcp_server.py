@@ -197,6 +197,7 @@ def get_bet(roadmap_id: str, bet_id: str) -> dict:
             "assumption_id": a.id, "statement": a.statement, "status": a.status, "confidence": round(a.confidence, 2),
             "importance": importance_of(a), "unstated": a.unstated, "evidence": evidence(a),
         } for a in bet.assumptions],
+        "why_in_your_words": bet.why or None,
         "case": bet.case or None,
         "value_and_cost": None if not e else {
             "value_per_year": e.value_per_year, "cost_weeks": e.cost_weeks, "currency": book.currency,

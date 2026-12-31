@@ -634,10 +634,11 @@ def post_bet(book_id: str, title: str = Body(...), horizon: str = Body(...), why
 
 
 @app.patch("/api/books/{book_id}/bets/{bet_id}")
-def patch_bet(book_id: str, bet_id: str, title: str | None = Body(None), horizon: str | None = Body(None)) -> dict:
+def patch_bet(book_id: str, bet_id: str, title: str | None = Body(None), horizon: str | None = Body(None),
+              why: str | None = Body(None), tickets: str | None = Body(None)) -> dict:
     from roadmap_underwriter import edits
 
-    return _change_book(book_id, lambda b: edits.edit_bet(b, bet_id, title, horizon))
+    return _change_book(book_id, lambda b: edits.edit_bet(b, bet_id, title, horizon, why, tickets))
 
 
 @app.delete("/api/books/{book_id}/bets/{bet_id}")

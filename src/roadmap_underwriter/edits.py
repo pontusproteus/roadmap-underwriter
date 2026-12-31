@@ -14,6 +14,8 @@ so they set `needs_reassessment`.
 
 from __future__ import annotations
 
+import re
+
 import uuid
 from datetime import datetime, timezone
 
@@ -63,7 +65,25 @@ def rescore(book: Book) -> None:
 # --- Bets ------------------------------------------------------------------------------
 
 
-def edit_bet(book: Book, bet_id: str, title: str | None = None, horizon: str | None = None) -> None:
+def _why(text: str | None) -> str:
+    text = (text or "").strip()
+    if len(text) > MAX_TEXT:
+        raise ValueError(f"Keep the reason under {MAX_TEXT} characters.")
+    return text
+
+
+def _tickets(value: str | list[str]) -> list[str]:
+    items = value if isinstance(value, list) else re.split(r"[,\s]+", value or "")
+    keys = [k.strip().upper() if re.fullmatch(r"[A-Za-z][A-Za-z0-9]*-\d+", k.strip()) else k.strip() for k in items]
+    keys = [k for k in keys if k]
+    bad = [k for k in keys if not re.fullmatch(r"([A-Z][A-Z0-9]*-\d+|#\d+|[\w.-]+/[\w.-]+#\d+)", k)]
+    if bad:
+        raise ValueError(f"Write tickets as keys like KAN-12 or #34, separated by commas: {', '.join(bad[:3])} isn't one.")
+    return list(dict.fromkeys(keys))[:50]
+
+
+def edit_bet(book: Book, bet_id: str, title: str | None = None, horizon: str | None = None,
+             why: str | None = None, tickets: str | list[str] | None = None) -> None:
     bet = _bet(book, bet_id)
     if title is not None:
         bet.title = _text(title, "bet's name", 200)
@@ -71,6 +91,11 @@ def edit_bet(book: Book, bet_id: str, title: str | None = None, horizon: str | N
         if horizon not in {h.value for h in Horizon}:
             raise ValueError("Choose now, next or later.")
         bet.horizon = Horizon(horizon)
+    if why is not None and _why(why) != bet.why:
+        bet.why = _why(why)
+        mark_stale(book, "bets")  # the model reads it at the next re-assessment
+    if tickets is not None:
+        bet.tickets = _tickets(tickets)
     bet.edited = True
     bet.inferred = False  # once you've shaped it, it's on your roadmap
 
@@ -87,14 +112,9 @@ def add_bet(book: Book, title: str, horizon: str, why: str = "") -> Bet:
     n = len(book.bets) + 1
     while f"bet-{n}" in taken:
         n += 1
-    why = (why or "").strip()
-    if len(why) > MAX_TEXT:
-        raise ValueError(f"Keep the reason under {MAX_TEXT} characters.")
-    bet = Bet(id=f"bet-{n}", title=title, horizon=Horizon(horizon), case=why, edited=True, added=True,
+    bet = Bet(id=f"bet-{n}", title=title, horizon=Horizon(horizon), why=_why(why), edited=True, added=True,
               risk_rating="NR", confidence=0.5, confidence_note="Added by you. Re-assess to find what it depends on.")
     book.bets.append(bet)
-    if why:  # so the model reads it as the team's own words when it re-assesses
-        add_context(book, f'New bet "{title}" ({horizon}), added by the team: {why}')
     mark_stale(book, "bets")
     return bet
 

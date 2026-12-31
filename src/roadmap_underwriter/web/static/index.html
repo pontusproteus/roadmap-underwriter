@@ -624,6 +624,10 @@
   .inline-setup:empty { display: none; }
   .inline-setup .connector { border: 0; padding: 0; margin: 0; }
   .inline-setup .connector h3 { font-size: var(--t-base, 1rem); margin: 0 0 0.25rem; }
+  dialog > form.note-form { margin: 0; border: 0; border-radius: 0; max-width: none; background: transparent; padding: 1.5rem 1.75rem; }
+  .why { margin: 0 0 0.75rem; }
+  .edit-form label > select, .edit-form label > input, .edit-form label > textarea { display: block; width: 100%; box-sizing: border-box; margin: 0.3rem 0 0; }
+  .kicker-inline { display: block; font-size: var(--t-sm); color: var(--ink-soft); margin-bottom: 0.2rem; }
   .add-bet-link { margin: 0.4rem 0 0.25rem 0.75rem; font-size: var(--t-sm); color: var(--ink-soft); }
   .export-row { display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; }
   .stale-tag { background: var(--watch-soft); color: var(--watch); border-color: transparent; }
@@ -1124,6 +1128,13 @@ function openBet(id, openAssumption) {
           <label>When
             <select name="horizon">${HORIZONS.map(([k, l]) => `<option value="${k}" ${k === bet.horizon ? "selected" : ""}>${l}</option>`).join("")}</select>
           </label>
+          <label>Why it's worth doing, in your words <span class="hint">Optional. Kept as you write it, and read at the next re-assessment.</span>
+            <textarea name="why" rows="3" maxlength="4000">${esc(bet.why || "")}</textarea>
+          </label>
+          <label>Tickets <span class="hint">Optional. Keys like KAN-12 or #34, separated by commas. Used for Post to Jira.</span>
+            <input type="text" name="tickets" value="${esc((bet.tickets || []).join(", "))}" maxlength="1000">
+          </label>
+          <p class="hint">To change what it depends on, open <strong>What it depends on</strong> below: you can reword, add or remove assumptions there. Value and cost are edited under <strong>Value and cost</strong>.</p>
           <p class="error" role="alert"></p>
           <button class="btn" type="submit">Save</button> <button class="btn quiet" type="button" data-cancel>Cancel</button>
         </form>
@@ -1148,8 +1159,9 @@ function openBet(id, openAssumption) {
       </form>
     </details>
     </details>
-    <details class="fold"><summary><h3>The case</h3><span class="fold-sum">Why it might be worth doing, in ${bet.added && !bet.assumptions.length ? "your" : "the model's"} words.</span></summary>
-    <p class="case">${renderCase(bet.case) || "No case given."}</p></details>
+    <details class="fold"><summary><h3>The case</h3><span class="fold-sum">${bet.why ? "Why it's worth doing, in your words and the model's." : "Why it might be worth doing, in the model's words."}</span></summary>
+    ${bet.why ? `<p class="why"><span class="kicker-inline">In your words</span> ${esc(bet.why)}</p>` : ""}
+    ${bet.case ? `<p class="case">${renderCase(bet.case)}</p>` : !bet.why ? `<p class="case">No case given.</p>` : `<p class="note">The model's case appears after you re-assess.</p>`}</details>
     <details class="fold"><summary><h3>Value and cost</h3><span class="fold-sum">${valueSummary(bet)}</span></summary>${valueBlock(bet)}</details>
     ${market ? `<details class="fold"><summary><h3>Who else does this</h3><span class="fold-sum">${rivals.length ? `${rivals.length} ${rivals.length === 1 ? "competitor overlaps" : "competitors overlap"} with it.` : "None found in the last map."}</span></summary>${market}</details>` : ""}
     ${book.last_checked ? `<p class="note">Evidence last searched ${day(book.last_checked)}.</p>` : ""}`;
@@ -2699,7 +2711,7 @@ function wireEdits(bet) {
   betForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const d = new FormData(betForm);
-    editBook(`/bets/${bet.id}`, "PATCH", { title: d.get("title"), horizon: d.get("horizon") }, () => openBet(bet.id)).catch((err) => formError(betForm, err));
+    editBook(`/bets/${bet.id}`, "PATCH", { title: d.get("title"), horizon: d.get("horizon"), why: d.get("why"), tickets: d.get("tickets") }, () => openBet(bet.id)).catch((err) => formError(betForm, err));
   });
   $("#remove-bet").addEventListener("click", () => {
     if (!confirm(`Remove "${bet.title}" from this roadmap? Its evidence, notes and competitor links go with it.`)) return;

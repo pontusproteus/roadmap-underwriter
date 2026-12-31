@@ -59,6 +59,8 @@ def _current(book: Book) -> str:
         mark = (", added by the team: keep it, and find what it depends on" if bet.added and not bet.assumptions
                 else ", edited by the team" if bet.edited else (", inferred" if bet.inferred else ""))
         lines.append(f"- {bet.id} [{bet.horizon.value}{mark}] {bet.title}" + (f" (tickets: {', '.join(bet.tickets)})" if bet.tickets else ""))
+        if bet.why:
+            lines.append(f"    Why the team thinks it's worth doing, in their words: {bet.why}")
         for a in bet.assumptions:
             lines.append(f"    - {a.id} [{a.type.value}{', edited by the team' if a.edited else ''}] {a.statement}")
     answered = [q for q in book.questions if q.answer_id]
@@ -205,6 +207,8 @@ def reassess(book: Book, llm: LLM, now: datetime | None = None) -> Book:
         prev = next((o for o in book.bets if o.id == b.id), None)
         if prev and prev.added:
             b.added = True
+        if prev:
+            b.why = prev.why  # the team's own words are theirs to change
 
     kept = {b.id for b in bets}
     book.bets = bets
